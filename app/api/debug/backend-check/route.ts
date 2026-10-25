@@ -1,0 +1,49 @@
+import { NextResponse } from 'next/server';
+import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET() {
+  const apiBase = getTradingApiBase();
+  const headers = getTradingApiHeaders();
+  const startTime = Date.now();
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+    const res = await fetch(`${apiBase}/api/status`, {
+      cache: 'no-store',
+      headers,
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    const durationMs = Date.now() - startTime;
+    const isOk = res.ok;
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+
+    return NextResponse.json({
+      configuredApiBase: apiBase,
+      isReachable: true,
+      httpStatus: res.status,
+      durationMs,
+      data,
+    });
+  } catch (err: any) {
+    const durationMs = Date.now() - startTime;
+    return NextResponse.json({
+      configuredApiBase: apiBase,
+      isReachable: false,
+      errorName: err?.name || 'Error',
+      errorMessage: err?.message || String(err),
+      durationMs,
+    });
+  }
+}
