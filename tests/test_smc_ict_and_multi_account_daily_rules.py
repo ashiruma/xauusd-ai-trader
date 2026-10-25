@@ -175,11 +175,12 @@ class TestMultiAccountDailyProfitableTradesAndBalance:
     def test_risk_engine_enforces_5_wins_circuit_breaker(self, london_killzone_market_state):
         """RiskEngine rejects setups once 5 profitable trades are completed."""
         engine = RiskEngine()
+        engine.current_day = london_killzone_market_state.timestamp.date()
         engine.daily_starting_equity = 100.0
         engine.daily_profitable_trades = 5
         engine.is_daily_profit_locked = True
 
-        now = datetime.now(timezone.utc)
+        now = london_killzone_market_state.timestamp
         signal = FusedSignal(
             signal_id="SIG_SMC_TEST",
             timestamp=now,
