@@ -52,7 +52,20 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             init_kwargs["server"] = settings.mt5.server
 
         try:
-            if not mt5.initialize(**init_kwargs):
+            initialized = False
+            # 1. If no password provided, attach directly to the running MT5 terminal on desktop
+            if not init_kwargs.get("password"):
+                initialized = mt5.initialize(path=settings.mt5.path) if settings.mt5.path else mt5.initialize()
+
+            # 2. Attempt explicit credentials if available
+            if not initialized and init_kwargs:
+                initialized = mt5.initialize(**init_kwargs)
+
+            # 3. Fallback: attach directly to active running terminal
+            if not initialized:
+                initialized = mt5.initialize()
+
+            if not initialized:
                 code, desc = mt5.last_error()
                 self._last_error = f"MT5 initialization failed: ({code}) {desc}"
                 logger.warning(self._last_error)

@@ -34,16 +34,21 @@ if ($connections) {
     Start-Sleep -Seconds 1
 }
 
-# 3. Auto-sync latest api/app.py if git is not installed
+# 3. Auto-sync latest api/app.py and execution/mt5_adapter.py if git is not installed
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-    Write-Host " -> Git not detected on PATH. Syncing latest api\app.py from GitHub..." -ForegroundColor Cyan
+    Write-Host " -> Git not detected on PATH. Syncing latest engine modules from GitHub..." -ForegroundColor Cyan
     try {
         $apiDir = Join-Path $root "api"
         if (-not (Test-Path $apiDir)) { New-Item -ItemType Directory -Path $apiDir -Force | Out-Null }
         Invoke-WebRequest -Uri "https://raw.githubusercontent.com/ashiruma/xauusd-ai-trader/main/api/app.py" -OutFile (Join-Path $apiDir "app.py") -UseBasicParsing
-        Write-Host " -> Latest api\app.py synced successfully." -ForegroundColor Green
+
+        $execDir = Join-Path $root "execution"
+        if (-not (Test-Path $execDir)) { New-Item -ItemType Directory -Path $execDir -Force | Out-Null }
+        Invoke-WebRequest -Uri "https://raw.githubusercontent.com/ashiruma/xauusd-ai-trader/main/execution/mt5_adapter.py" -OutFile (Join-Path $execDir "mt5_adapter.py") -UseBasicParsing
+
+        Write-Host " -> Engine modules synced successfully." -ForegroundColor Green
     } catch {
-        Write-Host " -> Using existing local api\app.py." -ForegroundColor Gray
+        Write-Host " -> Using existing local modules: $_" -ForegroundColor Gray
     }
 }
 
@@ -98,7 +103,7 @@ if ($tunnelUrl) {
     Write-Host "`nRegistering tunnel URL with velarion.co.ke..." -ForegroundColor Yellow
     try {
         $body = @{ tunnelUrl = $tunnelUrl } | ConvertTo-Json
-        $response = Invoke-RestMethod -Uri "https://velarion.co.ke/api/bridge/register" -Method Post -Body $body -ContentType "application/json" -TimeoutSec 10
+        $response = Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $body -ContentType "application/json" -TimeoutSec 10
         if ($response.success) {
             Write-Host "SUCCESS: velarion.co.ke is now live-linked to this VPS!" -ForegroundColor Green
         }
