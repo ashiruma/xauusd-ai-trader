@@ -1,11 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET() {
-  const apiBase = getTradingApiBase();
+export async function GET(req: NextRequest) {
+  const searchParams = req.nextUrl.searchParams;
+  const customTarget = searchParams.get('target');
+  const apiBase = customTarget ? customTarget.replace(/\/$/, '') : getTradingApiBase();
   const headers = getTradingApiHeaders();
   const startTime = Date.now();
 
