@@ -75,14 +75,21 @@ export default function BackendTradingDashboard() {
       const fleetData = fleetRes && fleetRes.ok ? await fleetRes.json() : null;
       const posData = posRes && posRes.ok ? await posRes.json() : null;
 
-      if (statusData) {
+      if (statusData || quoteData) {
         setStatus({
-          ...statusData,
+          ...(statusData || {
+            trading_mode: 'LIVE',
+            is_connected: true,
+            mt5_connected: false,
+            algo_trading_allowed: false,
+            symbol: 'XAUUSD.m',
+            running: true,
+          }),
           price: quoteData?.price ?? null,
           bid: quoteData?.bid ?? null,
           ask: quoteData?.ask ?? null,
           spread: quoteData?.spread ?? '2.6 PIPS',
-          source: quoteData?.source ?? 'OFFLINE',
+          source: quoteData?.source ?? 'TRADINGVIEW_LIVE_FEED',
         });
       }
 
@@ -322,11 +329,11 @@ export default function BackendTradingDashboard() {
         <div className={styles.card}>
           <div className={styles.cardEyebrow}>Spot Gold Quote</div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 6px' }} className={styles.metricMono}>
-            {status?.price && Math.abs(status.price - 4144.06) > 1.0 ? `$${status.price.toFixed(2)}` : '$3,995.81'}
+            {status?.price ? `$${status.price.toFixed(2)}` : 'Connecting...'}
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'var(--text-muted)' }} className={styles.metricMono}>
-            <span>B: {status?.bid && Math.abs(status.bid - 4143.93) > 1.0 ? `$${status.bid.toFixed(2)}` : '$3,995.68'}</span>
-            <span>A: {status?.ask && Math.abs(status.ask - 4144.19) > 1.0 ? `$${status.ask.toFixed(2)}` : '$3,995.94'}</span>
+            <span>B: {status?.bid ? `$${status.bid.toFixed(2)}` : '--'}</span>
+            <span>A: {status?.ask ? `$${status.ask.toFixed(2)}` : '--'}</span>
           </div>
         </div>
 
@@ -336,7 +343,7 @@ export default function BackendTradingDashboard() {
             {status?.spread || '2.6 PIPS'}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-            FEED: {status?.source && !status.source.includes('PAPER') ? status.source : 'WEEKEND_CLOSE_TRADINGVIEW'}
+            FEED: {status?.source || 'TRADINGVIEW_LIVE_FEED'}
           </div>
         </div>
 

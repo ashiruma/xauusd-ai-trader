@@ -1742,8 +1742,15 @@ class CachedStaticFiles(StaticFiles):
         return response
 
 
+@app.get("/", include_in_schema=False)
+async def root_redirect():
+    """Redirect web visitors directly to the official Velarion production platform."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url="https://velarion.co.ke", status_code=302)
+
+
 # Mount static files for dashboard if directory exists
 static_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dashboard", "static")
 if os.path.exists(static_dir):
-    app.mount("/", CachedStaticFiles(directory=static_dir, html=True), name="static")
+    app.mount("/static", CachedStaticFiles(directory=static_dir, html=False), name="static")
 
