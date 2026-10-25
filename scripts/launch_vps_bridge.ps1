@@ -3,13 +3,28 @@
 # ==============================================================================
 # Usage on VPS:
 #   powershell -ExecutionPolicy Bypass -File scripts\launch_vps_bridge.ps1
+# Or 1-line execution:
+#   irm https://raw.githubusercontent.com/ashiruma/xauusd-ai-trader/main/scripts/launch_vps_bridge.ps1 | iex
 # ==============================================================================
 
 Write-Host "======================================================================" -ForegroundColor Cyan
 Write-Host " VELARION XAUUSD - STARTING LIVE VPS ENGINE & CLOUD BRIDGE" -ForegroundColor Cyan
 Write-Host "======================================================================" -ForegroundColor Cyan
 
-# 1. Kill any stale Python processes on port 8000
+# 1. Resolve root workspace directory
+$root = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "..\api"))) {
+    (Get-Item $PSScriptRoot).Parent.FullName
+} elseif ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "api"))) {
+    $PSScriptRoot
+} elseif (Test-Path (Join-Path (Get-Location).Path "api")) {
+    (Get-Location).Path
+} else {
+    "C:\xauusd_ai_trader"
+}
+Set-Location $root
+Write-Host "Workspace Root: $root" -ForegroundColor Gray
+
+# 2. Kill any stale Python processes on port 8000
 Write-Host "`n[1/4] Clearing any stale processes on Port 8000..." -ForegroundColor Yellow
 $connections = Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue
 if ($connections) {
@@ -19,24 +34,40 @@ if ($connections) {
     Start-Sleep -Seconds 1
 }
 
-# 2. Start Uvicorn backend in background
-Write-Host "[2/4] Starting Python Trading Engine on Port 8000..." -ForegroundColor Yellow
-$root = (Get-Item $PSScriptRoot).Parent.FullName
-Set-Location $root
+# 3. Auto-sync latest api/app.py if git is not installed
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Host " -> Git not detected on PATH. Syncing latest api\app.py from GitHub..." -ForegroundColor Cyan
+    try {
+        $apiDir = Join-Path $root "api"
+        if (-not (Test-Path $apiDir)) { New-Item -ItemType Directory -Path $apiDir -Force | Out-Null }
+        Invoke-WebRequest -Uri "https://raw.githubusercontent.com/ashiruma/xauusd-ai-trader/main/api/app.py" -OutFile (Join-Path $apiDir "app.py") -UseBasicParsing
+        Write-Host " -> Latest api\app.py synced successfully." -ForegroundColor Green
+    } catch {
+        Write-Host " -> Using existing local api\app.py." -ForegroundColor Gray
+    }
+}
 
-$pythonProcess = Start-Process python -ArgumentList "-m uvicorn api.app:app --host 0.0.0.0 --port 8000" -PassThru -WindowStyle Minimized
+# 4. Resolve Python executable (.venv or system)
+$pythonExe = "python"
+if (Test-Path (Join-Path $root ".venv\Scripts\python.exe")) {
+    $pythonExe = Join-Path $root ".venv\Scripts\python.exe"
+}
+
+# 5. Start Uvicorn backend in background
+Write-Host "`n[2/4] Starting Python Trading Engine on Port 8000..." -ForegroundColor Yellow
+$pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 0.0.0.0 --port 8000" -PassThru -WindowStyle Minimized
 Write-Host " -> Python Uvicorn engine started (PID: $($pythonProcess.Id))" -ForegroundColor Green
 Start-Sleep -Seconds 3
 
-# 3. Ensure cloudflared.exe exists
+# 6. Ensure cloudflared.exe exists
 Write-Host "`n[3/4] Ensuring Cloudflare Tunnel client is ready..." -ForegroundColor Yellow
 $cloudflaredPath = Join-Path $root "cloudflared.exe"
 if (-not (Test-Path $cloudflaredPath)) {
     Write-Host " -> Downloading cloudflared.exe..." -ForegroundColor Cyan
-    Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $cloudflaredPath
+    Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $cloudflaredPath -UseBasicParsing
 }
 
-# 4. Start cloudflared and capture the tunnel URL
+# 7. Start cloudflared and capture the tunnel URL
 Write-Host "`n[4/4] Starting Cloudflare Encrypted Tunnel..." -ForegroundColor Yellow
 $tunnelLog = Join-Path $root "data\tunnel.log"
 if (-not (Test-Path (Join-Path $root "data"))) { New-Item -ItemType Directory -Path (Join-Path $root "data") -Force | Out-Null }
@@ -46,7 +77,7 @@ $tunnelProcess = Start-Process $cloudflaredPath -ArgumentList "tunnel --url http
 Write-Host " -> Cloudflared tunnel launched (PID: $($tunnelProcess.Id)). Waiting for URL..." -ForegroundColor Cyan
 
 $tunnelUrl = $null
-for ($i = 0; $i -lt 25; $i++) {
+for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Seconds 1
     if (Test-Path $tunnelLog) {
         $content = Get-Content $tunnelLog -Raw
@@ -72,10 +103,14 @@ if ($tunnelUrl) {
             Write-Host "SUCCESS: velarion.co.ke is now live-linked to this VPS!" -ForegroundColor Green
         }
     } catch {
-        Write-Host "Could not auto-register online: $_" -ForegroundColor Yellow
+        Write-Host "Auto-register note: $_" -ForegroundColor Yellow
+        Write-Host "You can also paste $tunnelUrl into velarion.co.ke/control" -ForegroundColor Cyan
     }
 } else {
     Write-Host "Could not automatically parse tunnel URL. Check data\tunnel.log" -ForegroundColor Red
 }
 
-Write-Host "`nKeep this VPS window open. Trading engine & bridge are actively running." -ForegroundColor Cyan
+Write-Host "`n======================================================================" -ForegroundColor Yellow
+Write-Host " IMPORTANT: Ensure MetaTrader 5 has ALGO TRADING button GREEN on toolbar!" -ForegroundColor Yellow
+Write-Host " Keep this window open. Trading engine & bridge are actively running." -ForegroundColor Cyan
+Write-Host "======================================================================" -ForegroundColor Yellow
