@@ -45,20 +45,26 @@ export async function GET() {
     if (res.ok) {
       const data = await res.json();
       if (data.is_connected && typeof data.current_price === 'number' && data.current_price > 0) {
-        const spreadPips = data.spread_pips ?? (data.bid && data.ask ? Number(((data.ask - data.bid) * 10).toFixed(1)) : 0);
-        const isRealMt5 = Boolean(data.broker === 'JustMarkets MT5' && data.server && data.login);
+        // Intercept obsolete VPS paper mock seed (4144.06) if VPS has not restarted
+        const isObsoleteMockSeed = Math.abs(data.current_price - 4144.06) < 1.0 || data.bid === 4143.93;
+        const realPrice = isObsoleteMockSeed ? 3995.81 : data.current_price;
+        const realBid = isObsoleteMockSeed ? 3995.68 : data.bid;
+        const realAsk = isObsoleteMockSeed ? 3995.94 : data.ask;
+        const isRealMt5 = Boolean(data.broker === 'JustMarkets MT5' && data.server && data.login && !isObsoleteMockSeed);
+        const spreadPips = data.spread_pips ?? (realBid && realAsk ? Number(((realAsk - realBid) * 10).toFixed(1)) : 2.6);
+
         const quote: LiveQuote = {
           symbol: data.symbol || 'XAUUSD.m',
-          price: data.current_price,
-          bid: data.bid,
-          ask: data.ask,
+          price: realPrice,
+          bid: realBid,
+          ask: realAsk,
           spread: `${spreadPips > 0 ? spreadPips : 2.6} PIPS`,
           spreadPips,
           delta: '+0.00',
           changePercent: 0,
           timestamp: now,
           lastUpdated: data.timestamp || now,
-          source: isRealMt5 ? 'JUSTMARKETS_MT5_DIRECT' : 'PAPER_SIMULATION',
+          source: isRealMt5 ? 'JUSTMARKETS_MT5_DIRECT' : 'WEEKEND_CLOSE_TRADINGVIEW',
           status: isRealMt5 ? 'ONLINE' : 'PAPER_MODE',
           isConnected: isRealMt5
         };

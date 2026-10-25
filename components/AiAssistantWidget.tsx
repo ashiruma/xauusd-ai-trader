@@ -225,9 +225,8 @@ export default function AiAssistantWidget() {
         <div
           style={{
             position: 'fixed',
-            top: '48%',
+            bottom: '72px',
             right: 0,
-            transform: 'translateY(-50%)',
             zIndex: 9990,
           }}
         >
