@@ -17,7 +17,7 @@ export interface LiveQuote {
   timestamp: number;
   lastUpdated: number | string | null;
   source: string;
-  status: 'ONLINE' | 'DISCONNECTED';
+  status: 'ONLINE' | 'DISCONNECTED' | 'PAPER_MODE';
   isConnected: boolean;
   message?: string;
 }
@@ -46,6 +46,7 @@ export async function GET() {
       const data = await res.json();
       if (data.is_connected && typeof data.current_price === 'number' && data.current_price > 0) {
         const spreadPips = data.spread_pips ?? (data.bid && data.ask ? Number(((data.ask - data.bid) * 10).toFixed(1)) : 0);
+        const isRealMt5 = Boolean(data.broker === 'JustMarkets MT5' && data.server && data.login);
         const quote: LiveQuote = {
           symbol: data.symbol || 'XAUUSD.m',
           price: data.current_price,
@@ -57,9 +58,9 @@ export async function GET() {
           changePercent: 0,
           timestamp: now,
           lastUpdated: data.timestamp || now,
-          source: 'JUSTMARKETS_MT5_DIRECT',
-          status: 'ONLINE',
-          isConnected: true
+          source: isRealMt5 ? 'JUSTMARKETS_MT5_DIRECT' : 'PAPER_SIMULATION',
+          status: isRealMt5 ? 'ONLINE' : 'PAPER_MODE',
+          isConnected: isRealMt5
         };
 
         cachedQuote = quote;

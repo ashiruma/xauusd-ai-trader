@@ -1152,6 +1152,81 @@ async def get_loyalty_program_status():
     return db.get_loyalty_program_metrics(window_days=90)
 
 
+class ToggleModeRequest(BaseModel):
+    mode: str
+
+
+@app.post("/api/admin/toggle-mode")
+async def toggle_trading_mode(req: ToggleModeRequest):
+    """Dynamically switch between LIVE MetaTrader 5 execution and PAPER simulation."""
+    target_mode = req.mode.upper().strip()
+    if target_mode == "LIVE":
+        connected = coordinator.mt5_adapter.connect()
+        if not connected:
+            return {
+                "success": False,
+                "error": f"Failed to connect MetaTrader 5 terminal: {coordinator.mt5_adapter._last_error or 'MT5 terminal not running or logged in'}",
+                "mode": settings.trading_mode.value
+            }
+        settings.trading_mode = TradingMode.LIVE
+        settings.data_mode = DataMode.LIVE_MT5
+        coordinator.execution_adapter = coordinator.mt5_adapter
+        db.record_system_event(
+            severity="WARNING",
+            component="TRADING_ENGINE",
+            event_type="MODE_SWITCH_LIVE",
+            message=f"Administrator switched trading engine to LIVE MT5 mode ({coordinator.mt5_adapter._symbol})."
+        )
+        return {
+            "success": True,
+            "mode": "LIVE",
+            "symbol": coordinator.mt5_adapter._symbol,
+            "message": "Engine successfully switched to LIVE MetaTrader 5 execution."
+        }
+    else:
+        settings.trading_mode = TradingMode.PAPER
+        settings.data_mode = DataMode.PAPER_FEED
+        coordinator.execution_adapter = coordinator.paper_adapter
+        db.record_system_event(
+            severity="INFO",
+            component="TRADING_ENGINE",
+            event_type="MODE_SWITCH_PAPER",
+            message="Administrator switched trading engine to PAPER simulation mode."
+        )
+        return {
+            "success": True,
+            "mode": "PAPER",
+            "message": "Engine successfully switched to PAPER simulation mode."
+        }
+
+
+@app.get("/api/admin/fleet/status")
+async def get_admin_fleet_status():
+    """Returns real-time telemetry for all onboarded member accounts with privacy protection."""
+    raw_traders = db.get_active_traders()
+    sanitized = []
+    for t in raw_traders:
+        acc_id = str(t.get("justmarkets_account_id") or t.get("user_id") or "")
+        sanitized.append({
+            "account_id": acc_id,
+            "masked_id": f"JM-***{acc_id[-4:]}" if len(acc_id) >= 4 else acc_id,
+            "status": t.get("status", "ACTIVE"),
+            "equity": float(t.get("equity") or 0.0),
+            "school_completed": bool(t.get("school_completed")),
+            "completed_lessons": len(t.get("completed_lessons") or []),
+            "server": t.get("server") or "JustMarkets-Live",
+        })
+
+    return {
+        "success": True,
+        "fleet_size": len(sanitized),
+        "trading_mode": settings.trading_mode.value,
+        "accounts": sanitized,
+        "daily_profit_cap_wins": 5,
+        "max_drawdown_limit_pct": 3.0,
+    }
+
+
 @app.get("/api/strategies")
 async def get_strategies():
     """
