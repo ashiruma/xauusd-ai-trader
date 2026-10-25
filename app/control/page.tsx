@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { setStatus, setTicketStatus } from './actions';
 import BackendTradingDashboard from '@/components/admin/BackendTradingDashboard';
+import { isStaffAdmin } from '@/lib/admin';
 import styles from './control.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -38,10 +39,8 @@ export default async function Control({ searchParams }: { searchParams: Promise<
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const ADMIN_EMAILS = ['ashirumaabala@gmail.com'];
   const { data: me } = await supabase.from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
-  const isStaffEmail = user.email ? ADMIN_EMAILS.includes(user.email.toLowerCase()) : false;
-  const isAdmin = Boolean(me?.is_admin) || isStaffEmail;
+  const isAdmin = Boolean(me?.is_admin) || isStaffAdmin(user.email);
   if (!isAdmin) notFound();
 
   const activeTab = params.tab || 'trading';
@@ -97,7 +96,7 @@ export default async function Control({ searchParams }: { searchParams: Promise<
       <nav style={{
         display: 'flex',
         gap: '10px',
-        borderBottom: '1px solid var(--border-default, #1E293B)',
+        borderBottom: '1px solid var(--border-subtle)',
         paddingBottom: '16px',
         marginBottom: '28px',
         flexWrap: 'wrap',
@@ -105,15 +104,16 @@ export default async function Control({ searchParams }: { searchParams: Promise<
         <Link
           href="/control?tab=trading"
           style={{
-            padding: '10px 18px',
-            borderRadius: '6px',
+            padding: '9px 18px',
+            borderRadius: 'var(--radius-sm, 4px)',
             fontSize: '13px',
             fontWeight: 700,
             textDecoration: 'none',
-            letterSpacing: '0.04em',
-            border: activeTab === 'trading' ? '1px solid var(--accent-gold, #D4AF37)' : '1px solid #1E293B',
-            backgroundColor: activeTab === 'trading' ? 'rgba(212, 175, 55, 0.12)' : 'rgba(255, 255, 255, 0.02)',
-            color: activeTab === 'trading' ? 'var(--accent-gold, #D4AF37)' : 'var(--text-secondary, #94A3B8)',
+            letterSpacing: '0.02em',
+            border: activeTab === 'trading' ? '1px solid var(--border-accent)' : '1px solid var(--border-default)',
+            backgroundColor: activeTab === 'trading' ? 'var(--accent-gold-subtle)' : 'var(--bg-surface-1)',
+            color: activeTab === 'trading' ? 'var(--text-gold)' : 'var(--text-secondary)',
+            transition: 'all 0.2s ease',
           }}
         >
           Trading Engine &amp; Fleet Telemetry
@@ -121,15 +121,16 @@ export default async function Control({ searchParams }: { searchParams: Promise<
         <Link
           href="/control?tab=members"
           style={{
-            padding: '10px 18px',
-            borderRadius: '6px',
+            padding: '9px 18px',
+            borderRadius: 'var(--radius-sm, 4px)',
             fontSize: '13px',
             fontWeight: 700,
             textDecoration: 'none',
-            letterSpacing: '0.04em',
-            border: activeTab === 'members' ? '1px solid var(--accent-gold, #D4AF37)' : '1px solid #1E293B',
-            backgroundColor: activeTab === 'members' ? 'rgba(212, 175, 55, 0.12)' : 'rgba(255, 255, 255, 0.02)',
-            color: activeTab === 'members' ? 'var(--accent-gold, #D4AF37)' : 'var(--text-secondary, #94A3B8)',
+            letterSpacing: '0.02em',
+            border: activeTab === 'members' ? '1px solid var(--border-accent)' : '1px solid var(--border-default)',
+            backgroundColor: activeTab === 'members' ? 'var(--accent-gold-subtle)' : 'var(--bg-surface-1)',
+            color: activeTab === 'members' ? 'var(--text-gold)' : 'var(--text-secondary)',
+            transition: 'all 0.2s ease',
           }}
         >
           Member Verification Desk ({totalMembersCount})
@@ -137,15 +138,16 @@ export default async function Control({ searchParams }: { searchParams: Promise<
         <Link
           href="/control?tab=support"
           style={{
-            padding: '10px 18px',
-            borderRadius: '6px',
+            padding: '9px 18px',
+            borderRadius: 'var(--radius-sm, 4px)',
             fontSize: '13px',
             fontWeight: 700,
             textDecoration: 'none',
-            letterSpacing: '0.04em',
-            border: activeTab === 'support' ? '1px solid var(--accent-gold, #D4AF37)' : '1px solid #1E293B',
-            backgroundColor: activeTab === 'support' ? 'rgba(212, 175, 55, 0.12)' : 'rgba(255, 255, 255, 0.02)',
-            color: activeTab === 'support' ? 'var(--accent-gold, #D4AF37)' : 'var(--text-secondary, #94A3B8)',
+            letterSpacing: '0.02em',
+            border: activeTab === 'support' ? '1px solid var(--border-accent)' : '1px solid var(--border-default)',
+            backgroundColor: activeTab === 'support' ? 'var(--accent-gold-subtle)' : 'var(--bg-surface-1)',
+            color: activeTab === 'support' ? 'var(--text-gold)' : 'var(--text-secondary)',
+            transition: 'all 0.2s ease',
           }}
         >
           Human Support Tickets ({openTicketsCount} Open)
@@ -225,13 +227,13 @@ export default async function Control({ searchParams }: { searchParams: Promise<
                 Human Support Tickets ({openTicketsCount} Open)
               </h2>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted, #94A3B8)' }}>
-              Alerts dispatched to: <code>{process.env.ADMIN_EMAILS || 'ashirumaabala@gmail.com'}</code>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Alerts dispatched to: <code>{process.env.ADMIN_EMAILS || 'ashirumaabala@gmail.com, rafnesttonny@gmail.com'}</code>
             </div>
           </div>
 
           {tickets.length === 0 ? (
-            <div style={{ padding: '24px', backgroundColor: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-default, #1E293B)', borderRadius: '6px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
+            <div style={{ padding: '24px', backgroundColor: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
               No support tickets recorded yet. Requests initiated via the AI Assistant or Support desk will appear here automatically.
             </div>
           ) : (
@@ -241,9 +243,9 @@ export default async function Control({ searchParams }: { searchParams: Promise<
                   key={ticket.id}
                   style={{
                     padding: '16px 20px',
-                    backgroundColor: 'var(--bg-surface-1, #0b1120)',
-                    border: `1px solid ${ticket.status === 'open' ? 'var(--accent-gold, #D4AF37)' : 'var(--border-default, #1E293B)'}`,
-                    borderRadius: '6px',
+                    backgroundColor: 'var(--bg-card)',
+                    border: `1px solid ${ticket.status === 'open' ? 'var(--border-accent)' : 'var(--border-default)'}`,
+                    borderRadius: 'var(--radius-md)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'flex-start',
@@ -253,18 +255,20 @@ export default async function Control({ searchParams }: { searchParams: Promise<
                 >
                   <div style={{ flex: 1, minWidth: '280px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-                      <span style={{ fontSize: '11px', fontFamily: 'monospace', color: 'var(--accent-gold, #D4AF37)', fontWeight: 700 }}>
+                      <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--bullion-gold)', fontWeight: 700 }}>
                         #{ticket.id.slice(0, 8)}
                       </span>
                       <span
                         style={{
                           fontSize: '10px',
                           padding: '2px 8px',
-                          borderRadius: '3px',
+                          borderRadius: 'var(--radius-xs)',
                           textTransform: 'uppercase',
                           fontWeight: 700,
-                          backgroundColor: ticket.status === 'open' ? 'rgba(239, 68, 68, 0.15)' : ticket.status === 'in_progress' ? 'rgba(212, 175, 55, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                          color: ticket.status === 'open' ? '#ef4444' : ticket.status === 'in_progress' ? 'var(--accent-gold, #D4AF37)' : '#10b981',
+                          fontFamily: 'var(--font-mono)',
+                          backgroundColor: ticket.status === 'open' ? 'var(--accent-red-subtle)' : ticket.status === 'in_progress' ? 'var(--accent-gold-subtle)' : 'var(--accent-green-subtle)',
+                          color: ticket.status === 'open' ? 'var(--accent-red)' : ticket.status === 'in_progress' ? 'var(--bullion-gold)' : 'var(--accent-green)',
+                          border: `1px solid ${ticket.status === 'open' ? 'var(--accent-red-border)' : ticket.status === 'in_progress' ? 'var(--border-accent)' : 'var(--accent-green-border)'}`,
                         }}
                       >
                         {ticket.status.replace('_', ' ')}

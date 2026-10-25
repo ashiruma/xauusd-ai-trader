@@ -35,7 +35,7 @@ export default async function OverviewPage() {
         .maybeSingle();
 
       profileMt5Id = profile?.mt5_account_id || null;
-      const ADMIN_EMAILS = ['ashirumaabala@gmail.com'];
+      const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
       const isStaffEmail = data.user.email ? ADMIN_EMAILS.includes(data.user.email.toLowerCase()) : false;
       isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
       isApproved = profile?.status === 'approved' || isAdmin;

@@ -30,7 +30,7 @@ export async function dispatchHumanSupport(input: SupportTicketInput): Promise<S
   const ticketId = `TICK-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
   const timestamp = new Date().toISOString();
 
-  const adminEmailsRaw = process.env.ADMIN_EMAILS || 'ashirumaabala@gmail.com';
+  const adminEmailsRaw = process.env.ADMIN_EMAILS || 'ashirumaabala@gmail.com,rafnesttonny@gmail.com';
   const adminEmails = adminEmailsRaw
     .split(',')
     .map((e) => e.trim())

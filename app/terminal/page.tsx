@@ -35,7 +35,7 @@ export default async function TerminalPage() {
         .eq('id', data.user.id)
         .maybeSingle();
 
-      const ADMIN_EMAILS = ['ashirumaabala@gmail.com'];
+      const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
       const isStaffEmail = data.user.email ? ADMIN_EMAILS.includes(data.user.email.toLowerCase()) : false;
       isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
       isApproved = profile?.status === 'approved' || isAdmin;

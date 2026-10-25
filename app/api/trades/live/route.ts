@@ -19,7 +19,7 @@ export async function GET() {
     const { data } = await supabase.auth.getUser();
     if (data?.user) {
       hasSupabaseAuth = true;
-      const ADMIN_EMAILS = ['ashirumaabala@gmail.com'];
+      const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
       isStaffEmail = data.user.email ? ADMIN_EMAILS.includes(data.user.email.toLowerCase()) : false;
     }
   } catch {

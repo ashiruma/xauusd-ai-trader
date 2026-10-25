@@ -12,7 +12,7 @@ export async function GET() {
     if (!user) return reply({ authenticated: false });
     const { data: profile } = await supabase.from('profiles').select('status, mt5_account_id, is_admin').eq('id', user.id).maybeSingle();
     
-    const ADMIN_EMAILS = ['ashirumaabala@gmail.com'];
+    const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
     const isStaffEmail = user.email ? ADMIN_EMAILS.includes(user.email.toLowerCase()) : false;
     let isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
     let isApproved = profile?.status === 'approved' || isAdmin;

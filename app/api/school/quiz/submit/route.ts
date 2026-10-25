@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     }
 
     // 1. Authoritative Server Content Firewall Check
-    const ADMIN_EMAILS = ['ashirumaabala@gmail.com'];
+    const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
     let isAdmin = false;
     let isFunded = false;
     let mt5AccountId: string | null = null;

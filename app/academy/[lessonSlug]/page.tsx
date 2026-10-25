@@ -72,7 +72,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
   }
 
   // 2. Check Supabase Auth & Verified Profile
-  const ADMIN_EMAILS = ['ashirumaabala@gmail.com'];
+  const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
   let isAdmin = false;
   let isFunded = false;
   let mt5AccountId: string | null = null;

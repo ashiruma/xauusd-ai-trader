@@ -24,7 +24,7 @@ export default async function Onboarding() {
         .eq('id', user.id)
         .maybeSingle();
 
-      const ADMIN_EMAILS = ['ashirumaabala@gmail.com'];
+      const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
       const isStaffEmail = user.email ? ADMIN_EMAILS.includes(user.email.toLowerCase()) : false;
       isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
       isVerified = profile?.status === 'approved' || isAdmin;
