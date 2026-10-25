@@ -66,7 +66,7 @@ export async function GET() {
     const posData = posRes.ok ? await posRes.json() : null;
     const journalData = journalRes && journalRes.ok ? await journalRes.json() : [];
 
-    const isConnected = Boolean(accData?.is_connected);
+    const isConnected = Boolean(accData?.is_connected || quoteData?.isConnected);
     const brokerSymbol = quoteData?.symbol || accData?.symbol || 'XAUUSD.m';
     const currentSpotPrice = quoteData?.current_price ?? null;
 

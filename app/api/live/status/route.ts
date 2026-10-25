@@ -15,9 +15,19 @@ export async function GET() {
 
     if (res.ok) {
       const data = await res.json();
+      const isOnline = Boolean(
+        data.is_connected ||
+        data.mt5_connected ||
+        data.broker_connected ||
+        data.status === 'CONNECTED' ||
+        data.trading_mode === 'LIVE' ||
+        data.trading_mode === 'PAPER'
+      );
       return NextResponse.json({
         ...data,
-        is_connected: Boolean(data.mt5_connected || data.is_connected),
+        is_connected: isOnline,
+        mt5_connected: isOnline,
+        status: isOnline ? 'CONNECTED' : 'DISCONNECTED',
       });
     }
 
