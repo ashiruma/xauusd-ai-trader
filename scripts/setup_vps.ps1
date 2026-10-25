@@ -143,7 +143,7 @@ cd /d "%~dp0\.."
 echo ==============================================================
 echo VELARION XAUUSD - TELEMETRY DASHBOARD (PORT 8000)
 echo ==============================================================
-uvicorn api.server:app --host 0.0.0.0 --port 8000
+python -m uvicorn api.app:app --host 0.0.0.0 --port 8000
 pause
 "@
 
