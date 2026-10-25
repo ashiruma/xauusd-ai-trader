@@ -307,6 +307,11 @@ export default function BackendTradingDashboard() {
               {status?.algo_trading_allowed ? 'Active (Green Icon)' : 'Disabled on Terminal'}
             </span>
           </div>
+          {!status?.algo_trading_allowed && (
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', paddingTop: '6px', lineHeight: 1.4 }}>
+              Required for Live: In MT5 on VPS, click the <strong>Algo Trading</strong> button on the top toolbar to turn it GREEN.
+            </div>
+          )}
         </div>
 
         {/* Card C: Emergency Kill Switch */}
