@@ -208,6 +208,28 @@ export default function Navbar() {
           <nav className="nav-desktop" aria-label="Main Navigation">
             {navLinks.map((item) => {
               const isActive = pathname === item.href;
+              if (item.href === '/assistant' && isTerminalPage) {
+                return (
+                  <button
+                    key={item.href}
+                    type="button"
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('open-ai-assistant'));
+                    }}
+                    className={`nav-link-item ${isActive ? 'active' : ''}`}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      font: 'inherit',
+                      padding: '4px 8px',
+                    }}
+                    aria-label="Summon AI Assistant"
+                  >
+                    {item.label}
+                  </button>
+                );
+              }
               return (
                 <Link
                   key={item.href}
@@ -433,6 +455,31 @@ export default function Navbar() {
           >
             {navLinks.map((item) => {
               const isActive = pathname === item.href;
+              if (item.href === '/assistant' && isTerminalPage) {
+                return (
+                  <button
+                    key={item.href}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('open-ai-assistant'));
+                    }}
+                    className={`mobile-nav-link ${isActive ? 'active' : ''}`}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      textAlign: 'left',
+                      width: '100%',
+                      cursor: 'pointer',
+                      color: isActive ? 'var(--accent-gold)' : 'var(--text-primary)',
+                      fontWeight: isActive ? 700 : 500,
+                    }}
+                    aria-label="Summon AI Assistant"
+                  >
+                    <span>{item.label}</span>
+                  </button>
+                );
+              }
               return (
                 <Link
                   key={item.href}
