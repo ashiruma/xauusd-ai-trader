@@ -55,16 +55,26 @@ export default function BackendTradingDashboard() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [accountSearch, setAccountSearch] = useState<string>('');
   const [lastPingMs, setLastPingMs] = useState<number>(0);
+  const [tunnelUrl, setTunnelUrl] = useState<string>('');
+  const [tunnelInput, setTunnelInput] = useState<string>('');
+  const [isEditingTunnel, setIsEditingTunnel] = useState<boolean>(false);
+  const [isSavingTunnel, setIsSavingTunnel] = useState<boolean>(false);
 
   // Synchronize all backend status and telemetry
   const syncTelemetry = useCallback(async () => {
     const t0 = performance.now();
     try {
+      const storedUrl = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+      const reqHeaders: Record<string, string> = {};
+      if (storedUrl) {
+        reqHeaders['x-velarion-tunnel-url'] = storedUrl;
+      }
+
       const [statusRes, quoteRes, fleetRes, posRes] = await Promise.all([
-        fetch('/api/live/status', { cache: 'no-store' }),
-        fetch('/api/market/quote', { cache: 'no-store' }),
-        fetch('/api/admin/fleet/status', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/positions', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/live/status', { cache: 'no-store', headers: reqHeaders }),
+        fetch('/api/market/quote', { cache: 'no-store', headers: reqHeaders }),
+        fetch('/api/admin/fleet/status', { cache: 'no-store', headers: reqHeaders }).catch(() => null),
+        fetch('/api/positions', { cache: 'no-store', headers: reqHeaders }).catch(() => null),
       ]);
 
       const roundTrip = Math.round(performance.now() - t0);
@@ -119,10 +129,58 @@ export default function BackendTradingDashboard() {
   }, []);
 
   useEffect(() => {
+    const saved = localStorage.getItem('velarion_tunnel_url');
+    if (saved) {
+      setTunnelUrl(saved);
+      setTunnelInput(saved);
+    } else {
+      fetch('/api/bridge/register')
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.activeUrl) {
+            setTunnelUrl(d.activeUrl);
+            setTunnelInput(d.activeUrl);
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
     syncTelemetry();
     const interval = setInterval(syncTelemetry, 5000);
     return () => clearInterval(interval);
   }, [syncTelemetry]);
+
+  const handleSaveTunnel = async () => {
+    if (!tunnelInput || !tunnelInput.startsWith('https://')) {
+      setActionNotice('Please enter a valid HTTPS tunnel URL (e.g. https://...trycloudflare.com)');
+      return;
+    }
+    setIsSavingTunnel(true);
+    setActionNotice('Testing and registering tunnel with backend bridge...');
+    try {
+      const res = await fetch('/api/bridge/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tunnelUrl: tunnelInput.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        localStorage.setItem('velarion_tunnel_url', data.activeUrl);
+        setTunnelUrl(data.activeUrl);
+        setIsEditingTunnel(false);
+        setActionNotice('Bridge linked successfully: ' + data.activeUrl);
+        await syncTelemetry();
+      } else {
+        setActionNotice('Bridge connection failed: ' + (data.error || 'Could not verify VPS connection'));
+      }
+    } catch (err: any) {
+      setActionNotice('Connection failed: ' + (err?.message || 'Check VPS tunnel'));
+    } finally {
+      setIsSavingTunnel(false);
+    }
+  };
 
   // Handle switching between LIVE and PAPER modes
   const handleToggleMode = async (targetMode: 'LIVE' | 'PAPER') => {
@@ -231,6 +289,89 @@ export default function BackendTradingDashboard() {
           </button>
         </div>
       )}
+
+      {/* VPS Live Bridge Gateway Configuration Bar */}
+      <div className={styles.card} style={{ marginBottom: "20px", padding: "16px 20px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "14px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "11px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--bullion-gold)" }}>
+              VPS Live Bridge
+            </span>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "3px 10px",
+                borderRadius: "4px",
+                fontSize: "11px",
+                fontWeight: 700,
+                letterSpacing: "0.04em",
+                background: isMt5Online ? "rgba(46, 213, 115, 0.12)" : "rgba(255, 71, 87, 0.12)",
+                color: isMt5Online ? "var(--accent-green)" : "var(--accent-red)",
+                border: isMt5Online ? "1px solid rgba(46, 213, 115, 0.3)" : "1px solid rgba(255, 71, 87, 0.3)",
+              }}
+            >
+              {isMt5Online ? "CONNECTED (MT5 ACTIVE)" : "GATEWAY OFFLINE / DISCONNECTED"}
+            </span>
+            <span style={{ fontSize: "12px", fontFamily: "monospace", color: "var(--text-muted)" }}>
+              {tunnelUrl ? `Tunnel: ${tunnelUrl}` : "Active Gateway Tunnel"}
+            </span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            {!isEditingTunnel ? (
+              <button
+                onClick={() => setIsEditingTunnel(true)}
+                className={styles.btnGhostMode}
+                style={{ padding: "6px 12px", fontSize: "11px", fontWeight: 600 }}
+              >
+                Change Gateway URL
+              </button>
+            ) : (
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <input
+                  type="text"
+                  value={tunnelInput}
+                  onChange={(e) => setTunnelInput(e.target.value)}
+                  placeholder="https://xxx.trycloudflare.com"
+                  style={{
+                    background: "var(--bg-primary)",
+                    border: "1px solid var(--border-gold)",
+                    color: "var(--text-primary)",
+                    padding: "6px 10px",
+                    borderRadius: "4px",
+                    fontSize: "12px",
+                    fontFamily: "monospace",
+                    minWidth: "260px",
+                  }}
+                />
+                <button
+                  onClick={handleSaveTunnel}
+                  disabled={isSavingTunnel}
+                  className={styles.btnPrimaryMode}
+                  style={{ padding: "6px 14px", fontSize: "11px", fontWeight: 700 }}
+                >
+                  {isSavingTunnel ? "Testing..." : "Apply & Link"}
+                </button>
+                <button
+                  onClick={() => setIsEditingTunnel(false)}
+                  className={styles.btnGhostMode}
+                  style={{ padding: "6px 10px", fontSize: "11px" }}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+            <button
+              onClick={() => syncTelemetry()}
+              className={styles.btnGhostMode}
+              style={{ padding: "6px 12px", fontSize: "11px", fontWeight: 600 }}
+              title="Ping Telemetry"
+            >
+              Ping ({lastPingMs}ms)
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* Primary Engine Controls (3 Columns) */}
       <div className={styles.grid3}>

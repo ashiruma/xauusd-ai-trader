@@ -3,9 +3,40 @@
  * Resolves the backend base URL and attaches authentication headers.
  */
 
+let dynamicTunnelUrl: string | null = null;
 const ACTIVE_DEFAULT_TUNNEL_URL = 'https://labs-per-mortgage-spa.trycloudflare.com';
 
-export function getTradingApiBase(): string {
+export function updateActiveTunnelUrl(newUrl: string) {
+  if (newUrl && newUrl.startsWith('https://')) {
+    dynamicTunnelUrl = newUrl.trim().replace(/\/$/, '');
+  }
+}
+
+export function getTradingApiBase(req?: Request | { headers?: any } | null): string {
+  // 1. Check incoming request header if passed
+  if (req) {
+    let headerUrl: string | null = null;
+    try {
+      if (typeof (req as any).headers?.get === 'function') {
+        headerUrl = (req as any).headers.get('x-velarion-tunnel-url');
+      } else if ((req as any).headers && typeof (req as any).headers === 'object') {
+        headerUrl = (req as any).headers['x-velarion-tunnel-url'];
+      }
+    } catch {
+      // Ignore header access error
+    }
+
+    if (headerUrl && headerUrl.startsWith('https://')) {
+      return headerUrl.trim().replace(/\/$/, '');
+    }
+  }
+
+  // 2. Check dynamic runtime tunnel registered by bridge
+  if (dynamicTunnelUrl) {
+    return dynamicTunnelUrl;
+  }
+
+  // 3. Check environment variables
   let url = process.env.TRADING_API_URL || process.env.NEXT_PUBLIC_TRADING_API_URL;
 
   // Filter out dead/stale test tunnels and fallback to active Cloudflare tunnel

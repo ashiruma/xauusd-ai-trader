@@ -4,8 +4,8 @@ import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET() {
-  const apiBase = getTradingApiBase();
+export async function GET(req: Request) {
+  const apiBase = getTradingApiBase(req);
 
   try {
     const res = await fetch(`${apiBase}/api/positions`, {

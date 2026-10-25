@@ -64,7 +64,12 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   // Synchronize Live Broker State
   const syncLiveState = useCallback(async () => {
     try {
-      const res = await fetch('/api/trades/live', { cache: 'no-store' });
+      const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+      const headers: Record<string, string> = {};
+      if (storedTunnel) {
+        headers['x-velarion-tunnel-url'] = storedTunnel;
+      }
+      const res = await fetch('/api/trades/live', { cache: 'no-store', headers });
       if (res.ok) {
         const data = await res.json();
         const connected = Boolean(data.isLiveBrokerConnection && data.status === 'ONLINE');

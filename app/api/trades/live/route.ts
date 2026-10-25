@@ -6,7 +6,7 @@ import type { LivePosition, ExecutedTrade } from '@/lib/trade-types';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET() {
+export async function GET(req: Request) {
   const cookieStore = await cookies();
   const session = await getServerSession();
 
@@ -50,7 +50,7 @@ export async function GET() {
   }
 
   const { getTradingApiBase, getTradingApiHeaders } = await import('@/lib/tradingApi');
-  const apiBase = getTradingApiBase();
+  const apiBase = getTradingApiBase(req);
   const apiHeaders = getTradingApiHeaders();
 
   try {
