@@ -40,6 +40,7 @@ Select a suggested topic below or type your question.`,
 
 export default function AiAssistantWidget() {
   const [isOpen, setIsOpen] = useState(false);
+  const [isRetracted, setIsRetracted] = useState(true);
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [inputValue, setInputValue] = useState('');
   const [loading, setLoading] = useState(false);
@@ -51,6 +52,16 @@ export default function AiAssistantWidget() {
   const [submittingSupport, setSubmittingSupport] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Allow summoning via global event from top navbar or buttons
+  useEffect(() => {
+    const handleSummon = () => {
+      setIsOpen(true);
+      setIsRetracted(false);
+    };
+    window.addEventListener('open-ai-assistant', handleSummon);
+    return () => window.removeEventListener('open-ai-assistant', handleSummon);
+  }, []);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -203,64 +214,122 @@ export default function AiAssistantWidget() {
           gap: '8px',
         }}
       >
-        {!isOpen && (
+        {!isOpen && isRetracted && (
           <button
-            onClick={() => setIsOpen(true)}
+            onClick={() => setIsRetracted(false)}
+            title="Summon AI Assistant"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
-              padding: '10px 16px',
-              backgroundColor: '#082c21',
-              color: '#f8f8f0',
-              border: '1px solid #d8b86c',
-              borderRadius: '2px',
-              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)',
+              gap: '6px',
+              padding: '6px 10px',
+              backgroundColor: 'rgba(8, 44, 33, 0.88)',
+              backdropFilter: 'blur(8px)',
+              color: '#d8b86c',
+              border: '1px solid rgba(216, 184, 108, 0.45)',
+              borderRight: 'none',
+              borderTopLeftRadius: '6px',
+              borderBottomLeftRadius: '6px',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.35)',
               cursor: 'pointer',
+              fontSize: '11px',
               fontWeight: 600,
-              fontSize: '12px',
-              letterSpacing: '0.02em',
-              transition: 'all 0.2s ease',
+              letterSpacing: '0.04em',
+              transition: 'all 0.25s ease',
+              marginRight: '-18px',
             }}
-            aria-label="Open Velarion AI Assistant"
+            aria-label="Summon AI Assistant"
           >
-            <span
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="11" width="18" height="10" rx="2" />
+              <circle cx="12" cy="5" r="2" />
+              <path d="M12 7v4" />
+              <line x1="8" y1="16" x2="8" y2="16" />
+              <line x1="16" y1="16" x2="16" y2="16" />
+            </svg>
+            <span style={{ fontSize: '10px', color: '#e1c47c' }}>AI</span>
+          </button>
+        )}
+
+        {!isOpen && !isRetracted && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <button
+              onClick={() => setIsOpen(true)}
               style={{
-                display: 'inline-flex',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 14px',
+                backgroundColor: '#082c21',
+                color: '#f8f8f0',
+                border: '1px solid #d8b86c',
+                borderRadius: '4px',
+                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)',
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: '12px',
+                letterSpacing: '0.02em',
+                transition: 'all 0.2s ease',
+              }}
+              aria-label="Open Velarion AI Assistant"
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '20px',
+                  height: '20px',
+                  borderRadius: '2px',
+                  backgroundColor: 'rgba(216, 184, 108, 0.15)',
+                  border: '1px solid #d8b86c',
+                  color: '#e1c47c',
+                }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="11" width="18" height="10" rx="2" />
+                  <circle cx="12" cy="5" r="2" />
+                  <path d="M12 7v4" />
+                  <line x1="8" y1="16" x2="8" y2="16" />
+                  <line x1="16" y1="16" x2="16" y2="16" />
+                </svg>
+              </span>
+              <span>AI Assistant</span>
+              <span
+                style={{
+                  fontSize: '9px',
+                  padding: '1px 5px',
+                  backgroundColor: 'rgba(4, 120, 87, 0.25)',
+                  color: '#34D399',
+                  borderRadius: '3px',
+                  border: '1px solid rgba(4, 120, 87, 0.4)',
+                  fontWeight: 700,
+                }}
+              >
+                GUIDE
+              </span>
+            </button>
+            <button
+              onClick={() => setIsRetracted(true)}
+              title="Retract into edge"
+              style={{
+                padding: '6px 8px',
+                backgroundColor: 'rgba(8, 44, 33, 0.8)',
+                color: '#94A3B8',
+                border: '1px solid rgba(216, 184, 108, 0.3)',
+                borderRadius: '4px',
+                cursor: 'pointer',
+                display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: '24px',
-                height: '24px',
-                borderRadius: '2px',
-                backgroundColor: 'rgba(216, 184, 108, 0.15)',
-                border: '1px solid #d8b86c',
-                color: '#e1c47c',
               }}
+              aria-label="Retract AI Assistant"
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="11" width="18" height="10" rx="2" />
-                <circle cx="12" cy="5" r="2" />
-                <path d="M12 7v4" />
-                <line x1="8" y1="16" x2="8" y2="16" />
-                <line x1="16" y1="16" x2="16" y2="16" />
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="9 18 15 12 9 6" />
               </svg>
-            </span>
-            <span>AI Assistant</span>
-            <span
-              style={{
-                fontSize: '10px',
-                padding: '2px 6px',
-                backgroundColor: 'rgba(4, 120, 87, 0.25)',
-                color: '#34D399',
-                borderRadius: '4px',
-                border: '1px solid rgba(4, 120, 87, 0.4)',
-                fontWeight: 700,
-                letterSpacing: '0.05em',
-              }}
-            >
-              GUIDE
-            </span>
-          </button>
+            </button>
+          </div>
         )}
 
         {/* Assistant Dialog Drawer */}
@@ -379,7 +448,10 @@ export default function AiAssistantWidget() {
                   </svg>
                 </button>
                 <button
-                  onClick={() => setIsOpen(false)}
+                  onClick={() => {
+                    setIsOpen(false);
+                    setIsRetracted(true);
+                  }}
                   title="Close Assistant"
                   style={{
                     background: 'none',
