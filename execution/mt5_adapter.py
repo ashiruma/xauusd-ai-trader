@@ -186,7 +186,10 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         # Heartbeat check
         try:
             terminal_info = mt5.terminal_info()
-            self._connected = terminal_info is not None and terminal_info.connected
+            if terminal_info is None:
+                if self.connect():
+                    terminal_info = mt5.terminal_info()
+            self._connected = terminal_info is not None and getattr(terminal_info, "connected", False)
             return self._connected
         except Exception:
             self._connected = False
@@ -200,11 +203,11 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         if acc is None:
             return {"balance": 0.0, "equity": 0.0, "margin_free": 0.0}
         return {
-            "balance": round(getattr(acc, "balance", 0.0), 2),
-            "equity": round(getattr(acc, "equity", 0.0), 2),
-            "margin_free": round(getattr(acc, "margin_free", 0.0), 2),
-            "login": getattr(acc, "login", settings.mt5.login),
-            "server": getattr(acc, "server", settings.mt5.server),
+            "balance": round(float(getattr(acc, "balance", 0.0)), 2),
+            "equity": round(float(getattr(acc, "equity", 0.0)), 2),
+            "margin_free": round(float(getattr(acc, "margin_free", 0.0)), 2),
+            "login": getattr(acc, "login", None),
+            "server": getattr(acc, "server", None),
             "company": getattr(acc, "company", "Just Global Markets Ltd."),
             "leverage": getattr(acc, "leverage", 3000),
             "currency": getattr(acc, "currency", "USD")

@@ -444,26 +444,44 @@ class PartnerVerificationRequest(BaseModel):
 @app.get("/api/account/info")
 async def get_account_info():
     """Returns verified broker account info or disconnected state."""
-    is_live = (settings.trading_mode == TradingMode.LIVE)
-    if is_live:
-        is_connected = coordinator.mt5_adapter.is_connected()
-        acc = coordinator.mt5_adapter.get_account_info() if is_connected else {}
-        equity = acc.get("equity", 0.0) if is_connected else 0.0
-        balance = acc.get("balance", 0.0) if is_connected else 0.0
-        margin_free = acc.get("margin_free", 0.0) if is_connected else 0.0
+    # 1. Prioritize real MetaTrader 5 broker session if available on host
+    if coordinator.mt5_adapter.is_connected():
+        acc = coordinator.mt5_adapter.get_account_info()
+        balance = float(acc.get("balance", 0.0))
+        equity = float(acc.get("equity", balance))
+        margin_free = float(acc.get("margin_free", 0.0))
+        login = acc.get("login")
+        server = acc.get("server")
         return {
-            "login": acc.get("login") if is_connected else None,
-            "server": acc.get("server") if is_connected else None,
-            "company": acc.get("company", "Just Global Markets Ltd.") if is_connected else "JustMarkets MT5 (Disconnected)",
-            "symbol": coordinator.mt5_adapter._symbol if is_connected else (coordinator.mt5_adapter._symbol or "XAUUSD.m"),
-            "is_connected": is_connected,
-            "status": "CONNECTED" if is_connected else "MT5_DISCONNECTED",
+            "login": login,
+            "server": server,
+            "company": acc.get("company", "Just Global Markets Ltd."),
+            "symbol": coordinator.mt5_adapter._symbol or "XAUUSD.m",
+            "is_connected": True,
+            "status": "CONNECTED",
             "trading_mode": settings.trading_mode.value,
             "balance": balance,
             "equity": equity,
             "margin_free": margin_free,
             "min_deposit_required": settings.risk.min_guest_deposit_usd,
-            "deposit_compliant": (equity >= settings.risk.min_guest_deposit_usd) if is_connected else False
+            "deposit_compliant": (equity >= settings.risk.min_guest_deposit_usd)
+        }
+
+    is_live = (settings.trading_mode == TradingMode.LIVE)
+    if is_live:
+        return {
+            "login": None,
+            "server": None,
+            "company": "JustMarkets MT5 (Disconnected)",
+            "symbol": coordinator.mt5_adapter._symbol or "XAUUSD.m",
+            "is_connected": False,
+            "status": "MT5_DISCONNECTED",
+            "trading_mode": settings.trading_mode.value,
+            "balance": 0.0,
+            "equity": 0.0,
+            "margin_free": 0.0,
+            "min_deposit_required": settings.risk.min_guest_deposit_usd,
+            "deposit_compliant": False
         }
 
     acc = coordinator.paper_adapter.get_account_info()
