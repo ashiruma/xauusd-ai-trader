@@ -92,6 +92,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   const [candidateSetups, setCandidateSetups] = useState<CandidateSetup[]>([]);
   const [isAutoTradingActive, setIsAutoTradingActive] = useState<boolean>(true);
   const [isTogglingAuto, setIsTogglingAuto] = useState<boolean>(false);
+  const [isMt5AlgoAllowed, setIsMt5AlgoAllowed] = useState<boolean>(true);
 
   // Chart Container Ref
   const chartBoxRef = useRef<HTMLDivElement>(null);
@@ -209,6 +210,9 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
 
         if (data.fleetStatus) {
           setIsAutoTradingActive(!data.fleetStatus.emergencyStop);
+          if (typeof data.fleetStatus.algoTradingAllowed === 'boolean') {
+            setIsMt5AlgoAllowed(data.fleetStatus.algoTradingAllowed);
+          }
         }
 
         if (Array.isArray(data.positions)) {
@@ -424,6 +428,25 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {!isMt5AlgoAllowed && (
+            <span
+              style={{
+                fontSize: '11px',
+                fontFamily: 'var(--font-mono, monospace)',
+                fontWeight: 700,
+                padding: '4px 10px',
+                borderRadius: '4px',
+                backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                color: 'var(--accent-red)',
+                border: '1px solid rgba(239, 68, 68, 0.4)',
+                letterSpacing: '0.02em',
+              }}
+              title="MetaTrader 5 terminal master switch is disabled. In MT5 on your VPS, press Ctrl + E or click 'Algo Trading' on the top toolbar to enable automated execution."
+            >
+              ALGO TRADING DISABLED IN MT5 (PRESS CTRL+E)
+            </span>
+          )}
+
           <span
             style={{
               fontSize: '11px',
@@ -577,6 +600,12 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
             <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
               <div>Max Lot Cap: <strong>0.02 Lot</strong></div>
               <div>Daily Loss Ceiling: <strong>5.0%</strong></div>
+              <div style={{ marginTop: '2px' }}>
+                MT5 Master Terminal: {' '}
+                <strong style={{ color: isMt5AlgoAllowed ? 'var(--accent-green)' : 'var(--accent-red)' }}>
+                  {isMt5AlgoAllowed ? 'ALGO PERMITTED' : 'ALGO BLOCKED (CTRL+E)'}
+                </strong>
+              </div>
             </div>
 
             <button
@@ -1247,6 +1276,20 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
               </div>
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.5 }}>
                 When XAUUSD moves +15 pips in favor of the trade, the engine automatically adjusts the Stop Loss to Entry + 2 pips to eliminate downside risk.
+              </p>
+            </div>
+
+            <div style={{ padding: '16px', background: 'var(--bg-surface-1)', borderRadius: '6px', border: '1px solid var(--border-default)' }}>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-mono, monospace)' }}>
+                Terminal Execution Gateway
+              </div>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: isMt5AlgoAllowed ? 'var(--accent-green)' : 'var(--accent-red)', marginTop: '6px' }}>
+                {isMt5AlgoAllowed ? 'MT5 Algo Trading Permitted' : 'MT5 Algo Trading Disabled'}
+              </div>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.5 }}>
+                {isMt5AlgoAllowed
+                  ? 'MetaTrader 5 client authorization is active. Signals passing algorithmic risk verification dispatch directly to JustMarkets.'
+                  : 'MetaTrader 5 desktop client switch is off. To dispatch orders, focus MT5 on the VPS and press Ctrl + E (or click the Algo Trading icon on the toolbar).'}
               </p>
             </div>
           </div>
