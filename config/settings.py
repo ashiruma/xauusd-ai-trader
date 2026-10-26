@@ -51,7 +51,7 @@ class RiskConfig(BaseModel):
     max_risk_per_trade_pct: float = Field(default=2.0, description="Max risk percentage per trade for standard accounts (2.0%)")
     max_micro_risk_pct: float = Field(default=5.0, description="Absolute conservative risk ceiling for micro accounts (5.0%)")
     max_daily_loss_pct: float = Field(default=3.0, description="Max daily account loss before trading halts (3.0%)")
-    daily_profit_target_pct: float = Field(default=5.0, description="Optional daily profit lock percentage (5.0%)")
+    daily_profit_target_pct: float = Field(default=10.0, description="Daily profit lock percentage (10.0% daily growth target)")
     daily_profit_target_usd: Optional[float] = Field(default=20.0, description="Optional fixed daily profit target in USD")
     max_daily_profitable_trades: int = Field(default=5, description="Maximum profitable trades per account per day (5 wins limit)")
     enforce_positive_daily_closing_balance: bool = Field(default=True, description="Strict rule ensuring starting balance is lower than closing balance")
