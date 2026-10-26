@@ -481,15 +481,18 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         result = mt5.order_send(request)
         return result is not None and result.retcode == mt5.TRADE_RETCODE_DONE
 
-    def get_closed_deals(self, days: int = 30) -> List[Dict[str, Any]]:
+    def get_closed_deals(self, days: int = 90) -> List[Dict[str, Any]]:
         """Retrieve real closed trades from broker history deals, pairing entry and exit deals."""
         if not self.is_connected() or not MT5_AVAILABLE:
             return []
 
         try:
-            now = datetime.now(timezone.utc)
-            date_from = now - timedelta(days=days)
-            deals = mt5.history_deals_get(date_from, now)
+            now = datetime.now()
+            date_from = now - timedelta(days=max(days, 90))
+            date_to = now + timedelta(days=2)
+            deals = mt5.history_deals_get(date_from, date_to)
+            if deals is None or len(deals) == 0:
+                deals = mt5.history_deals_get(datetime(2026, 1, 1), date_to)
             if deals is None or len(deals) == 0:
                 return []
 
@@ -504,6 +507,14 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             for pos_id, deal_list in positions_map.items():
                 entry_deal = next((d for d in deal_list if d.entry == 0), None)
                 exit_deal = next((d for d in deal_list if d.entry == 1), None)
+                if not entry_deal and exit_deal:
+                    try:
+                        pos_deals = mt5.history_deals_get(position=pos_id)
+                        if pos_deals:
+                            entry_deal = next((d for d in pos_deals if d.entry == 0), None)
+                    except Exception:
+                        pass
+
                 if entry_deal and exit_deal:
                     side = "BUY" if entry_deal.type == 0 else "SELL"
                     net_pnl = round(float(exit_deal.profit) + float(exit_deal.commission) + float(exit_deal.swap), 2)

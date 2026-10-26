@@ -8,7 +8,7 @@ export async function GET() {
   const apiBase = getTradingApiBase();
 
   try {
-    const res = await fetch(`${apiBase}/api/trades/history`, {
+    const res = await fetch(`${apiBase}/api/trades/history?days=90&limit=100`, {
       cache: 'no-store',
       headers: getTradingApiHeaders(),
     });

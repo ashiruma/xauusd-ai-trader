@@ -31,7 +31,7 @@ export default async function ActivityPage() {
 
   const accountId = session?.mt5Account || session?.accountId || (isOwner ? '1200533810' : 'UNLINKED');
 
-  // Load live trades data
+  // Load live trades data dynamically from broker backend
   let positions: any[] = [];
   let recentTrades: any[] = [];
   let bridgeStatus = 'OFFLINE';
@@ -39,16 +39,57 @@ export default async function ActivityPage() {
   let lastSyncTime = new Date().toISOString();
 
   try {
-    const liveTradesPath = path.join(process.cwd(), 'data', 'live_trades.json');
-    const content = await fs.readFile(liveTradesPath, 'utf-8');
-    const data = JSON.parse(content);
-    positions = Array.isArray(data.openPositions) ? data.openPositions : [];
-    recentTrades = Array.isArray(data.recentTrades) ? data.recentTrades : [];
-    bridgeStatus = data.brokerConnected ? 'ONLINE' : 'OFFLINE';
-    isLiveBrokerConnection = Boolean(data.isLiveBrokerConnection);
-    lastSyncTime = data.lastSync || new Date().toISOString();
+    const { getTradingApiBase, getTradingApiHeaders } = await import('@/lib/tradingApi');
+    const apiBase = getTradingApiBase();
+    const apiHeaders = getTradingApiHeaders();
+
+    const [posRes, journalRes, accRes] = await Promise.all([
+      fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+      fetch(`${apiBase}/api/journal?days=90&limit=100`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+      fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+    ]);
+
+    const posData = posRes?.ok ? await posRes.json() : null;
+    const journalData = journalRes?.ok ? await journalRes.json() : [];
+    const accData = accRes?.ok ? await accRes.json() : null;
+
+    if (accData?.is_connected || posData?.is_connected) {
+      bridgeStatus = 'ONLINE';
+      isLiveBrokerConnection = true;
+    }
+
+    if (isOwner) {
+      const rawPositions = Array.isArray(posData?.positions) ? posData.positions : [];
+      positions = rawPositions.map((p: any) => ({
+        ticket: p.ticket,
+        symbol: p.symbol || 'XAUUSD.m',
+        side: (p.side || '').toUpperCase().includes('BUY') ? 'BUY' : 'SELL',
+        lots: Number(p.lots || 0.01),
+        openPrice: Number(p.entry_price || p.open_price || 0),
+        currentPrice: Number(p.current_price || p.open_price || 0),
+        stopLoss: Number(p.stop_loss || p.sl || 0),
+        takeProfit: Number(p.take_profit || p.tp || 0),
+        pnl: Number(p.floating_pnl || p.pnl || 0),
+        openTime: p.open_time || ''
+      }));
+
+      const rawJournal = Array.isArray(journalData) ? journalData : [];
+      recentTrades = rawJournal.map((t: any) => ({
+        id: `TRD-${t.ticket || t.trade_id || t.id}`,
+        ticket: t.ticket,
+        symbol: t.symbol || 'XAUUSD.m',
+        side: (t.side || '').toUpperCase().includes('BUY') ? 'BUY' : 'SELL',
+        lots: Number(t.lots || 0.01),
+        entryPrice: Number(t.entry_price || 0),
+        exitPrice: Number(t.exit_price || 0),
+        pnl: Number(t.pnl ?? t.net_pnl ?? 0),
+        pips: Number(t.pips || 0),
+        closeTime: t.exit_time || t.entry_time || '',
+        exitReason: t.exit_reason || 'Broker Fill'
+      }));
+    }
   } catch {
-    // Defaults
+    // Defaults on network error
   }
 
   // Load automation audit trail
