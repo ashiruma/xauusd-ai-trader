@@ -103,6 +103,24 @@ export default async function ActivityPage() {
     // Defaults
   }
 
+  const now = new Date();
+  const todayIso = now.toISOString().slice(0, 10);
+  const dayOfWeek = now.getUTCDay();
+  const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const mondayDate = new Date(now);
+  mondayDate.setUTCDate(now.getUTCDate() - diffToMonday);
+  mondayDate.setUTCHours(0, 0, 0, 0);
+  const mondayIso = mondayDate.toISOString();
+  const monthStartIso = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-01T00:00:00Z`;
+
+  const dailyTrades = recentTrades.filter(t => t.closeTime && t.closeTime.slice(0, 10) === todayIso);
+  const weeklyTrades = recentTrades.filter(t => t.closeTime && t.closeTime >= mondayIso);
+  const monthlyTrades = recentTrades.filter(t => t.closeTime && t.closeTime >= monthStartIso);
+
+  const dailyProfit = Number(dailyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
+  const weeklyProfit = Number(weeklyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
+  const monthlyProfit = Number(monthlyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
+
   return (
     <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
       <MemberNav
@@ -229,6 +247,49 @@ export default async function ActivityPage() {
             </h2>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono, monospace)' }}>
               Provenance: Verified MT5 Terminal Deals
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px',
+              padding: '12px 18px',
+              backgroundColor: 'var(--bg-surface-1)',
+              border: '1px solid var(--border-default)',
+              borderRadius: '6px',
+              marginBottom: '16px',
+              flexWrap: 'wrap',
+              fontSize: '12px',
+              fontFamily: 'var(--font-mono, monospace)',
+            }}
+          >
+            <span style={{ color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+              Period Totals:
+            </span>
+            <span>
+              <strong style={{ color: 'var(--text-secondary)' }}>Today: </strong>
+              <span style={{ fontWeight: 800, color: dailyProfit >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
+                {dailyProfit >= 0 ? '+' : ''}${dailyProfit.toFixed(2)}
+              </span>{' '}
+              <span style={{ color: 'var(--text-muted)' }}>({dailyTrades.length} {dailyTrades.length === 1 ? 'trade' : 'trades'})</span>
+            </span>
+            <span style={{ color: 'var(--border-default)' }}>|</span>
+            <span>
+              <strong style={{ color: 'var(--text-secondary)' }}>This Week: </strong>
+              <span style={{ fontWeight: 800, color: weeklyProfit >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
+                {weeklyProfit >= 0 ? '+' : ''}${weeklyProfit.toFixed(2)}
+              </span>{' '}
+              <span style={{ color: 'var(--text-muted)' }}>({weeklyTrades.length} {weeklyTrades.length === 1 ? 'trade' : 'trades'})</span>
+            </span>
+            <span style={{ color: 'var(--border-default)' }}>|</span>
+            <span>
+              <strong style={{ color: 'var(--text-secondary)' }}>This Month (October): </strong>
+              <span style={{ fontWeight: 800, color: monthlyProfit >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
+                {monthlyProfit >= 0 ? '+' : ''}${monthlyProfit.toFixed(2)}
+              </span>{' '}
+              <span style={{ color: 'var(--text-muted)' }}>({monthlyTrades.length} {monthlyTrades.length === 1 ? 'trade' : 'trades'})</span>
             </span>
           </div>
 

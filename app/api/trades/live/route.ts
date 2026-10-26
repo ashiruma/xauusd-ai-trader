@@ -190,6 +190,24 @@ export async function GET(req: Request) {
       ? mappedApiTrades.sort((a, b) => new Date(b.closeTime).getTime() - new Date(a.closeTime).getTime())
       : [];
 
+    const now = new Date();
+    const todayIso = now.toISOString().slice(0, 10);
+    const dayOfWeek = now.getUTCDay();
+    const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const mondayDate = new Date(now);
+    mondayDate.setUTCDate(now.getUTCDate() - diffToMonday);
+    mondayDate.setUTCHours(0, 0, 0, 0);
+    const mondayIso = mondayDate.toISOString();
+    const monthStartIso = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-01T00:00:00Z`;
+
+    const dailyTrades = recentTrades.filter(t => t.closeTime && t.closeTime.slice(0, 10) === todayIso);
+    const weeklyTrades = recentTrades.filter(t => t.closeTime && t.closeTime >= mondayIso);
+    const monthlyTrades = recentTrades.filter(t => t.closeTime && t.closeTime >= monthStartIso);
+
+    const dailyProfit = Number(dailyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
+    const weeklyProfit = Number(weeklyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
+    const monthlyProfit = Number(monthlyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
+
     const userPositions: LivePosition[] = isOwnerViewingMaster ? openPositions : [];
     const balance = isOwnerViewingMaster ? Number(accData?.balance ?? 0) : 0;
     const equity = isOwnerViewingMaster ? Number(accData?.equity ?? balance) : 0;
@@ -224,10 +242,16 @@ export async function GET(req: Request) {
         openPnl,
         equity,
         totalProfit: totalClosedProfit,
+        dailyProfit,
+        weeklyProfit,
+        monthlyProfit,
+        dailyTradesCount: dailyTrades.length,
+        weeklyTradesCount: weeklyTrades.length,
+        monthlyTradesCount: monthlyTrades.length,
         winRate,
         totalTrades: recentTrades.length,
         totalPipsBanked,
-        dailyTargetPct: 2.0
+        dailyTargetPct: 10.0
       },
       activePosition: userPositions.length > 0 ? userPositions[0] : null,
       positions: userPositions,

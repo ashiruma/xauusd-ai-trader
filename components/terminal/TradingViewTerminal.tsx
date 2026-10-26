@@ -71,6 +71,12 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   const [equity, setEquity] = useState<number>(0);
   const [floatingPnl, setFloatingPnl] = useState<number>(0);
   const [realizedPnl, setRealizedPnl] = useState<number>(0);
+  const [dailyPnl, setDailyPnl] = useState<number>(0);
+  const [weeklyPnl, setWeeklyPnl] = useState<number>(0);
+  const [monthlyPnl, setMonthlyPnl] = useState<number>(0);
+  const [dailyTradesCount, setDailyTradesCount] = useState<number>(0);
+  const [weeklyTradesCount, setWeeklyTradesCount] = useState<number>(0);
+  const [monthlyTradesCount, setMonthlyTradesCount] = useState<number>(0);
   const [positions, setPositions] = useState<PositionItem[]>([]);
   const [closedTrades, setClosedTrades] = useState<ClosedTradeItem[]>([]);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
@@ -188,6 +194,12 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
           setEquity(Number(data.account.equity || data.account.balance || 0));
           setFloatingPnl(Number(data.account.openPnl || 0));
           setRealizedPnl(Number(data.account.totalProfit || 0));
+          setDailyPnl(Number(data.account.dailyProfit || 0));
+          setWeeklyPnl(Number(data.account.weeklyProfit || 0));
+          setMonthlyPnl(Number(data.account.monthlyProfit || 0));
+          setDailyTradesCount(Number(data.account.dailyTradesCount || 0));
+          setWeeklyTradesCount(Number(data.account.weeklyTradesCount || 0));
+          setMonthlyTradesCount(Number(data.account.monthlyTradesCount || 0));
         }
 
         if (data.quote) {
@@ -423,6 +435,60 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
               }}
             >
               {floatingPnl >= 0 ? '+' : ''}${floatingPnl.toFixed(2)}
+            </div>
+          </div>
+
+          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
+
+          <div>
+            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+              Today's P&L
+            </span>
+            <div
+              style={{
+                fontSize: '13.5px',
+                fontWeight: 800,
+                color: dailyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
+                fontFamily: 'var(--font-mono, monospace)',
+              }}
+            >
+              {dailyPnl >= 0 ? '+' : ''}${dailyPnl.toFixed(2)}
+            </div>
+          </div>
+
+          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
+
+          <div>
+            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+              Week's P&L
+            </span>
+            <div
+              style={{
+                fontSize: '13.5px',
+                fontWeight: 800,
+                color: weeklyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
+                fontFamily: 'var(--font-mono, monospace)',
+              }}
+            >
+              {weeklyPnl >= 0 ? '+' : ''}${weeklyPnl.toFixed(2)}
+            </div>
+          </div>
+
+          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
+
+          <div>
+            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+              Month's P&L
+            </span>
+            <div
+              style={{
+                fontSize: '13.5px',
+                fontWeight: 800,
+                color: monthlyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
+                fontFamily: 'var(--font-mono, monospace)',
+              }}
+            >
+              {monthlyPnl >= 0 ? '+' : ''}${monthlyPnl.toFixed(2)}
             </div>
           </div>
         </div>
@@ -1092,6 +1158,48 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
         {/* Tab 2: Closed History Table */}
         {activeTab === 'history' && (
           <div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '16px',
+                padding: '12px 18px',
+                backgroundColor: 'var(--bg-surface-1)',
+                border: '1px solid var(--border-default)',
+                borderRadius: '6px',
+                marginBottom: '16px',
+                flexWrap: 'wrap',
+                fontSize: '12px',
+                fontFamily: 'var(--font-mono, monospace)',
+              }}
+            >
+              <span style={{ color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+                Period Totals:
+              </span>
+              <span>
+                <strong style={{ color: 'var(--text-secondary)' }}>Today: </strong>
+                <span style={{ fontWeight: 800, color: dailyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
+                  {dailyPnl >= 0 ? '+' : ''}${dailyPnl.toFixed(2)}
+                </span>{' '}
+                <span style={{ color: 'var(--text-muted)' }}>({dailyTradesCount} {dailyTradesCount === 1 ? 'trade' : 'trades'})</span>
+              </span>
+              <span style={{ color: 'var(--border-default)' }}>|</span>
+              <span>
+                <strong style={{ color: 'var(--text-secondary)' }}>This Week: </strong>
+                <span style={{ fontWeight: 800, color: weeklyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
+                  {weeklyPnl >= 0 ? '+' : ''}${weeklyPnl.toFixed(2)}
+                </span>{' '}
+                <span style={{ color: 'var(--text-muted)' }}>({weeklyTradesCount} {weeklyTradesCount === 1 ? 'trade' : 'trades'})</span>
+              </span>
+              <span style={{ color: 'var(--border-default)' }}>|</span>
+              <span>
+                <strong style={{ color: 'var(--text-secondary)' }}>This Month (October): </strong>
+                <span style={{ fontWeight: 800, color: monthlyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
+                  {monthlyPnl >= 0 ? '+' : ''}${monthlyPnl.toFixed(2)}
+                </span>{' '}
+                <span style={{ color: 'var(--text-muted)' }}>({monthlyTradesCount} {monthlyTradesCount === 1 ? 'trade' : 'trades'})</span>
+              </span>
+            </div>
             {closedTrades.length === 0 ? (
               <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
                 No closed trades recorded yet for this session.
