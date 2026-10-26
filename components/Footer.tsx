@@ -1,8 +1,14 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 export default function Footer() {
+  const pathname = usePathname();
+  if (pathname === '/') return null;
+
   const partnerLink = DEFAULT_PARTNER_CONFIG.primaryLink;
 
   return (

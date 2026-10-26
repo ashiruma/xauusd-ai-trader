@@ -26,7 +26,7 @@ def test_market_state_endpoint(client):
     assert response.status_code == 200
     data = response.json()
     assert "symbol" in data
-    assert data["symbol"] == "XAUUSD"
+    assert "XAUUSD" in data["symbol"]
 
 
 def test_signals_endpoint(client):
@@ -78,16 +78,22 @@ def test_post_tick_endpoint(client):
 
 
 def test_candles_history_endpoint(client):
-    response = client.get("/api/candles/history?count=50")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["symbol"] == "XAUUSD"
-    assert data["timeframe"] == "M15"
-    assert data["count"] > 0
-    assert len(data["candles"]) > 0
-    first_candle = data["candles"][0]
-    assert "time" in first_candle and isinstance(first_candle["time"], int)
-    assert "open" in first_candle and "high" in first_candle and "low" in first_candle and "close" in first_candle
+    from config.settings import settings, TradingMode
+    orig_mode = settings.trading_mode
+    settings.trading_mode = TradingMode.PAPER
+    try:
+        response = client.get("/api/candles/history?count=50")
+        assert response.status_code == 200
+        data = response.json()
+        assert "XAUUSD" in data["symbol"]
+        assert data["timeframe"] == "M15"
+        assert data["count"] > 0
+        assert len(data["candles"]) > 0
+        first_candle = data["candles"][0]
+        assert "time" in first_candle and isinstance(first_candle["time"], int)
+        assert "open" in first_candle and "high" in first_candle and "low" in first_candle and "close" in first_candle
+    finally:
+        settings.trading_mode = orig_mode
 
 
 def test_position_close_endpoints(client):

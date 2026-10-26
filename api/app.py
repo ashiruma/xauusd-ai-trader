@@ -1189,6 +1189,9 @@ async def toggle_trading_mode(req: ToggleModeRequest):
         settings.trading_mode = TradingMode.LIVE
         settings.data_mode = DataMode.LIVE_MT5
         coordinator.execution_adapter = coordinator.mt5_adapter
+        from execution.live_trader import live_trader
+        if not live_trader.is_running:
+            live_trader.start(background=True)
         db.record_system_event(
             severity="WARNING",
             component="TRADING_ENGINE",
@@ -1205,6 +1208,9 @@ async def toggle_trading_mode(req: ToggleModeRequest):
         settings.trading_mode = TradingMode.PAPER
         settings.data_mode = DataMode.PAPER_FEED
         coordinator.execution_adapter = coordinator.paper_adapter
+        from execution.live_trader import live_trader
+        if live_trader.is_running:
+            live_trader.stop()
         db.record_system_event(
             severity="INFO",
             component="TRADING_ENGINE",

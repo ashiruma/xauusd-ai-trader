@@ -135,7 +135,7 @@ export default function Navbar() {
     pathname.startsWith('/assistant') &&
     (isAuthenticated || (typeof document !== 'undefined' && document.cookie.includes('jm_auth_session')));
 
-  if (isMemberPortalPage || isAuthAssistant) {
+  if (isMemberPortalPage || isAuthAssistant || pathname === '/') {
     return null;
   }
 

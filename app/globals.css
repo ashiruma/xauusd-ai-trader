@@ -91,6 +91,11 @@ html[data-theme="dark"] {
   padding: 0;
 }
 
+::selection {
+  background: #c9a962;
+  color: #17150f;
+}
+
 html {
   color-scheme: light;
   scroll-behavior: smooth;
