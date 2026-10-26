@@ -61,13 +61,20 @@ if (Test-Path (Join-Path $root ".venv\Scripts\python.exe")) {
     $pythonExe = Join-Path $root ".venv\Scripts\python.exe"
 }
 
-# 5. Start Uvicorn backend in background
-Write-Host "`n[2/4] Starting Python Trading Engine on Port 8000..." -ForegroundColor Yellow
-$pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 0.0.0.0 --port 8000" -PassThru -WindowStyle Minimized
-Write-Host " -> Python Uvicorn engine started (PID: $($pythonProcess.Id))" -ForegroundColor Green
+# 5. Determine available port (default 8001 if 8000 is occupied)
+$enginePort = 8000
+$port8000Check = Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue
+if ($port8000Check) {
+    $enginePort = 8001
+}
+
+# 6. Start Uvicorn backend in background
+Write-Host "`n[2/4] Starting Python Trading Engine on Port $enginePort..." -ForegroundColor Yellow
+$pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 0.0.0.0 --port $enginePort" -PassThru -WindowStyle Minimized
+Write-Host " -> Python Uvicorn engine started (PID: $($pythonProcess.Id)) on Port $enginePort" -ForegroundColor Green
 Start-Sleep -Seconds 3
 
-# 6. Ensure cloudflared.exe exists
+# 7. Ensure cloudflared.exe exists
 Write-Host "`n[3/4] Ensuring Cloudflare Tunnel client is ready..." -ForegroundColor Yellow
 $cloudflaredPath = Join-Path $root "cloudflared.exe"
 if (-not (Test-Path $cloudflaredPath)) {
@@ -75,13 +82,13 @@ if (-not (Test-Path $cloudflaredPath)) {
     Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $cloudflaredPath -UseBasicParsing
 }
 
-# 7. Start cloudflared and capture the tunnel URL
+# 8. Start cloudflared and capture the tunnel URL
 Write-Host "`n[4/4] Starting Cloudflare Encrypted Tunnel..." -ForegroundColor Yellow
 $tunnelLog = Join-Path $root "data\tunnel.log"
 if (-not (Test-Path (Join-Path $root "data"))) { New-Item -ItemType Directory -Path (Join-Path $root "data") -Force | Out-Null }
 if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force }
 
-$tunnelProcess = Start-Process $cloudflaredPath -ArgumentList "tunnel --url http://localhost:8000" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
+$tunnelProcess = Start-Process $cloudflaredPath -ArgumentList "tunnel --url http://127.0.0.1:$enginePort" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
 Write-Host " -> Cloudflared tunnel launched (PID: $($tunnelProcess.Id)). Waiting for URL..." -ForegroundColor Cyan
 
 $tunnelUrl = $null

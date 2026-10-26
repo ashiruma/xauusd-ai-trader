@@ -403,6 +403,24 @@ class TradingCoordinator:
                 )
 
                 if risk_decision.approved and risk_decision.lot_size > 0:
+                    # Enforce physical maximum stop-loss distance ($1.50 cap) and minimum 2.0:1 R:R target
+                    req_entry = self.latest_fused_signal.entry
+                    raw_sl = self.latest_fused_signal.stop_loss
+                    raw_tp = self.latest_fused_signal.take_profit
+                    point_sz = settings.contract.point_size
+                    max_pts = 150.0
+
+                    if self.latest_fused_signal.side == OrderSide.BUY:
+                        min_sl = round(req_entry - (max_pts * point_sz), 2)
+                        effective_sl = max(raw_sl, min_sl) if raw_sl > 0 else min_sl
+                        sl_dist = abs(req_entry - effective_sl)
+                        effective_tp = max(raw_tp, round(req_entry + (sl_dist * 2.0), 2))
+                    else:
+                        max_sl = round(req_entry + (max_pts * point_sz), 2)
+                        effective_sl = min(raw_sl, max_sl) if raw_sl > 0 else max_sl
+                        sl_dist = abs(req_entry - effective_sl)
+                        effective_tp = min(raw_tp, round(req_entry - (sl_dist * 2.0), 2))
+
                     order = Order(
                         order_id=f"ORD_{uuid.uuid4().hex[:12]}",
                         signal_id=self.latest_fused_signal.signal_id,
@@ -411,9 +429,9 @@ class TradingCoordinator:
                         symbol=self.latest_market_state.symbol,
                         side=self.latest_fused_signal.side,
                         lot_size=risk_decision.lot_size,
-                        requested_price=self.latest_fused_signal.entry,
-                        stop_loss=self.latest_fused_signal.stop_loss,
-                        take_profit=self.latest_fused_signal.take_profit,
+                        requested_price=req_entry,
+                        stop_loss=effective_sl,
+                        take_profit=effective_tp,
                         created_at=datetime.now(timezone.utc)
                     )
                     order_result = adapter.submit_order(order)
@@ -458,6 +476,20 @@ class TradingCoordinator:
                     )
 
                     if t_decision.approved and t_decision.lot_size > 0:
+                        t_tier = settings.risk.get_tier_parameters(t_equity)
+                        t_max_pts = t_tier.get("max_stop_points", 150.0)
+
+                        if self.latest_fused_signal.side == OrderSide.BUY:
+                            t_min_sl = round(req_entry - (t_max_pts * point_sz), 2)
+                            t_sl = max(raw_sl, t_min_sl) if raw_sl > 0 else t_min_sl
+                            t_dist = abs(req_entry - t_sl)
+                            t_tp = max(raw_tp, round(req_entry + (t_dist * 2.0), 2))
+                        else:
+                            t_max_sl = round(req_entry + (t_max_pts * point_sz), 2)
+                            t_sl = min(raw_sl, t_max_sl) if raw_sl > 0 else t_max_sl
+                            t_dist = abs(req_entry - t_sl)
+                            t_tp = min(raw_tp, round(req_entry - (t_dist * 2.0), 2))
+
                         t_order = Order(
                             order_id=f"ORD_{uuid.uuid4().hex[:12]}",
                             signal_id=self.latest_fused_signal.signal_id,
@@ -466,9 +498,9 @@ class TradingCoordinator:
                             symbol=self.latest_market_state.symbol,
                             side=self.latest_fused_signal.side,
                             lot_size=t_decision.lot_size,
-                            requested_price=self.latest_fused_signal.entry,
-                            stop_loss=self.latest_fused_signal.stop_loss,
-                            take_profit=self.latest_fused_signal.take_profit,
+                            requested_price=req_entry,
+                            stop_loss=t_sl,
+                            take_profit=t_tp,
                             created_at=datetime.now(timezone.utc)
                         )
 

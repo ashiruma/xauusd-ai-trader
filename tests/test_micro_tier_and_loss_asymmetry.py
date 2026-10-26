@@ -321,10 +321,10 @@ class TestWorstCaseLossAndRiskSizing:
         assert decision.rejection_code == "REJECT_MAX_DAILY_LOSS"
 
     def test_small_account_daily_profit_lockout_percentage_scaled(self):
-        """A $10 account scales daily profit lockout dynamically (5% = $0.50), not a fixed $20 target."""
+        """A $10 account scales daily profit lockout dynamically (10% = $1.00), not a fixed $20 target."""
         engine = RiskEngine()
         engine.daily_starting_equity = 10.0
-        engine.daily_pnl = 0.55  # $0.55 profit > $0.50 (5% target)
+        engine.daily_pnl = 1.10  # $1.10 profit > $1.00 (10% target)
 
         now = datetime.now(timezone.utc)
         state = MarketState(
