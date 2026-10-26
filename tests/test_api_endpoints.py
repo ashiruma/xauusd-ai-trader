@@ -203,11 +203,11 @@ def test_strategies_endpoint(client):
 
 def test_verify_partner_endpoint(client):
     # Valid JustMarkets account ID
-    res = client.post("/api/account/verify-partner", json={"account_id": "1200533810"})
+    res = client.post("/api/account/verify-partner", json={"account_id": "15295453"})
     assert res.status_code == 200
     data = res.json()
     assert data["success"] is True
-    assert data["account_id"] == "1200533810"
+    assert data["account_id"] == "15295453"
     assert data["status"] == "VERIFIED"
 
     # Invalid short or non-numeric ID
@@ -261,10 +261,10 @@ def test_user_registration_and_admin_endpoints(client):
 
 
 def test_justmarkets_login_and_gating(client):
-    # 1. Login with demo account #1200533810 (recommended partner code) -> SUCCESS
+    # 1. Login with demo account #15295453 (recommended partner code) -> SUCCESS
     login_ok = client.post("/api/auth/login", json={
-        "justmarkets_account_id": "1200533810",
-        "email": "rafnesttonny@gmail.com",
+        "justmarkets_account_id": "15295453",
+        "email": "trader15295453@velarion.internal",
         "server": "JustMarkets-Demo3"
     })
     assert login_ok.status_code == 200
@@ -297,7 +297,7 @@ def test_justmarkets_login_and_gating(client):
     assert data_none["error"] == "ACCOUNT_NOT_FOUND"
 
     # 4. Check session endpoint
-    sess_ok = client.get("/api/auth/session?account_id=1200533810")
+    sess_ok = client.get("/api/auth/session?account_id=15295453")
     assert sess_ok.status_code == 200
     assert sess_ok.json()["access_granted"] is True
 

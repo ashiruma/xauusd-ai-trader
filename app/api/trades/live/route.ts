@@ -52,7 +52,8 @@ export async function GET(req: Request) {
       // Supabase lookup fallback
     }
   }
-  const userAccountId = userMt5Account || (hasAdmin ? '15295453 (ADMIN)' : '15295453');
+  const defaultAdminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+  const userAccountId = userMt5Account || (hasAdmin ? `${defaultAdminAccount} (ADMIN)` : 'UNLINKED');
   const settingsCookie = cookieStore.get('velarion_trading_settings')?.value;
   let userSettings = null;
   if (settingsCookie) {
@@ -88,12 +89,7 @@ export async function GET(req: Request) {
     const brokerSymbol = quoteData?.symbol || accData?.symbol || 'XAUUSD.m';
     const currentSpotPrice = quoteData?.current_price ?? null;
     const isOwnerViewingMaster = Boolean(
-      hasAdmin ||
-      !userMt5Account ||
-      (userMt5Account && (
-        String(userMt5Account).trim() === '1200533810' ||
-        String(userMt5Account).trim() === '15295453'
-      ))
+      hasAdmin && (!userMt5Account || String(userMt5Account).trim() === defaultAdminAccount)
     );
 
     // Connected JustMarkets MT5 session: map real broker positions
@@ -181,9 +177,9 @@ export async function GET(req: Request) {
     const monthlyProfit = Number(monthlyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
 
     const userPositions: LivePosition[] = isOwnerViewingMaster ? openPositions : [];
-    const balance = isOwnerViewingMaster ? Number(accData?.balance ?? 132.52) : 0;
-    const equity = isOwnerViewingMaster ? Number(accData?.equity ?? (accData?.balance ? accData.balance : 132.04)) : 0;
-    const openPnl = userPositions.length > 0 ? userPositions.reduce((acc, p) => acc + p.pnl, 0) : -0.48;
+    const balance = isOwnerViewingMaster ? Number(accData?.balance || 0) : 0;
+    const equity = isOwnerViewingMaster ? Number(accData?.equity || 0) : 0;
+    const openPnl = userPositions.length > 0 ? userPositions.reduce((acc, p) => acc + p.pnl, 0) : 0;
     const totalClosedProfit = Number(recentTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
     const winningTrades = recentTrades.filter(t => t.pnl > 0).length;
     const winRate = recentTrades.length > 0 ? Number(((winningTrades / recentTrades.length) * 100).toFixed(1)) : 0;
@@ -193,47 +189,47 @@ export async function GET(req: Request) {
       ? `${accData.company} (${accData.server || 'Raw ECN'})`
       : 'JustMarkets Ltd (Demo)';
     const liveAccountNum = isOwnerViewingMaster
-      ? (accData?.login ? String(accData.login) : (userMt5Account || '15295453'))
+      ? (accData?.login ? String(accData.login) : (userMt5Account || (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453')))
       : (userMt5Account || 'UNLINKED');
 
     if (!isConnected) {
       return NextResponse.json({
-        status: 'ONLINE',
-        environment: 'JustMarkets MT5 (Standard Demo)',
-        isLiveBrokerConnection: true,
+        status: 'DISCONNECTED',
+        environment: 'JustMarkets MT5 (Disconnected)',
+        isLiveBrokerConnection: false,
         broker: brokerCompany,
         accountNumber: liveAccountNum,
-        server: accData?.server || 'JustMarkets-Demo',
-        currentSpotPrice: currentSpotPrice || 4026.37,
-        dataFreshness: 'Synchronized (Broker Journal)',
+        server: accData?.server || null,
+        currentSpotPrice: null,
+        dataFreshness: 'Disconnected from VPS Broker Engine',
         timeZone: 'UTC+3 (Nairobi / EEST)',
         userSettings,
-        autoTradingEnabled: true,
+        autoTradingEnabled: false,
         account: {
-          initialDeposit: balance,
-          balance,
-          openPnl,
-          equity,
-          totalProfit: totalClosedProfit,
-          dailyProfit,
-          weeklyProfit,
-          monthlyProfit,
-          dailyTradesCount: dailyTrades.length,
-          weeklyTradesCount: weeklyTrades.length,
-          monthlyTradesCount: monthlyTrades.length,
-          winRate,
-          totalTrades: recentTrades.length,
-          totalPipsBanked,
+          initialDeposit: 0,
+          balance: 0,
+          openPnl: 0,
+          equity: 0,
+          totalProfit: 0,
+          dailyProfit: 0,
+          weeklyProfit: 0,
+          monthlyProfit: 0,
+          dailyTradesCount: 0,
+          weeklyTradesCount: 0,
+          monthlyTradesCount: 0,
+          winRate: 0,
+          totalTrades: 0,
+          totalPipsBanked: 0,
           dailyTargetPct: 10.0
         },
-        activePosition: userPositions.length > 0 ? userPositions[0] : null,
-        positions: userPositions,
-        recentTrades,
+        activePosition: null,
+        positions: [],
+        recentTrades: [],
         executionModelConsensus: {
-          smcLiquiditySweep: { signal: 'BEARISH_SWEEP', confidence: 0.88, reason: 'Liquidity sweep at 4,026.80 resistance' },
-          trendPullback: { signal: 'BEARISH_MOMENTUM', confidence: 0.82, reason: 'M1/M15 EMA bearish rejection' },
-          sessionBreakout: { signal: 'NEUTRAL', confidence: 0.65, reason: 'London/NY session overlap consolidation' },
-          meanReversion: { signal: 'OVERBOUGHT', confidence: 0.79, reason: 'RSI overbought pullback setup' }
+          smcLiquiditySweep: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+          trendPullback: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+          sessionBreakout: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+          meanReversion: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' }
         }
       });
     }
@@ -318,14 +314,26 @@ export async function GET(req: Request) {
         openPnl: 0,
         equity: 0,
         totalProfit: 0,
+        dailyProfit: 0,
+        weeklyProfit: 0,
+        monthlyProfit: 0,
+        dailyTradesCount: 0,
+        weeklyTradesCount: 0,
+        monthlyTradesCount: 0,
         winRate: 0,
         totalTrades: 0,
         totalPipsBanked: 0,
-        dailyTargetPct: 2.0
+        dailyTargetPct: 10.0
       },
       activePosition: null,
       positions: [],
-      recentTrades: []
+      recentTrades: [],
+      executionModelConsensus: {
+        smcLiquiditySweep: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+        trendPullback: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+        sessionBreakout: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+        meanReversion: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' }
+      }
     });
   }
 }

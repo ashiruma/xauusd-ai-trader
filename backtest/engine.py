@@ -32,7 +32,8 @@ class BacktestEngine:
         initial_balance: float = 100000.0,
         commission_per_lot: float = 6.0,
         spread_points: float = 25.0,
-        slippage_points: float = 2.0
+        slippage_points: float = 2.0,
+        persist_to_db: bool = False
     ):
         self.initial_balance = initial_balance
         self.balance = initial_balance
@@ -40,6 +41,7 @@ class BacktestEngine:
         self.commission_per_lot = commission_per_lot
         self.spread_points = spread_points
         self.slippage_points = slippage_points
+        self.persist_to_db = persist_to_db
         
         # Core engines
         self.strategies: List[BaseStrategy] = [
@@ -173,7 +175,8 @@ class BacktestEngine:
                         session=pos.get("session")
                     )
                     self.trades.append(trade)
-                    db.record_trade(trade)
+                    if self.persist_to_db:
+                        db.record_trade(trade)
                     self.active_position = None
 
             # 2. If no position is open, evaluate market state and strategies

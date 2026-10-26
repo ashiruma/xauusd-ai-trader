@@ -19,10 +19,18 @@ from data.models import (
 
 class DatabaseStorage:
     def __init__(self, db_path: Optional[str] = None):
-        self.db_path = db_path or settings.db_path
+        self._custom_db_path = db_path
         os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
         self.enabled: bool = True
         self.init_tables()
+
+    @property
+    def db_path(self) -> str:
+        return self._custom_db_path or settings.db_path
+
+    @db_path.setter
+    def db_path(self, val: Optional[str]) -> None:
+        self._custom_db_path = val
 
     def get_connection(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=30.0)
@@ -921,14 +929,15 @@ class DatabaseStorage:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days_inactive)).isoformat()
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            # Select inactive candidates (excluding demo account #1200533810)
+            # Select inactive candidates (excluding active admin/demo account #15295453)
+            admin_acc = os.getenv("NEXT_PUBLIC_ADMIN_MT5_ACCOUNT", "15295453")
             cursor.execute("""
                 SELECT user_id, full_name, justmarkets_account_id 
                 FROM users 
                 WHERE status != 'KICKED_INACTIVE'
-                  AND justmarkets_account_id != '1200533810'
+                  AND justmarkets_account_id NOT IN (?, '1200533810')
                   AND (last_login_at < ? OR equity <= 0)
-            """, (cutoff,))
+            """, (admin_acc, cutoff))
             candidates = [dict(row) for row in cursor.fetchall()]
             
             kicked_ids = [c["user_id"] for c in candidates]

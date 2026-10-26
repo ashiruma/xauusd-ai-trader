@@ -7,6 +7,7 @@ and traceable order comments.
 
 from datetime import datetime, timezone, timedelta
 import logging
+import time
 from typing import Dict, List, Optional, Any
 import uuid
 
@@ -32,6 +33,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         self._symbol: str = settings.mt5.symbol
         self._magic_number: int = settings.mt5.magic_number
         self._last_error: Optional[str] = None
+        self._last_connect_attempt: float = 0.0
 
     def connect(self) -> bool:
         """Initialize connection to local MetaTrader 5 terminal."""
@@ -184,12 +186,15 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
     def is_connected(self) -> bool:
         if not MT5_AVAILABLE:
             return False
-        # Heartbeat check
+        # Heartbeat check with reconnection cooldown to prevent blocking event loop
         try:
             terminal_info = mt5.terminal_info()
             if terminal_info is None:
-                if self.connect():
-                    terminal_info = mt5.terminal_info()
+                now = time.time()
+                if now - self._last_connect_attempt > 15.0:
+                    self._last_connect_attempt = now
+                    if self.connect():
+                        terminal_info = mt5.terminal_info()
             self._connected = terminal_info is not None and getattr(terminal_info, "connected", False)
             return self._connected
         except Exception:

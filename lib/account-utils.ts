@@ -47,9 +47,10 @@ export function resolveMt5AccountDisplay(params: {
   }
 
   if (params.isAdmin) {
+    const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
     return {
-      display: '#1200533810 (ADMIN)',
-      accountNumber: '1200533810',
+      display: `#${adminDefault} (ADMIN)`,
+      accountNumber: adminDefault,
       isLinked: true,
     };
   }

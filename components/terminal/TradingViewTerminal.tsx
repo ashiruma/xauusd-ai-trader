@@ -57,7 +57,7 @@ interface FusedSignal {
   reasons: string[];
 }
 
-export default function TradingViewTerminal({ accountId = '1200533810' }: { accountId?: string }) {
+export default function TradingViewTerminal({ accountId = '15295453' }: { accountId?: string }) {
   const [activeTab, setActiveTab] = useState<'positions' | 'history' | 'signals' | 'governor'>('positions');
   const [activeSymbol, setActiveSymbol] = useState<string>('OANDA:XAUUSD');
   const [activeInterval, setActiveInterval] = useState<string>('15');
