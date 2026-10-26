@@ -72,7 +72,7 @@ export async function GET(req: Request) {
       fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders }),
       fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders }),
       fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders }),
-      fetch(`${apiBase}/api/journal?days=90&limit=100`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+      fetch(`${apiBase}/api/trades/history?days=90&limit=100`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
       fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
       fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders }).catch(() => null)
     ]);

@@ -1681,7 +1681,7 @@ async def get_performance():
 
 
 @app.get("/api/trades/history")
-async def get_trades_history(days: int = 7, limit: int = 50):
+async def get_trades_history(days: int = 90, limit: int = 100):
     """Retrieve verified closed broker trades directly from MT5 if live, or local journal."""
     if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
         deals = coordinator.mt5_adapter.get_closed_deals(days=days)
@@ -1691,7 +1691,7 @@ async def get_trades_history(days: int = 7, limit: int = 50):
 
 
 @app.get("/api/journal")
-async def get_journal_entries(limit: int = 50, days: int = 30):
+async def get_journal_entries(limit: int = 100, days: int = 90):
     if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
         deals = coordinator.mt5_adapter.get_closed_deals(days=days)
         if deals:
