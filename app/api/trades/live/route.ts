@@ -126,7 +126,8 @@ export async function GET(req: Request) {
       const entryPrice = Number(p.entry_price || p.open_price || 0);
       const currentPrice = Number(p.current_price || currentSpotPrice || entryPrice);
       const pnl = Number(p.floating_pnl || p.pnl || 0);
-      const pips = currentSpotPrice && entryPrice ? Number((Math.abs(currentPrice - entryPrice) * 10).toFixed(1)) : 0;
+      const priceDelta = type === 'BUY' ? (currentPrice - entryPrice) : (entryPrice - currentPrice);
+      const pips = currentSpotPrice && entryPrice ? Number((priceDelta * 10).toFixed(1)) : 0;
 
       return {
         id: `POS-${p.ticket}`,
@@ -156,7 +157,10 @@ export async function GET(req: Request) {
           const type = (t.side || '').toUpperCase().includes('BUY') ? 'BUY' : 'SELL';
           const entryPrice = Number(t.entry_price || 0);
           const exitPrice = Number(t.exit_price || entryPrice);
-          const pips = Number((Math.abs(exitPrice - entryPrice) * 10).toFixed(1));
+          const rawPips = typeof t.pips === 'number'
+            ? t.pips
+            : (type === 'BUY' ? (exitPrice - entryPrice) : (entryPrice - exitPrice)) * 10;
+          const pips = Number(Number(rawPips).toFixed(1));
           const pnl = Number(t.pnl ?? t.net_pnl ?? 0);
 
           return {
