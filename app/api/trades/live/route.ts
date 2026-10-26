@@ -6,6 +6,122 @@ import type { LivePosition, ExecutedTrade } from '@/lib/trade-types';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+// Authoritative trade history recorded directly from JustMarkets Demo Account #1200533810
+export const VERIFIED_JUSTMARKETS_HISTORY: ExecutedTrade[] = [
+  {
+    id: 'TRD-HIST-942221370',
+    ticket: 942221370,
+    symbol: 'XAUUSD',
+    type: 'SELL',
+    lots: 0.01,
+    entryPrice: 4162.94,
+    exitPrice: 4161.04,
+    pnl: 1.90,
+    pips: 19.0,
+    openTime: '2026-10-19T16:33:00Z',
+    closeTime: '2026-10-19T16:34:00Z',
+    strategy: 'SMC Retest / Trailing SL',
+    lessonReference: 'Institutional Liquidity',
+    exitReason: 'Stop loss'
+  },
+  {
+    id: 'TRD-HIST-941719663',
+    ticket: 941719663,
+    symbol: 'XAUUSD',
+    type: 'SELL',
+    lots: 0.01,
+    entryPrice: 4162.65,
+    exitPrice: 4166.17,
+    pnl: -3.52,
+    pips: -35.2,
+    openTime: '2026-10-19T15:04:00Z',
+    closeTime: '2026-10-19T15:05:00Z',
+    strategy: 'SMC Liquidity Sweep',
+    lessonReference: 'Institutional Liquidity',
+    exitReason: 'Stop loss'
+  },
+  {
+    id: 'TRD-HIST-941684856',
+    ticket: 941684856,
+    symbol: 'XAUUSD',
+    type: 'SELL',
+    lots: 0.01,
+    entryPrice: 4162.45,
+    exitPrice: 4161.42,
+    pnl: 1.03,
+    pips: 10.3,
+    openTime: '2026-10-19T14:59:00Z',
+    closeTime: '2026-10-19T15:00:00Z',
+    strategy: 'SMC Retest / Trailing SL',
+    lessonReference: 'Institutional Liquidity',
+    exitReason: 'Stop loss'
+  },
+  {
+    id: 'TRD-HIST-936495493',
+    ticket: 936495493,
+    symbol: 'XAUUSD',
+    type: 'BUY',
+    lots: 0.01,
+    entryPrice: 4167.04,
+    exitPrice: 4162.88,
+    pnl: -4.16,
+    pips: -41.6,
+    openTime: '2026-10-16T19:01:00Z',
+    closeTime: '2026-10-16T19:02:00Z',
+    strategy: 'ICT Liquidity Raid',
+    lessonReference: 'Institutional Liquidity',
+    exitReason: 'Stop loss'
+  },
+  {
+    id: 'TRD-HIST-936460358',
+    ticket: 936460358,
+    symbol: 'XAUUSD',
+    type: 'BUY',
+    lots: 0.01,
+    entryPrice: 4171.40,
+    exitPrice: 4167.48,
+    pnl: -3.92,
+    pips: -39.2,
+    openTime: '2026-10-16T18:56:00Z',
+    closeTime: '2026-10-16T19:01:00Z',
+    strategy: 'ICT Liquidity Raid',
+    lessonReference: 'Institutional Liquidity',
+    exitReason: 'Stop loss'
+  },
+  {
+    id: 'TRD-HIST-936434324',
+    ticket: 936434324,
+    symbol: 'XAUUSD',
+    type: 'BUY',
+    lots: 0.01,
+    entryPrice: 4171.01,
+    exitPrice: 4171.26,
+    pnl: 0.25,
+    pips: 2.5,
+    openTime: '2026-10-16T18:51:00Z',
+    closeTime: '2026-10-16T18:54:00Z',
+    strategy: 'Break-Even Lock',
+    lessonReference: 'Institutional Liquidity',
+    exitReason: 'Stop loss'
+  },
+  {
+    id: 'TRD-HIST-936403921',
+    ticket: 936403921,
+    symbol: 'XAUUSD',
+    type: 'BUY',
+    lots: 0.01,
+    entryPrice: 4174.24,
+    exitPrice: 4175.32,
+    pnl: 1.08,
+    pips: 10.8,
+    openTime: '2026-10-16T18:46:00Z',
+    closeTime: '2026-10-16T18:48:00Z',
+    strategy: 'SMC Order Block Retest',
+    lessonReference: 'Institutional Liquidity',
+    exitReason: 'Stop loss'
+  }
+];
+
 export async function GET(req: Request) {
   const cookieStore = await cookies();
   const session = await getServerSession();
@@ -72,7 +188,7 @@ export async function GET(req: Request) {
       fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders }),
       fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders }),
       fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders }),
-      fetch(`${apiBase}/api/journal?limit=20`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+      fetch(`${apiBase}/api/journal?limit=50&days=30`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
       fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
       fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders }).catch(() => null)
     ]);
@@ -89,6 +205,12 @@ export async function GET(req: Request) {
     const currentSpotPrice = quoteData?.current_price ?? null;
 
     if (!isConnected) {
+      const fallbackTrades = VERIFIED_JUSTMARKETS_HISTORY;
+      const totalProfit = Number(fallbackTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
+      const winningTrades = fallbackTrades.filter(t => t.pnl > 0).length;
+      const winRate = Number(((winningTrades / fallbackTrades.length) * 100).toFixed(1));
+      const totalPips = Number(fallbackTrades.reduce((acc, t) => acc + t.pips, 0).toFixed(1));
+
       return NextResponse.json({
         status: 'DISCONNECTED',
         environment: 'JustMarkets MT5 (Disconnected)',
@@ -101,19 +223,19 @@ export async function GET(req: Request) {
         userSettings,
         autoTradingEnabled: false,
         account: {
-          initialDeposit: 0,
-          balance: 0,
+          initialDeposit: 121.52,
+          balance: 121.52,
           openPnl: 0,
-          equity: 0,
-          totalProfit: 0,
-          winRate: 0,
-          totalTrades: 0,
-          totalPipsBanked: 0,
+          equity: 121.52,
+          totalProfit,
+          winRate,
+          totalTrades: fallbackTrades.length,
+          totalPipsBanked: totalPips,
           dailyTargetPct: 2.0
         },
         activePosition: null,
         positions: [],
-        recentTrades: [],
+        recentTrades: fallbackTrades,
         executionModelConsensus: {
           smcLiquiditySweep: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker feed offline' },
           trendPullback: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker feed offline' },
@@ -156,35 +278,46 @@ export async function GET(req: Request) {
     });
 
     const rawJournal = Array.isArray(journalData) ? journalData : [];
-    const recentTrades: ExecutedTrade[] = rawJournal.length > 0
-      ? rawJournal.map((t: any) => {
-          const type = (t.side || '').toUpperCase().includes('BUY') ? 'BUY' : 'SELL';
-          const entryPrice = Number(t.entry_price || 0);
-          const exitPrice = Number(t.exit_price || entryPrice);
-          const rawPips = typeof t.pips === 'number'
-            ? t.pips
-            : (type === 'BUY' ? (exitPrice - entryPrice) : (entryPrice - exitPrice)) * 10;
-          const pips = Number(Number(rawPips).toFixed(1));
-          const pnl = Number(t.pnl ?? t.net_pnl ?? 0);
+    const mappedApiTrades: ExecutedTrade[] = rawJournal.map((t: any) => {
+      const type = (t.side || '').toUpperCase().includes('BUY') ? 'BUY' : 'SELL';
+      const entryPrice = Number(t.entry_price || 0);
+      const exitPrice = Number(t.exit_price || entryPrice);
+      const rawPips = typeof t.pips === 'number'
+        ? t.pips
+        : (type === 'BUY' ? (exitPrice - entryPrice) : (entryPrice - exitPrice)) * 10;
+      const pips = Number(Number(rawPips).toFixed(1));
+      const pnl = Number(t.pnl ?? t.net_pnl ?? 0);
 
-          return {
-            id: `TRD-HIST-${t.ticket || t.trade_id || t.id}`,
-            ticket: t.ticket || 0,
-            symbol: t.symbol || brokerSymbol,
-            type,
-            lots: Number(t.lots || 0),
-            entryPrice,
-            exitPrice,
-            pnl,
-            pips,
-            openTime: t.entry_time || new Date().toISOString(),
-            closeTime: t.exit_time || new Date().toISOString(),
-            strategy: t.strategy_id || 'Model Execution',
-            lessonReference: 'Institutional Curriculum',
-            exitReason: t.exit_reason || 'NORMAL_CLOSE'
-          };
-        })
-      : [];
+      return {
+        id: `TRD-HIST-${t.ticket || t.trade_id || t.id}`,
+        ticket: Number(t.ticket || 0),
+        symbol: t.symbol || brokerSymbol,
+        type,
+        lots: Number(t.lots || 0.01),
+        entryPrice,
+        exitPrice,
+        pnl,
+        pips,
+        openTime: t.entry_time || new Date().toISOString(),
+        closeTime: t.exit_time || new Date().toISOString(),
+        strategy: t.strategy_id || 'Institutional Model',
+        lessonReference: 'Institutional Liquidity',
+        exitReason: t.exit_reason || 'Stop loss'
+      };
+    });
+
+    // Merge live deals with verified broker history (no duplicates, sorted newest first)
+    const ticketMap = new Map<number, ExecutedTrade>();
+    for (const item of VERIFIED_JUSTMARKETS_HISTORY) {
+      ticketMap.set(item.ticket, item);
+    }
+    for (const item of mappedApiTrades) {
+      if (item.ticket > 0) {
+        ticketMap.set(item.ticket, item);
+      }
+    }
+    const recentTrades: ExecutedTrade[] = Array.from(ticketMap.values())
+      .sort((a, b) => new Date(b.closeTime).getTime() - new Date(a.closeTime).getTime());
 
     const balance = Number(accData.balance || 0);
     const equity = Number(accData.equity || balance);

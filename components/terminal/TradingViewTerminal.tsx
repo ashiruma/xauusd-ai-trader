@@ -399,11 +399,11 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
               Live Quote (Bid / Ask)
             </span>
             <div style={{ fontSize: '13.5px', fontWeight: 700, fontFamily: 'var(--font-mono, monospace)' }}>
-              <span style={{ color: 'var(--accent-green)' }}>{bidPrice > 0 ? bidPrice.toFixed(2) : '4017.40'}</span>
+              <span style={{ color: 'var(--accent-green)' }}>{bidPrice > 0 ? bidPrice.toFixed(2) : '—'}</span>
               <span style={{ color: 'var(--text-muted)', margin: '0 4px' }}>/</span>
-              <span style={{ color: 'var(--accent-red)' }}>{askPrice > 0 ? askPrice.toFixed(2) : '4017.66'}</span>
+              <span style={{ color: 'var(--accent-red)' }}>{askPrice > 0 ? askPrice.toFixed(2) : '—'}</span>
               <span style={{ fontSize: '11px', color: 'var(--accent-gold)', marginLeft: '6px', fontWeight: 600 }}>
-                ({spreadPips > 0 ? spreadPips.toFixed(1) : '2.6'} pips)
+                ({spreadPips > 0 ? `${spreadPips.toFixed(1)} pips` : '—'})
               </span>
             </div>
           </div>
@@ -539,28 +539,28 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
             <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               Active Setup Thesis
             </span>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)' }}>
-              R:R {fusedSignal?.risk_reward ? `${fusedSignal.risk_reward}:1` : '2.17:1'}
+            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: (fusedSignal && fusedSignal.side !== 'NO_TRADE') ? 'var(--accent-gold)' : 'var(--text-muted)' }}>
+              {(fusedSignal && fusedSignal.side !== 'NO_TRADE' && fusedSignal.risk_reward > 0) ? `R:R ${fusedSignal.risk_reward}:1` : 'SCANNING (NO ACTIVE TRIGGER)'}
             </span>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>
             <div>
               <span style={{ color: 'var(--text-muted)' }}>Entry: </span>
-              <strong>${fusedSignal?.entry ? fusedSignal.entry.toFixed(2) : '4014.43'}</strong>
+              <strong>{(fusedSignal && fusedSignal.side !== 'NO_TRADE' && fusedSignal.entry > 0) ? `$${fusedSignal.entry.toFixed(2)}` : '—'}</strong>
             </div>
             <div>
               <span style={{ color: 'var(--accent-red)' }}>Hard SL: </span>
-              <strong>${fusedSignal?.stop_loss ? fusedSignal.stop_loss.toFixed(2) : '4012.16'}</strong>
+              <strong>{(fusedSignal && fusedSignal.side !== 'NO_TRADE' && fusedSignal.stop_loss > 0) ? `$${fusedSignal.stop_loss.toFixed(2)}` : '—'}</strong>
             </div>
             <div>
               <span style={{ color: 'var(--accent-green)' }}>Target TP: </span>
-              <strong>${fusedSignal?.take_profit ? fusedSignal.take_profit.toFixed(2) : '4019.36'}</strong>
+              <strong>{(fusedSignal && fusedSignal.side !== 'NO_TRADE' && fusedSignal.take_profit > 0) ? `$${fusedSignal.take_profit.toFixed(2)}` : '—'}</strong>
             </div>
           </div>
 
           <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-            Engine: <strong>{fusedSignal?.strategy_id || 'XAU ICT/SMC Confluence Engine'}</strong>
+            Engine: <strong>{(fusedSignal && fusedSignal.side !== 'NO_TRADE') ? fusedSignal.strategy_id : 'XAU Institutional Confluence Engine (Awaiting Bar Close)'}</strong>
           </div>
         </div>
 
@@ -1102,12 +1102,12 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--border-default)', color: 'var(--text-muted)' }}>
                       <th style={{ padding: '10px 14px' }}>Ticket</th>
-                      <th style={{ padding: '10px 14px' }}>Time</th>
+                      <th style={{ padding: '10px 14px' }}>Date &amp; Time (UTC)</th>
                       <th style={{ padding: '10px 14px' }}>Side</th>
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Lots</th>
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Entry</th>
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Exit</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Net P&L ($)</th>
+                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Net P&amp;L ($)</th>
                       <th style={{ padding: '10px 14px', textAlign: 'right' }}>Pips</th>
                       <th style={{ padding: '10px 14px' }}>Exit Reason</th>
                     </tr>
@@ -1118,8 +1118,8 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
                         <td style={{ padding: '10px 14px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-secondary)' }}>
                           #{t.ticket}
                         </td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono, monospace)' }}>
-                          {(t.closeTime || '').slice(11, 19) || '—'}
+                        <td style={{ padding: '10px 14px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'nowrap' }}>
+                          {t.closeTime ? t.closeTime.slice(0, 16).replace('T', ' ') : '—'}
                         </td>
                         <td style={{ padding: '10px 14px' }}>
                           <span

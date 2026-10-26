@@ -1691,9 +1691,9 @@ async def get_trades_history(days: int = 7, limit: int = 50):
 
 
 @app.get("/api/journal")
-async def get_journal_entries(limit: int = 50):
+async def get_journal_entries(limit: int = 50, days: int = 30):
     if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
-        deals = coordinator.mt5_adapter.get_closed_deals(days=7)
+        deals = coordinator.mt5_adapter.get_closed_deals(days=days)
         if deals:
             return deals[:limit]
     return TradeJournal.list_recent_journal_entries(limit=limit)

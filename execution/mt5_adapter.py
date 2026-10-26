@@ -481,7 +481,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         result = mt5.order_send(request)
         return result is not None and result.retcode == mt5.TRADE_RETCODE_DONE
 
-    def get_closed_deals(self, days: int = 7) -> List[Dict[str, Any]]:
+    def get_closed_deals(self, days: int = 30) -> List[Dict[str, Any]]:
         """Retrieve real closed trades from broker history deals, pairing entry and exit deals."""
         if not self.is_connected() or not MT5_AVAILABLE:
             return []
