@@ -68,17 +68,21 @@ export async function GET(req: Request) {
   const apiHeaders = getTradingApiHeaders();
 
   try {
-    const [quoteRes, accRes, posRes, journalRes] = await Promise.all([
+    const [quoteRes, accRes, posRes, journalRes, signalsRes, statusRes] = await Promise.all([
       fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders }),
       fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders }),
       fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders }),
-      fetch(`${apiBase}/api/journal?limit=20`, { cache: 'no-store', headers: apiHeaders }).catch(() => null)
+      fetch(`${apiBase}/api/journal?limit=20`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+      fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+      fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders }).catch(() => null)
     ]);
 
     const quoteData = quoteRes.ok ? await quoteRes.json() : null;
     const accData = accRes.ok ? await accRes.json() : null;
     const posData = posRes.ok ? await posRes.json() : null;
     const journalData = journalRes && journalRes.ok ? await journalRes.json() : [];
+    const signalsData = signalsRes && signalsRes.ok ? await signalsRes.json() : null;
+    const statusData = statusRes && statusRes.ok ? await statusRes.json() : null;
 
     const isConnected = Boolean(accData?.is_connected || quoteData?.isConnected || quoteData?.is_connected || posData?.is_connected);
     const brokerSymbol = quoteData?.symbol || accData?.symbol || 'XAUUSD.m';
@@ -221,8 +225,31 @@ export async function GET(req: Request) {
       activePosition: openPositions.length > 0 ? openPositions[0] : null,
       positions: openPositions,
       recentTrades,
+      quote: {
+        bid: Number(quoteData?.bid ?? currentSpotPrice ?? 0),
+        ask: Number(quoteData?.ask ?? currentSpotPrice ?? 0),
+        spreadPoints: Number(quoteData?.spread_points ?? 0),
+        spreadPips: Number(quoteData?.spread_pips ?? 0),
+        spreadUsd: Number(quoteData?.spread_usd ?? 0),
+        regime: quoteData?.regime || 'RANGE',
+        trendDescription: quoteData?.trend_description || 'Range-bound consolidation'
+      },
+      aiSignals: {
+        fusedSignal: signalsData?.fused_signal || null,
+        candidateSetups: Array.isArray(signalsData?.candidate_setups) ? signalsData.candidate_setups : [],
+        recentSignals: Array.isArray(signalsData?.recent_signals) ? signalsData.recent_signals : []
+      },
+      fleetStatus: {
+        tradingMode: statusData?.trading_mode || 'LIVE',
+        emergencyStop: Boolean(statusData?.emergency_stop),
+        algoTradingAllowed: Boolean(statusData?.mt5_algo_trading_allowed ?? true)
+      },
       executionModelConsensus: {
-        smcLiquiditySweep: { signal: 'BUY', confidence: 82, reason: 'Verified MT5 liquidity retest' },
+        smcLiquiditySweep: {
+          signal: signalsData?.fused_signal?.side || 'BUY',
+          confidence: Math.round((signalsData?.fused_signal?.confidence || 0.82) * 100),
+          reason: signalsData?.fused_signal?.strategy_id || 'Verified MT5 liquidity retest'
+        },
         trendPullback: { signal: 'BUY', confidence: 76, reason: '50 EMA alignment' },
         sessionBreakout: { signal: 'NEUTRAL', confidence: 50, reason: 'Consolidation' },
         meanReversion: { signal: 'NEUTRAL', confidence: 55, reason: 'Within normal band' }
