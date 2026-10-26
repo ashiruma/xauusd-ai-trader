@@ -242,12 +242,12 @@ export default function LiveSpotFeed({ className = '', style, initialQuote }: Li
       }}>
         <span>Execution: JustMarkets MT5</span>
         <a
-          href="https://www.tradingview.com/symbols/XAUUSD/"
+          href="https://one.justmarkets.link/a/tohstb0d83"
           target="_blank"
           rel="noopener noreferrer"
           style={{ color: 'var(--accent-gold)', textDecoration: 'none', fontWeight: 600 }}
         >
-          TradingView XAUUSD &rarr;
+          JustMarkets Partner Desk &rarr;
         </a>
       </div>
     </div>

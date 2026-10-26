@@ -61,6 +61,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   const [activeTab, setActiveTab] = useState<'positions' | 'history' | 'signals' | 'governor'>('positions');
   const [activeSymbol, setActiveSymbol] = useState<string>('OANDA:XAUUSD');
   const [activeInterval, setActiveInterval] = useState<string>('15');
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [closingTickets, setClosingTickets] = useState<Set<number>>(new Set());
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
@@ -93,7 +94,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   const [isTogglingAuto, setIsTogglingAuto] = useState<boolean>(false);
 
   // Chart Container Ref
-  const chartContainerRef = useRef<HTMLDivElement>(null);
+  const chartBoxRef = useRef<HTMLDivElement>(null);
 
   // Track global theme
   useEffect(() => {
@@ -107,65 +108,51 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
     return () => observer.disconnect();
   }, []);
 
-  // Mount & Re-mount TradingView Script on symbol/interval/theme change
+  // Handle Fullscreen in-page & ESC key listener
+  const toggleFullscreen = () => {
+    if (!isFullscreen) {
+      setIsFullscreen(true);
+      if (chartBoxRef.current?.requestFullscreen) {
+        chartBoxRef.current.requestFullscreen().catch(() => {});
+      }
+    } else {
+      setIsFullscreen(false);
+      if (typeof document !== 'undefined' && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+  };
+
   useEffect(() => {
-    const container = chartContainerRef.current;
-    if (!container) return;
-
-    container.innerHTML = '';
-
-    const widgetWrapper = document.createElement('div');
-    widgetWrapper.className = 'tradingview-widget-container__widget';
-    widgetWrapper.style.height = '820px';
-    widgetWrapper.style.width = '100%';
-    container.appendChild(widgetWrapper);
-
-    const script = document.createElement('script');
-    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-    script.type = 'text/javascript';
-    script.async = true;
-    script.innerHTML = JSON.stringify({
-      autosize: true,
-      symbol: activeSymbol,
-      interval: activeInterval,
-      timezone: 'Etc/UTC',
-      theme: theme,
-      style: '1',
-      locale: 'en',
-      enable_publishing: false,
-      allow_symbol_change: true,
-      calendar: true,
-      hotlist: true,
-      details: true,
-      withdateranges: true,
-      hide_side_toolbar: false,
-      hide_top_toolbar: false,
-      hide_legend: false,
-      save_image: true,
-      studies: [
-        'STD;EMA',
-        'STD;RSI'
-      ],
-      watchlist: [
-        'OANDA:XAUUSD',
-        'FX:EURUSD',
-        'FX:GBPUSD',
-        'FX:USDJPY',
-        'FOREXCOM:SPX500',
-        'FOREXCOM:NSXUSD',
-        'BITSTAMP:BTCUSD'
-      ],
-      support_host: 'https://www.tradingview.com'
-    });
-
-    container.appendChild(script);
-
-    return () => {
-      if (container) {
-        container.innerHTML = '';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        setIsFullscreen(false);
       }
     };
-  }, [activeSymbol, activeInterval, theme]);
+    const onFsChange = () => {
+      if (typeof document !== 'undefined' && !document.fullscreenElement) {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('fullscreenchange', onFsChange);
+    };
+  }, [isFullscreen]);
+
+  // Lock body scroll when fullscreen is engaged
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = isFullscreen ? 'hidden' : 'auto';
+    }
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.body.style.overflow = 'auto';
+      }
+    };
+  }, [isFullscreen]);
 
   // Synchronize Live Broker State & AI Quant Intelligence
   const syncLiveState = useCallback(async () => {
@@ -348,6 +335,9 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
       syncLiveState();
     }
   };
+
+  // TradingView Direct Embed URL with Watchlist, Details, and Harmonic Tools
+  const tvEmbedUrl = `https://www.tradingview.com/widgetembed/?symbol=${encodeURIComponent(activeSymbol)}&interval=${activeInterval}&theme=${theme}&style=1&locale=en&hide_side_toolbar=0&allow_symbol_change=1&saveimage=1&details=1&calendar=1&hotlist=1&withdateranges=1&watchlist=OANDA%3AXAUUSD%2CFX%3AEURUSD%2CFX%3AGBPUSD%2CFX%3AUSDJPY%2CFOREXCOM%3ASPX500%2CFOREXCOM%3ANSXUSD%2CBITSTAMP%3ABTCUSD`;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '100%', color: 'var(--text-primary)' }}>
@@ -625,17 +615,35 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
         </div>
       )}
 
-      {/* 3. FULL DESKTOP TRADINGVIEW ADVANCED WORKBENCH (WITH WATCHLIST & DETAILS) */}
+      {/* 3. FULL DESKTOP TRADINGVIEW ADVANCED WORKBENCH (FULL SCREEN CAPABLE IN-PAGE) */}
       <div
-        style={{
+        ref={chartBoxRef}
+        style={isFullscreen ? {
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          width: '100vw',
+          height: '100vh',
+          zIndex: 999999,
+          backgroundColor: 'var(--bg-base, #030712)',
+          display: 'flex',
+          flexDirection: 'column',
+          borderRadius: 0,
+          border: 'none',
+          overflow: 'hidden',
+        } : {
           background: 'var(--bg-card)',
           borderRadius: '10px',
           border: '1px solid var(--border-default)',
           overflow: 'hidden',
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
-        {/* Interactive Top Toolbar: Symbols & Timeframes */}
+        {/* Interactive Top Toolbar: Symbols, Timeframes & In-Page Fullscreen Toggle */}
         <div
           style={{
             display: 'flex',
@@ -646,6 +654,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
             borderBottom: '1px solid var(--border-default)',
             flexWrap: 'wrap',
             gap: '10px',
+            flexShrink: 0,
           }}
         >
           {/* Symbol Switchers */}
@@ -682,7 +691,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
             ))}
           </div>
 
-          {/* Timeframe Selectors & External Link */}
+          {/* Timeframe Selectors & In-Page Full Screen Toggle */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
             {[
               { label: '1m', val: '1' },
@@ -716,41 +725,89 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
 
             <div style={{ height: '16px', width: '1px', backgroundColor: 'var(--border-subtle)', margin: '0 4px' }} />
 
-            <a
-              href={`https://www.tradingview.com/chart/?symbol=${encodeURIComponent(activeSymbol)}`}
-              target="_blank"
-              rel="noopener noreferrer"
+            {/* In-Page Full Screen Button */}
+            <button
+              type="button"
+              onClick={toggleFullscreen}
               style={{
-                padding: '4px 10px',
+                padding: '5px 12px',
                 fontSize: '11px',
                 fontWeight: 700,
                 borderRadius: '4px',
-                border: '1px solid var(--border-accent)',
-                backgroundColor: 'var(--accent-gold-subtle)',
-                color: 'var(--accent-gold)',
+                border: isFullscreen ? '1px solid var(--accent-red-border)' : '1px solid var(--border-accent)',
+                backgroundColor: isFullscreen ? 'var(--accent-red-subtle)' : 'var(--accent-gold-subtle)',
+                color: isFullscreen ? 'var(--accent-red)' : 'var(--accent-gold)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+              }}
+              title={isFullscreen ? 'Exit Full Screen view (Esc)' : 'Expand chart to Full Screen in-page'}
+            >
+              {isFullscreen ? (
+                <>
+                  <span>[x] Exit Full Screen</span>
+                  <span style={{ fontSize: '10px', opacity: 0.7 }}>(Esc)</span>
+                </>
+              ) : (
+                <>
+                  <span>Full Screen</span>
+                  <span aria-hidden="true">&harr;</span>
+                </>
+              )}
+            </button>
+
+            {/* ONLY External Destination: JustMarkets Partner Portal */}
+            <a
+              href="https://one.justmarkets.link/a/tohstb0d83"
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              style={{
+                padding: '5px 12px',
+                fontSize: '11px',
+                fontWeight: 700,
+                borderRadius: '4px',
+                border: '1px solid var(--accent-green-border)',
+                backgroundColor: 'var(--accent-green-subtle)',
+                color: 'var(--accent-green)',
                 textDecoration: 'none',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
               }}
-              title="Pop out into full TradingView browser tab"
+              title="Open JustMarkets Partner Cabinet"
             >
-              <span>Full Screen</span>
+              <span>JustMarkets MT5</span>
               <span aria-hidden="true">&rarr;</span>
             </a>
           </div>
         </div>
 
-        {/* Embedded Full TradingView Chart Container (With Drawing Tools, Watchlist, Details Panel) */}
+        {/* Embedded Full TradingView Chart Container with Guaranteed Min-Height */}
         <div
-          ref={chartContainerRef}
-          className="tradingview-widget-container"
           style={{
-            height: '820px',
             width: '100%',
+            height: isFullscreen ? 'calc(100vh - 52px)' : '850px',
+            minHeight: isFullscreen ? 'calc(100vh - 52px)' : '850px',
             background: 'var(--bg-base)',
+            flex: 1,
+            position: 'relative',
           }}
-        />
+        >
+          <iframe
+            key={`${activeSymbol}-${activeInterval}-${theme}-${isFullscreen}`}
+            src={tvEmbedUrl}
+            style={{
+              width: '100%',
+              height: '100%',
+              minHeight: isFullscreen ? 'calc(100vh - 52px)' : '850px',
+              border: 'none',
+              display: 'block',
+            }}
+            allow="fullscreen"
+            title={`TradingView Advanced Chart - ${activeSymbol}`}
+          />
+        </div>
       </div>
 
       {/* 4. STRUCTURED TRADE BLOTTER (POSITIONS, HISTORY, AI SIGNALS, RISK GOVERNOR) */}
