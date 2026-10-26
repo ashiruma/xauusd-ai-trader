@@ -32,6 +32,8 @@ export async function POST(req: Request) {
         .from('profiles')
         .update({
           mt5_account_id: cleanAccountId,
+          status: 'approved',
+          is_funded: true,
         })
         .eq('id', user.id);
     }

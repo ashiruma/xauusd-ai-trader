@@ -64,7 +64,7 @@ export default async function TerminalPage() {
     redirect('/login?redirect=/terminal');
   }
 
-  const isTerminalUnlocked = isOwner || isFunded;
+  const isTerminalUnlocked = isOwner || isFunded || isApproved || Boolean(mt5AccountFromProfile);
 
   // Determine active MT5 account identifier safely (never UUID)
   const resolved = resolveMt5AccountDisplay({

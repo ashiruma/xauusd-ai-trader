@@ -38,7 +38,21 @@ export async function GET(req: Request) {
     );
   }
 
-  const userAccountId = session?.mt5Account || session?.accountId || (hasAdmin ? '1200533810 (ADMIN)' : 'UNLINKED');
+  let userMt5Account = cookieStore.get('velarion_mt5_account')?.value || session?.mt5Account || session?.accountId || null;
+  if (!userMt5Account && hasSupabaseAuth) {
+    try {
+      const { createClient } = await import('@/lib/supabase/server');
+      const supabase = await createClient();
+      const { data } = await supabase.auth.getUser();
+      if (data?.user) {
+        const { data: profile } = await supabase.from('profiles').select('mt5_account_id').eq('id', data.user.id).maybeSingle();
+        userMt5Account = profile?.mt5_account_id || null;
+      }
+    } catch {
+      // Supabase lookup fallback
+    }
+  }
+  const userAccountId = userMt5Account || (hasAdmin ? '1200533810 (ADMIN)' : 'UNLINKED');
   const settingsCookie = cookieStore.get('velarion_trading_settings')?.value;
   let userSettings = null;
   if (settingsCookie) {
