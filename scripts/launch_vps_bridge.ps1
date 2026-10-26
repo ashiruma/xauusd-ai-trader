@@ -34,8 +34,11 @@ if ($connections) {
     Start-Sleep -Seconds 1
 }
 
-# 3. Auto-sync latest api/app.py and execution/mt5_adapter.py if git is not installed
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+# 3. Auto-sync latest api/app.py and execution/mt5_adapter.py
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    Write-Host " -> Pulling latest changes from repository..." -ForegroundColor Cyan
+    try { git pull origin main } catch { Write-Host " -> Git pull skipped" -ForegroundColor Gray }
+} else {
     Write-Host " -> Git not detected on PATH. Syncing latest engine modules from GitHub..." -ForegroundColor Cyan
     try {
         $apiDir = Join-Path $root "api"
