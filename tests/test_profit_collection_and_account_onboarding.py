@@ -23,6 +23,40 @@ def test_coordinator():
     return coord
 
 
+def test_immediate_positive_profit_lock_buy(test_coordinator):
+    """
+    User Rule: Always lock in profits the moment the market goes in positive.
+    When BUY position gains 40 points ($0.40) clearing spread, SL is immediately ratcheted
+    to entry_price + 15 pts ($0.15) to guarantee the position cannot turn into a loss.
+    """
+    adapter = test_coordinator.paper_adapter
+    ticket = 7000100
+    adapter._positions[ticket] = Position(
+        ticket=ticket,
+        symbol="XAUUSD",
+        side=OrderSide.BUY,
+        lots=0.01,
+        entry_price=2650.00,
+        current_price=2650.00,
+        stop_loss=2648.00,  # $2.00 initial capped SL
+        take_profit=2660.00,
+        floating_pnl=0.0,
+        magic_number=108824,
+        open_time=datetime.now(timezone.utc)
+    )
+
+    # Market ticks positive by 40 points ($0.40 profit above entry)
+    current_bid = 2650.40
+    current_ask = 2650.60
+
+    mods = test_coordinator.manage_open_positions(current_bid, current_ask)
+    assert len(mods) == 1
+    assert mods[0]["ticket"] == ticket
+    assert mods[0]["side"] == "BUY"
+    assert mods[0]["new_sl"] == 2650.15  # Entry + 15 pts = $0.15 locked profit
+    assert adapter._positions[ticket].stop_loss == 2650.15
+
+
 def test_break_even_lock_buy(test_coordinator):
     """
     When BUY position exceeds break_even_trigger_points (80 pts = $0.80),

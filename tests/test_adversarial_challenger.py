@@ -272,7 +272,8 @@ class TestBrokerFillingMode:
             created_at=datetime.now(timezone.utc)
         )
         
-        with patch.object(adapter, "is_trade_allowed", return_value=False):
+        with patch.object(adapter, "is_connected", return_value=True), \
+             patch.object(adapter, "is_trade_allowed", return_value=False):
             result_order = adapter.submit_order(order)
             assert result_order.status == OrderStatus.REJECTED
             assert "Algo Trading" in result_order.error_message

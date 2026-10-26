@@ -195,7 +195,7 @@ def test_market_state_fails_closed_when_disconnected(client):
     assert res.status_code == 200
     data = res.json()
     if not data.get("is_connected"):
-        assert data["status"] in ["DISCONNECTED", "STANDBY"]
+        assert data["status"] in ["DISCONNECTED", "STANDBY", "MT5_DISCONNECTED"]
         assert data.get("current_price") in [None, 0.0]
 
 

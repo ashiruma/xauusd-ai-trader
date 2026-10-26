@@ -29,8 +29,8 @@ class IctSmcConfluenceStrategy(BaseStrategy):
             name="XAUUSD ICT/SMC Institutional Confluence"
         )
         self.min_risk_reward = 2.0
-        self.min_stop_distance = 1.50   # 150 points ($1.50)
-        self.max_stop_distance = 4.50   # 450 points ($4.50)
+        self.min_stop_distance = 1.00   # 100 points ($1.00)
+        self.max_stop_distance = 2.00   # 200 points ($2.00 max risk to prevent loss asymmetry)
 
     def _is_valid_killzone(self, session: SessionName) -> bool:
         """ICT Killzone filter: London Open, New York Open / Overlap, or London Close."""

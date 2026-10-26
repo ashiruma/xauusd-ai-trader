@@ -30,8 +30,8 @@ class TrendContinuationV2Strategy(BaseStrategy):
             name="XAUUSD Trend Continuation Candidate v2"
         )
         self.version = "2.0.0-candidate"
-        self.min_risk_reward = 1.80
-        self.max_stop_distance_dollars = 4.50
+        self.min_risk_reward = 2.00
+        self.max_stop_distance_dollars = 2.00
         self.min_stop_distance_dollars = 1.50
 
     def evaluate(self, state: MarketState) -> Optional[CandidateSetup]:

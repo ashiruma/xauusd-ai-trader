@@ -25,12 +25,12 @@ class MeanReversionStrategy(BaseStrategy):
         # Bullish Mean Reversion: Price touches/sweeps recent swing low or PDL with RSI <= 38
         support_level = state.recent_swing_low or state.previous_day_low
         if support_level and abs(price - support_level) <= (0.8 * atr) and state.rsi_14 <= 38.0:
-            sl_dist = min(max(1.2 * atr, 1.50), 3.50)
-            sl = round(max(min(price, support_level) - sl_dist, price - 4.50), 2)
-            risk_dist = price - sl
-            if risk_dist <= 0 or risk_dist > 4.50:
+            sl_dist = min(max(1.0 * atr, 1.20), 2.00)
+            sl = round(max(min(price, support_level) - sl_dist, price - 2.00), 2)
+            risk_dist = round(price - sl, 2)
+            if risk_dist <= 0 or risk_dist > 2.00:
                 return None
-            tp = round(price + (1.6 * risk_dist), 2)
+            tp = round(price + (2.0 * risk_dist), 2)
             rr = round((tp - price) / risk_dist, 2)
 
             return CandidateSetup(
@@ -49,12 +49,12 @@ class MeanReversionStrategy(BaseStrategy):
         # Bearish Mean Reversion: Price touches/sweeps recent swing high or PDH with RSI >= 62
         resistance_level = state.recent_swing_high or state.previous_day_high
         if resistance_level and abs(price - resistance_level) <= (0.8 * atr) and state.rsi_14 >= 62.0:
-            sl_dist = min(max(1.2 * atr, 1.50), 3.50)
-            sl = round(min(max(price, resistance_level) + sl_dist, price + 4.50), 2)
-            risk_dist = sl - price
-            if risk_dist <= 0 or risk_dist > 4.50:
+            sl_dist = min(max(1.0 * atr, 1.20), 2.00)
+            sl = round(min(max(price, resistance_level) + sl_dist, price + 2.00), 2)
+            risk_dist = round(sl - price, 2)
+            if risk_dist <= 0 or risk_dist > 2.00:
                 return None
-            tp = round(price - (1.6 * risk_dist), 2)
+            tp = round(price - (2.0 * risk_dist), 2)
             rr = round((price - tp) / risk_dist, 2)
 
             return CandidateSetup(

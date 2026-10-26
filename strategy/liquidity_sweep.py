@@ -44,15 +44,15 @@ class LiquiditySweepStrategy(BaseStrategy):
             if -0.5 * atr <= dist_from_support <= 0.8 * atr:
                 # RSI confirming reversal or oversold recovery (RSI <= 46)
                 if state.rsi_14 <= 46.0:
-                    sl_dist = min(max(1.1 * atr, 1.50), 3.50)
-                    sl = round(max(min(price, support_level) - sl_dist, price - 4.50), 2)
-                    risk_dist = price - sl
-                    if risk_dist <= 0 or risk_dist > 4.50:
+                    sl_dist = min(max(1.0 * atr, 1.20), 2.00)
+                    sl = round(max(min(price, support_level) - sl_dist, price - 2.00), 2)
+                    risk_dist = round(price - sl, 2)
+                    if risk_dist <= 0 or risk_dist > 2.00:
                         continue
 
                     tp = round(price + (2.0 * risk_dist), 2)
                     rr = round((tp - price) / risk_dist, 2)
-                    if rr < 1.5:
+                    if rr < 1.8:
                         continue
 
                     return CandidateSetup(
@@ -86,15 +86,15 @@ class LiquiditySweepStrategy(BaseStrategy):
             if -0.5 * atr <= dist_from_resistance <= 0.8 * atr:
                 # RSI confirming exhaustion (RSI >= 54)
                 if state.rsi_14 >= 54.0:
-                    sl_dist = min(max(1.1 * atr, 1.50), 3.50)
-                    sl = round(min(max(price, resistance_level) + sl_dist, price + 4.50), 2)
-                    risk_dist = sl - price
-                    if risk_dist <= 0 or risk_dist > 4.50:
+                    sl_dist = min(max(1.0 * atr, 1.20), 2.00)
+                    sl = round(min(max(price, resistance_level) + sl_dist, price + 2.00), 2)
+                    risk_dist = round(sl - price, 2)
+                    if risk_dist <= 0 or risk_dist > 2.00:
                         continue
 
                     tp = round(price - (2.0 * risk_dist), 2)
                     rr = round((price - tp) / risk_dist, 2)
-                    if rr < 1.5:
+                    if rr < 1.8:
                         continue
 
                     return CandidateSetup(

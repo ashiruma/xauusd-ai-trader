@@ -65,7 +65,7 @@ class RiskConfig(BaseModel):
     max_cushion_risk_allocation_pct: float = Field(default=10.0, description="Max percentage of profit cushion allowed to be risked on any single trade (10.0%)")
     max_drawdown_pct: float = Field(default=8.0, description="Max total drawdown before trading halts (8.0%)")
     max_consecutive_losses: int = Field(default=2, description="Consecutive losses trigger cooldown (2 losses)")
-    max_open_positions: int = Field(default=1, description="Max concurrent open positions")
+    max_open_positions: int = Field(default=5, description="Max concurrent open positions (up to 5 concurrent trades)")
     max_spread_points: float = Field(default=35.0, description="Max spread in points (35 points = $0.35 on XAUUSD)")
     max_slippage_points: float = Field(default=20.0, description="Max acceptable slippage in points")
     min_risk_reward_ratio: float = Field(default=1.8, description="Minimum acceptable risk/reward ratio (1.8:1)")
@@ -80,6 +80,9 @@ class RiskConfig(BaseModel):
     allow_min_lot_override: bool = Field(default=True, description="Permit 0.01 lot only if worst-case loss does not exceed risk ceiling")
     
     # Active Profit Protection & Trailing Ratchet
+    enable_immediate_positive_lock: bool = Field(default=True, description="Immediately lock in profits the moment market goes positive")
+    positive_lock_trigger_points: float = Field(default=35.0, description="Points in profit above spread to trigger positive lock (35 points = $0.35)")
+    positive_lock_points: float = Field(default=15.0, description="Points above entry to lock in on positive move (15 points = $0.15)")
     enable_break_even: bool = Field(default=True, description="Move SL to Break-Even after trade reaches verified profit threshold")
     break_even_trigger_points: float = Field(default=80.0, description="Points in profit before moving SL to BE (80 points = $0.80)")
     break_even_lock_points: float = Field(default=25.0, description="Points above entry to lock in when moving to BE (25 points = $0.25)")

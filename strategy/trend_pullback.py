@@ -35,22 +35,24 @@ class TrendPullbackStrategy(BaseStrategy):
             if pullback_zone_bottom <= price <= pullback_zone_top:
                 # RSI not overbought, showing room to run (between 35 and 65)
                 if 35.0 <= state.rsi_14 <= 65.0:
-                    # Deterministic Stop Loss: tightly bounded between $1.50 and $4.00
-                    sl_dist = min(max(1.2 * atr, 1.80), 3.80)
-                    if state.recent_swing_low and 1.0 <= (price - state.recent_swing_low) <= 4.0:
-                        sl = state.recent_swing_low - 0.40
+                    # Deterministic Stop Loss: tightly bounded between $1.20 and $2.00 to eliminate loss asymmetry
+                    sl_dist = min(max(1.0 * atr, 1.20), 2.00)
+                    if state.recent_swing_low and 0.80 <= (price - state.recent_swing_low) <= 1.80:
+                        sl = state.recent_swing_low - 0.20
                     else:
                         sl = price - sl_dist
 
-                    # Guarantee SL is never pushed further than $4.50 away
-                    sl = round(max(sl, price - 4.50), 2)
-                    risk_dist = price - sl
-                    if risk_dist <= 0 or risk_dist > 4.50:
+                    # Guarantee SL is never pushed further than $2.00 away ($2.00 max risk per 0.01 lot)
+                    sl = round(max(sl, price - 2.00), 2)
+                    risk_dist = round(price - sl, 2)
+                    if risk_dist <= 0 or risk_dist > 2.00:
                         return None
 
-                    # Take Profit at 2.0x Risk (1:2.0 R:R)
+                    # Take Profit at 2.0x Risk (1:2.0 R:R minimum)
                     tp = round(price + (2.0 * risk_dist), 2)
                     rr = round((tp - price) / risk_dist, 2)
+                    if rr < 1.8:
+                        return None
 
                     return CandidateSetup(
                         strategy_id=self.strategy_id,
@@ -78,20 +80,22 @@ class TrendPullbackStrategy(BaseStrategy):
             if pullback_zone_bottom <= price <= pullback_zone_top:
                 # RSI not oversold (between 35 and 65)
                 if 35.0 <= state.rsi_14 <= 65.0:
-                    sl_dist = min(max(1.2 * atr, 1.80), 3.80)
-                    if state.recent_swing_high and 1.0 <= (state.recent_swing_high - price) <= 4.0:
-                        sl = state.recent_swing_high + 0.40
+                    sl_dist = min(max(1.0 * atr, 1.20), 2.00)
+                    if state.recent_swing_high and 0.80 <= (state.recent_swing_high - price) <= 1.80:
+                        sl = state.recent_swing_high + 0.20
                     else:
                         sl = price + sl_dist
 
-                    # Guarantee SL is never pushed further than $4.50 away
-                    sl = round(min(sl, price + 4.50), 2)
-                    risk_dist = sl - price
-                    if risk_dist <= 0 or risk_dist > 4.50:
+                    # Guarantee SL is never pushed further than $2.00 away ($2.00 max risk per 0.01 lot)
+                    sl = round(min(sl, price + 2.00), 2)
+                    risk_dist = round(sl - price, 2)
+                    if risk_dist <= 0 or risk_dist > 2.00:
                         return None
 
                     tp = round(price - (2.0 * risk_dist), 2)
                     rr = round((price - tp) / risk_dist, 2)
+                    if rr < 1.8:
+                        return None
 
                     return CandidateSetup(
                         strategy_id=self.strategy_id,

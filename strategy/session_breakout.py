@@ -32,14 +32,14 @@ class SessionBreakoutStrategy(BaseStrategy):
         atr = max(state.atr_14, 1.5)
 
         # Bullish Breakout above Asian High (only enter near breakout level, do not chase runaway moves)
-        max_breakout_distance = min(1.5 * atr, 4.00)
+        max_breakout_distance = min(1.5 * atr, 3.00)
         if price > state.asian_range_high and price <= (state.asian_range_high + max_breakout_distance) and state.regime != MarketRegimeType.TREND_DOWN:
-            sl_dist = min(max(0.6 * atr, 1.50), 3.00)
-            sl = round(max(state.asian_range_high - sl_dist, price - 4.50), 2)
-            risk_dist = price - sl
-            if risk_dist <= 0 or risk_dist > 4.50:
+            sl_dist = min(max(0.6 * atr, 1.20), 2.00)
+            sl = round(max(state.asian_range_high - sl_dist, price - 2.00), 2)
+            risk_dist = round(price - sl, 2)
+            if risk_dist <= 0 or risk_dist > 2.00:
                 return None
-            tp = round(price + (1.8 * risk_dist), 2)
+            tp = round(price + (2.0 * risk_dist), 2)
             rr = round((tp - price) / risk_dist, 2)
 
             return CandidateSetup(
@@ -57,12 +57,12 @@ class SessionBreakoutStrategy(BaseStrategy):
 
         # Bearish Breakout below Asian Low (only enter near breakdown level, do not chase runaway moves)
         if price < state.asian_range_low and price >= (state.asian_range_low - max_breakout_distance) and state.regime != MarketRegimeType.TREND_UP:
-            sl_dist = min(max(0.6 * atr, 1.50), 3.00)
-            sl = round(min(state.asian_range_low + sl_dist, price + 4.50), 2)
-            risk_dist = sl - price
-            if risk_dist <= 0 or risk_dist > 4.50:
+            sl_dist = min(max(0.6 * atr, 1.20), 2.00)
+            sl = round(min(state.asian_range_low + sl_dist, price + 2.00), 2)
+            risk_dist = round(sl - price, 2)
+            if risk_dist <= 0 or risk_dist > 2.00:
                 return None
-            tp = round(price - (1.8 * risk_dist), 2)
+            tp = round(price - (2.0 * risk_dist), 2)
             rr = round((price - tp) / risk_dist, 2)
 
             return CandidateSetup(

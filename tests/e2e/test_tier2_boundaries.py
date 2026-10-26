@@ -727,7 +727,7 @@ def test_r4_boundary_max_open_positions_limit(isolated_db):
         session=SessionName.LONDON,
         regime=MarketRegimeType.TREND_UP,
         trend_description="Max pos test",
-        open_positions_count=1
+        open_positions_count=settings.risk.max_open_positions
     )
     signal = FusedSignal(
         signal_id="SIG_MAX_POS",
@@ -746,7 +746,7 @@ def test_r4_boundary_max_open_positions_limit(isolated_db):
         is_valid=True
     )
 
-    dec = engine.evaluate(signal, state, account_equity=1000.0, open_positions_count=1)
+    dec = engine.evaluate(signal, state, account_equity=1000.0, open_positions_count=settings.risk.max_open_positions)
     assert dec.approved is False
     assert dec.rejection_code == "REJECT_MAX_POSITIONS"
 

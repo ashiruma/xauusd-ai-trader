@@ -213,6 +213,9 @@ class TradingCoordinator:
         be_lock = settings.risk.break_even_lock_points
         trailing_trigger = settings.risk.trailing_trigger_points
         trailing_dist = settings.risk.trailing_distance_points
+        pos_lock_enabled = getattr(settings.risk, "enable_immediate_positive_lock", True)
+        pos_lock_trigger = getattr(settings.risk, "positive_lock_trigger_points", 35.0)
+        pos_lock_points = getattr(settings.risk, "positive_lock_points", 15.0)
         tier_label = "STANDARD"
 
         if getattr(settings.risk, "enable_adaptive_tiers", False):
@@ -233,6 +236,12 @@ class TradingCoordinator:
             if pos.side == OrderSide.BUY:
                 profit_points = (current_bid - pos.entry_price) / point_size
                 new_sl = pos.stop_loss
+
+                # 0. Immediate Positive Profit Lock: the moment market goes positive (>= 35 pts = $0.35)
+                if pos_lock_enabled and profit_points >= pos_lock_trigger:
+                    target_pos_lock = round(pos.entry_price + (pos_lock_points * point_size), 2)
+                    if new_sl < target_pos_lock:
+                        new_sl = target_pos_lock
 
                 # 1. Break-Even check
                 if settings.risk.enable_break_even and profit_points >= be_trigger:
@@ -272,10 +281,16 @@ class TradingCoordinator:
                 profit_points = (pos.entry_price - current_ask) / point_size
                 new_sl = pos.stop_loss
 
+                # 0. Immediate Positive Profit Lock: the moment market goes positive (>= 35 pts = $0.35)
+                if pos_lock_enabled and profit_points >= pos_lock_trigger:
+                    target_pos_lock = round(pos.entry_price - (pos_lock_points * point_size), 2)
+                    if pos.stop_loss == 0.0 or target_pos_lock < new_sl:
+                        new_sl = target_pos_lock
+
                 # 1. Break-Even check
                 if settings.risk.enable_break_even and profit_points >= be_trigger:
                     target_be = round(pos.entry_price - (be_lock * point_size), 2)
-                    if pos.stop_loss == 0.0 or pos.stop_loss > target_be:
+                    if pos.stop_loss == 0.0 or target_be < new_sl:
                         new_sl = target_be
 
                 # 2. Trailing Stop check
