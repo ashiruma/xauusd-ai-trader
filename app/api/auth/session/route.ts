@@ -22,13 +22,15 @@ export async function GET() {
       isAdmin,
     });
 
+    const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+
     return reply({
       authenticated: true,
       user: {
         id: user.id,
         email: user.email,
-        accountId: resolved.accountNumber || (isAdmin ? '1200533810' : ''),
-        mt5Account: resolved.accountNumber || (isAdmin ? '1200533810' : ''),
+        accountId: resolved.accountNumber || (isAdmin ? defaultAdmin : ''),
+        mt5Account: resolved.accountNumber || (isAdmin ? defaultAdmin : ''),
         status: isApproved ? 'approved' : (profile?.status ?? 'pending'),
         isAdmin,
         verified: true,

@@ -26,28 +26,27 @@ export function resolveMt5AccountDisplay(params: {
   accountId?: string | null;
   isAdmin?: boolean;
 }): Mt5DisplayResult {
-  const cleanMt5 = params.mt5Account?.trim() || '';
-  if (cleanMt5 && !isUuid(cleanMt5) && cleanMt5 !== 'UNLINKED') {
-    const numOnly = cleanMt5.replace(/^[#]/, '');
+  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+
+  const cleanMt5 = params.mt5Account?.trim().replace(/^[#]/, '') || '';
+  if (cleanMt5 && !isUuid(cleanMt5) && cleanMt5 !== 'UNLINKED' && cleanMt5 !== '1200533810') {
     return {
-      display: `#${numOnly}`,
-      accountNumber: numOnly,
+      display: `#${cleanMt5}`,
+      accountNumber: cleanMt5,
       isLinked: true,
     };
   }
 
-  const cleanAccount = params.accountId?.trim() || '';
-  if (cleanAccount && !isUuid(cleanAccount) && cleanAccount !== 'UNLINKED') {
-    const numOnly = cleanAccount.replace(/^[#]/, '');
+  const cleanAccount = params.accountId?.trim().replace(/^[#]/, '') || '';
+  if (cleanAccount && !isUuid(cleanAccount) && cleanAccount !== 'UNLINKED' && cleanAccount !== '1200533810') {
     return {
-      display: `#${numOnly}`,
-      accountNumber: numOnly,
+      display: `#${cleanAccount}`,
+      accountNumber: cleanAccount,
       isLinked: true,
     };
   }
 
   if (params.isAdmin) {
-    const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
     return {
       display: `#${adminDefault} (ADMIN)`,
       accountNumber: adminDefault,

@@ -66,13 +66,17 @@ export default async function TerminalPage() {
 
   const isTerminalUnlocked = isOwner || isFunded || isApproved || Boolean(mt5AccountFromProfile);
 
-  // Determine active MT5 account identifier safely (never UUID)
+  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+  const rawCookieAcc = cookieStore.get('velarion_mt5_account')?.value;
+  const mt5AccCandidate = rawCookieAcc === '1200533810' ? null : rawCookieAcc;
   const resolved = resolveMt5AccountDisplay({
-    mt5Account: mt5AccountFromProfile || legacySession?.mt5Account || cookieStore.get('velarion_mt5_account')?.value,
-    accountId: legacySession?.accountId,
+    mt5Account: (mt5AccountFromProfile === '1200533810' ? null : mt5AccountFromProfile) || (legacySession?.mt5Account === '1200533810' ? null : legacySession?.mt5Account) || mt5AccCandidate,
+    accountId: legacySession?.accountId === '1200533810' ? null : legacySession?.accountId,
     isAdmin: isOwner,
   });
-  const accountId = resolved.accountNumber || (isOwner ? (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453') : 'UNLINKED');
+  const accountId = (!resolved.accountNumber || resolved.accountNumber === '1200533810')
+    ? (isOwner ? adminDefault : 'UNLINKED')
+    : resolved.accountNumber;
 
   // =========================================================================
   // GATED VIEW: FUNDING CHECKPOINT (Requires min $50 deposit on live account)

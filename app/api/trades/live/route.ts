@@ -38,7 +38,9 @@ export async function GET(req: Request) {
     );
   }
 
-  let userMt5Account = cookieStore.get('velarion_mt5_account')?.value || session?.mt5Account || session?.accountId || null;
+  const rawMt5 = cookieStore.get('velarion_mt5_account')?.value || session?.mt5Account || session?.accountId || null;
+  const cleanMt5Candidate = rawMt5 ? rawMt5.replace(/^[#]/, '').trim() : null;
+  let userMt5Account = (cleanMt5Candidate === '1200533810' || cleanMt5Candidate === 'UNLINKED') ? null : cleanMt5Candidate;
   if (!userMt5Account && hasSupabaseAuth) {
     try {
       const { createClient } = await import('@/lib/supabase/server');
@@ -46,7 +48,8 @@ export async function GET(req: Request) {
       const { data } = await supabase.auth.getUser();
       if (data?.user) {
         const { data: profile } = await supabase.from('profiles').select('mt5_account_id').eq('id', data.user.id).maybeSingle();
-        userMt5Account = profile?.mt5_account_id || null;
+        const profId = profile?.mt5_account_id ? profile.mt5_account_id.replace(/^[#]/, '').trim() : null;
+        userMt5Account = (profId === '1200533810' || profId === 'UNLINKED') ? null : profId;
       }
     } catch {
       // Supabase lookup fallback
@@ -70,17 +73,17 @@ export async function GET(req: Request) {
 
   try {
     const [quoteRes, accRes, posRes, journalRes, signalsRes, statusRes] = await Promise.all([
-      fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders }),
-      fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders }),
-      fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders }),
+      fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+      fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+      fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
       fetch(`${apiBase}/api/trades/history?days=90&limit=100`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
       fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
       fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders }).catch(() => null)
     ]);
 
-    const quoteData = quoteRes.ok ? await quoteRes.json() : null;
-    const accData = accRes.ok ? await accRes.json() : null;
-    const posData = posRes.ok ? await posRes.json() : null;
+    const quoteData = quoteRes && quoteRes.ok ? await quoteRes.json() : null;
+    const accData = accRes && accRes.ok ? await accRes.json() : null;
+    const posData = posRes && posRes.ok ? await posRes.json() : null;
     const journalData = journalRes && journalRes.ok ? await journalRes.json() : [];
     const signalsData = signalsRes && signalsRes.ok ? await signalsRes.json() : null;
     const statusData = statusRes && statusRes.ok ? await statusRes.json() : null;
@@ -206,25 +209,25 @@ export async function GET(req: Request) {
         userSettings,
         autoTradingEnabled: false,
         account: {
-          initialDeposit: 0,
-          balance: 0,
+          initialDeposit: balance,
+          balance: balance,
           openPnl: 0,
-          equity: 0,
-          totalProfit: 0,
-          dailyProfit: 0,
-          weeklyProfit: 0,
-          monthlyProfit: 0,
-          dailyTradesCount: 0,
-          weeklyTradesCount: 0,
-          monthlyTradesCount: 0,
-          winRate: 0,
-          totalTrades: 0,
-          totalPipsBanked: 0,
+          equity: equity,
+          totalProfit: totalClosedProfit,
+          dailyProfit,
+          weeklyProfit,
+          monthlyProfit,
+          dailyTradesCount: dailyTrades.length,
+          weeklyTradesCount: weeklyTrades.length,
+          monthlyTradesCount: monthlyTrades.length,
+          winRate,
+          totalTrades: recentTrades.length,
+          totalPipsBanked,
           dailyTargetPct: 10.0
         },
         activePosition: null,
         positions: [],
-        recentTrades: [],
+        recentTrades,
         executionModelConsensus: {
           smcLiquiditySweep: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
           trendPullback: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },

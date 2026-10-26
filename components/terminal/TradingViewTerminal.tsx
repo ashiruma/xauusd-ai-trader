@@ -81,7 +81,9 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
   const [closedTrades, setClosedTrades] = useState<ClosedTradeItem[]>([]);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
-  const [liveAccountNumber, setLiveAccountNumber] = useState<string>(accountId);
+  const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+  const initialAccount = (!accountId || accountId === '1200533810') ? defaultAdmin : accountId;
+  const [liveAccountNumber, setLiveAccountNumber] = useState<string>(initialAccount);
   const [brokerGatewayName, setBrokerGatewayName] = useState<string>('JustMarkets Ltd (Raw ECN)');
   const [brokerServer, setBrokerServer] = useState<string | null>(null);
 
@@ -99,6 +101,15 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
   const [isAutoTradingActive, setIsAutoTradingActive] = useState<boolean>(true);
   const [isTogglingAuto, setIsTogglingAuto] = useState<boolean>(false);
   const [isMt5AlgoAllowed, setIsMt5AlgoAllowed] = useState<boolean>(true);
+
+  const displayAccount = (!liveAccountNumber || liveAccountNumber === '1200533810') ? defaultAdmin : liveAccountNumber;
+  const totalTradesCount = closedTrades.length;
+  const winCount = closedTrades.filter((t) => t.pnl > 0).length;
+  const computedWinRate = totalTradesCount > 0 ? ((winCount / totalTradesCount) * 100).toFixed(1) : '0.0';
+  const computedTotalPips = Number(closedTrades.reduce((acc, t) => acc + (t.pips || 0), 0).toFixed(1));
+  const computedTotalPnl = closedTrades.length > 0
+    ? Number(closedTrades.reduce((acc, t) => acc + (t.pnl || 0), 0).toFixed(2))
+    : realizedPnl;
 
   // Chart Container Ref
   const chartBoxRef = useRef<HTMLDivElement>(null);
@@ -180,7 +191,11 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
         setIsBridgeConnected(connected);
 
         if (data.accountNumber) {
-          setLiveAccountNumber(data.accountNumber);
+          if (data.accountNumber && data.accountNumber !== '1200533810') {
+            setLiveAccountNumber(data.accountNumber);
+          } else {
+            setLiveAccountNumber(defaultAdmin);
+          }
         }
         if (data.broker) {
           setBrokerGatewayName(data.broker);
@@ -244,7 +259,7 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
           setPositions(mapped);
         }
 
-        if (Array.isArray(data.recentTrades)) {
+        if (Array.isArray(data.recentTrades) && data.recentTrades.length > 0) {
           const mappedTrades: ClosedTradeItem[] = data.recentTrades.map((t: any) => ({
             id: t.id || `TRD-${t.ticket}`,
             ticket: t.ticket || 0,
@@ -1158,48 +1173,44 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
         {/* Tab 2: Closed History Table */}
         {activeTab === 'history' && (
           <div>
+            {/* Top Bar for Closed History */}
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '16px',
+                justifyContent: 'space-between',
                 padding: '12px 18px',
                 backgroundColor: 'var(--bg-surface-1)',
                 border: '1px solid var(--border-default)',
                 borderRadius: '6px',
                 marginBottom: '16px',
                 flexWrap: 'wrap',
-                fontSize: '12px',
-                fontFamily: 'var(--font-mono, monospace)',
+                gap: '10px',
               }}
             >
-              <span style={{ color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-                Period Totals:
-              </span>
-              <span>
-                <strong style={{ color: 'var(--text-secondary)' }}>Today: </strong>
-                <span style={{ fontWeight: 800, color: dailyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
-                  {dailyPnl >= 0 ? '+' : ''}${dailyPnl.toFixed(2)}
-                </span>{' '}
-                <span style={{ color: 'var(--text-muted)' }}>({dailyTradesCount} {dailyTradesCount === 1 ? 'trade' : 'trades'})</span>
-              </span>
-              <span style={{ color: 'var(--border-default)' }}>|</span>
-              <span>
-                <strong style={{ color: 'var(--text-secondary)' }}>This Week: </strong>
-                <span style={{ fontWeight: 800, color: weeklyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
-                  {weeklyPnl >= 0 ? '+' : ''}${weeklyPnl.toFixed(2)}
-                </span>{' '}
-                <span style={{ color: 'var(--text-muted)' }}>({weeklyTradesCount} {weeklyTradesCount === 1 ? 'trade' : 'trades'})</span>
-              </span>
-              <span style={{ color: 'var(--border-default)' }}>|</span>
-              <span>
-                <strong style={{ color: 'var(--text-secondary)' }}>This Month (October): </strong>
-                <span style={{ fontWeight: 800, color: monthlyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
-                  {monthlyPnl >= 0 ? '+' : ''}${monthlyPnl.toFixed(2)}
-                </span>{' '}
-                <span style={{ color: 'var(--text-muted)' }}>({monthlyTradesCount} {monthlyTradesCount === 1 ? 'trade' : 'trades'})</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono, monospace)', textTransform: 'uppercase' }}>
+                  Audited Execution Journal
+                </span>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontFamily: 'var(--font-mono, monospace)',
+                    color: 'var(--text-muted)',
+                    background: 'var(--bg-base)',
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  {closedTrades.length} Completed Trades
+                </span>
+              </div>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono, monospace)' }}>
+                Account #{displayAccount} &bull; JustMarkets MT5
               </span>
             </div>
+
             {closedTrades.length === 0 ? (
               <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
                 No closed trades recorded yet for this session.
@@ -1279,6 +1290,236 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
                 </table>
               </div>
             )}
+
+            {/* DEDICATED TOTALS SECTION AT THE BOTTOM JUST UNDER THE TRADES MADE */}
+            <div
+              style={{
+                marginTop: '20px',
+                padding: '18px 20px',
+                backgroundColor: 'var(--bg-surface-1)',
+                border: '1px solid var(--border-default)',
+                borderRadius: '8px',
+                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderBottom: '1px solid var(--border-subtle)',
+                  paddingBottom: '12px',
+                  marginBottom: '14px',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span
+                    style={{
+                      width: '8px',
+                      height: '8px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--accent-gold)',
+                      display: 'inline-block',
+                    }}
+                  />
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontFamily: 'var(--font-mono, monospace)',
+                      fontWeight: 700,
+                      color: 'var(--text-primary)',
+                      letterSpacing: '0.06em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Audited Journal Totals &amp; Period Breakdown
+                  </span>
+                </div>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontFamily: 'var(--font-mono, monospace)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  Account #{displayAccount} &bull; JustMarkets Execution Journal
+                </span>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                  gap: '14px',
+                }}
+              >
+                {/* 1. Today's Total */}
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    backgroundColor: 'var(--bg-base)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: '6px',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      fontFamily: 'var(--font-mono, monospace)',
+                      color: 'var(--text-muted)',
+                      textTransform: 'uppercase',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span>Today's Total</span>
+                    <span style={{ color: 'var(--text-secondary)', fontSize: '10.5px' }}>
+                      {dailyTradesCount} {dailyTradesCount === 1 ? 'trade' : 'trades'}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 800,
+                      fontFamily: 'var(--font-mono, monospace)',
+                      color: dailyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
+                      marginTop: '6px',
+                    }}
+                  >
+                    {dailyPnl >= 0 ? '+' : ''}${dailyPnl.toFixed(2)}
+                  </div>
+                  <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
+                    Daily compounding floor target: +10%
+                  </div>
+                </div>
+
+                {/* 2. Weekly Total */}
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    backgroundColor: 'var(--bg-base)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: '6px',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      fontFamily: 'var(--font-mono, monospace)',
+                      color: 'var(--text-muted)',
+                      textTransform: 'uppercase',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span>Weekly Total</span>
+                    <span style={{ color: 'var(--text-secondary)', fontSize: '10.5px' }}>
+                      {weeklyTradesCount} {weeklyTradesCount === 1 ? 'trade' : 'trades'}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 800,
+                      fontFamily: 'var(--font-mono, monospace)',
+                      color: weeklyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
+                      marginTop: '6px',
+                    }}
+                  >
+                    {weeklyPnl >= 0 ? '+' : ''}${weeklyPnl.toFixed(2)}
+                  </div>
+                  <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
+                    Week-to-date realized profit
+                  </div>
+                </div>
+
+                {/* 3. Monthly Total */}
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    backgroundColor: 'var(--bg-base)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: '6px',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      fontFamily: 'var(--font-mono, monospace)',
+                      color: 'var(--text-muted)',
+                      textTransform: 'uppercase',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span>Monthly Total</span>
+                    <span style={{ color: 'var(--text-secondary)', fontSize: '10.5px' }}>
+                      {monthlyTradesCount} {monthlyTradesCount === 1 ? 'trade' : 'trades'}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 800,
+                      fontFamily: 'var(--font-mono, monospace)',
+                      color: monthlyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
+                      marginTop: '6px',
+                    }}
+                  >
+                    {monthlyPnl >= 0 ? '+' : ''}${monthlyPnl.toFixed(2)}
+                  </div>
+                  <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
+                    Month-to-date realized profit
+                  </div>
+                </div>
+
+                {/* 4. Cumulative Total Closed Profit */}
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    backgroundColor: 'var(--bg-base)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: '6px',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      fontFamily: 'var(--font-mono, monospace)',
+                      color: 'var(--text-muted)',
+                      textTransform: 'uppercase',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span>Cumulative P&amp;L</span>
+                    <span style={{ color: 'var(--accent-gold)', fontWeight: 700, fontSize: '10.5px' }}>
+                      {computedWinRate}% Win Rate
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 800,
+                      fontFamily: 'var(--font-mono, monospace)',
+                      color: computedTotalPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
+                      marginTop: '6px',
+                    }}
+                  >
+                    {computedTotalPnl >= 0 ? '+' : ''}${computedTotalPnl.toFixed(2)}
+                  </div>
+                  <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
+                    {totalTradesCount} closed trades &bull; {computedTotalPips >= 0 ? '+' : ''}{computedTotalPips.toFixed(1)} pips
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

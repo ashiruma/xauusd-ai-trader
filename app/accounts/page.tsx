@@ -56,11 +56,13 @@ export default async function AccountsPage() {
     redirect('/login?redirect=/accounts');
   }
 
-  const accountId =
+  const adminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+  const rawAccountId =
     profileMt5Id ||
     session?.mt5Account ||
     session?.accountId ||
-    (isOwner ? '1200533810' : '');
+    (isOwner ? adminAccount : '');
+  const accountId = rawAccountId === '1200533810' ? adminAccount : rawAccountId;
 
   const isLinked = Boolean(profileMt5Id || (session?.accountLinked && accountId));
 
