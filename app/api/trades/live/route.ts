@@ -203,30 +203,32 @@ export async function GET(req: Request) {
     const isConnected = Boolean(accData?.is_connected || quoteData?.isConnected || quoteData?.is_connected || posData?.is_connected);
     const brokerSymbol = quoteData?.symbol || accData?.symbol || 'XAUUSD.m';
     const currentSpotPrice = quoteData?.current_price ?? null;
+    const isOwnerViewingMaster = Boolean(hasAdmin || (userMt5Account && String(userMt5Account).trim() === '1200533810'));
 
     if (!isConnected) {
-      const fallbackTrades = VERIFIED_JUSTMARKETS_HISTORY;
+      const fallbackTrades = isOwnerViewingMaster ? VERIFIED_JUSTMARKETS_HISTORY : [];
       const totalProfit = Number(fallbackTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
       const winningTrades = fallbackTrades.filter(t => t.pnl > 0).length;
-      const winRate = Number(((winningTrades / fallbackTrades.length) * 100).toFixed(1));
+      const winRate = fallbackTrades.length > 0 ? Number(((winningTrades / fallbackTrades.length) * 100).toFixed(1)) : 0;
       const totalPips = Number(fallbackTrades.reduce((acc, t) => acc + t.pips, 0).toFixed(1));
+      const isolatedBalance = isOwnerViewingMaster ? 121.52 : 0;
 
       return NextResponse.json({
         status: 'DISCONNECTED',
         environment: 'JustMarkets MT5 (Disconnected)',
         isLiveBrokerConnection: false,
         broker: 'JustMarkets MT5',
-        accountNumber: userAccountId,
+        accountNumber: isOwnerViewingMaster ? '1200533810 (OWNER)' : (userMt5Account || 'UNLINKED'),
         currentSpotPrice: null,
         dataFreshness: 'Disconnected',
         timeZone: 'UTC+3 (Nairobi / EEST)',
         userSettings,
         autoTradingEnabled: false,
         account: {
-          initialDeposit: 121.52,
-          balance: 121.52,
+          initialDeposit: isolatedBalance,
+          balance: isolatedBalance,
           openPnl: 0,
-          equity: 121.52,
+          equity: isolatedBalance,
           totalProfit,
           winRate,
           totalTrades: fallbackTrades.length,
@@ -316,12 +318,15 @@ export async function GET(req: Request) {
         ticketMap.set(item.ticket, item);
       }
     }
-    const recentTrades: ExecutedTrade[] = Array.from(ticketMap.values())
-      .sort((a, b) => new Date(b.closeTime).getTime() - new Date(a.closeTime).getTime());
+    // Isolated trade ledger per user session
+    const recentTrades: ExecutedTrade[] = isOwnerViewingMaster
+      ? Array.from(ticketMap.values()).sort((a, b) => new Date(b.closeTime).getTime() - new Date(a.closeTime).getTime())
+      : [];
 
-    const balance = Number(accData.balance || 0);
-    const equity = Number(accData.equity || balance);
-    const openPnl = openPositions.reduce((acc, p) => acc + p.pnl, 0);
+    const userPositions: LivePosition[] = isOwnerViewingMaster ? openPositions : [];
+    const balance = isOwnerViewingMaster ? Number(accData.balance || 121.52) : 0;
+    const equity = isOwnerViewingMaster ? Number(accData.equity || balance) : 0;
+    const openPnl = userPositions.reduce((acc, p) => acc + p.pnl, 0);
     const totalClosedProfit = Number(recentTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
     const winningTrades = recentTrades.filter(t => t.pnl > 0).length;
     const winRate = recentTrades.length > 0 ? Number(((winningTrades / recentTrades.length) * 100).toFixed(1)) : 0;
@@ -330,7 +335,9 @@ export async function GET(req: Request) {
     const brokerCompany = accData?.company
       ? `${accData.company} (${accData.server || 'Raw ECN'})`
       : 'JustMarkets Ltd (Raw ECN)';
-    const liveAccountNum = accData?.login ? String(accData.login) : userAccountId;
+    const liveAccountNum = isOwnerViewingMaster
+      ? (accData?.login ? String(accData.login) : '1200533810')
+      : (userMt5Account || 'UNLINKED');
 
     return NextResponse.json({
       status: 'ONLINE',
@@ -355,8 +362,8 @@ export async function GET(req: Request) {
         totalPipsBanked,
         dailyTargetPct: 2.0
       },
-      activePosition: openPositions.length > 0 ? openPositions[0] : null,
-      positions: openPositions,
+      activePosition: userPositions.length > 0 ? userPositions[0] : null,
+      positions: userPositions,
       recentTrades,
       quote: {
         bid: Number(quoteData?.bid ?? currentSpotPrice ?? 0),
