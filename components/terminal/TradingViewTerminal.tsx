@@ -72,7 +72,11 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
       const res = await fetch('/api/trades/live', { cache: 'no-store', headers });
       if (res.ok) {
         const data = await res.json();
-        const connected = Boolean(data.isLiveBrokerConnection && data.status === 'ONLINE');
+        const connected = Boolean(
+          (data.isLiveBrokerConnection && data.status === 'ONLINE') ||
+          data.is_connected ||
+          data.status === 'CONNECTED'
+        );
         setIsBridgeConnected(connected);
 
         if (data.account) {

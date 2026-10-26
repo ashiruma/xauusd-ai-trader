@@ -20,11 +20,17 @@ export default function TerminalAccountStatus() {
 
     const checkConnection = async () => {
       try {
-        const response = await fetch('/api/live/status', { cache: 'no-store' });
+        const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+        const headers: Record<string, string> = {};
+        if (storedTunnel) {
+          headers['x-velarion-tunnel-url'] = storedTunnel;
+        }
+
+        const response = await fetch('/api/live/status', { cache: 'no-store', headers });
         if (!response.ok) throw new Error(`Gateway returned ${response.status}`);
-        const data = (await response.json()) as LiveStatusResponse;
+        const data = (await response.json()) as LiveStatusResponse & { status?: string };
         if (active) {
-          const isConnected = data.mt5_connected === true || data.is_connected === true;
+          const isConnected = data.mt5_connected === true || data.is_connected === true || data.status === 'CONNECTED';
           setStatus(isConnected ? 'connected' : 'disconnected');
           if (data.symbol) setBrokerSymbol(data.symbol);
         }

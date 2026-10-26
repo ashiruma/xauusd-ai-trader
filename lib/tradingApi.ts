@@ -40,7 +40,13 @@ export function getTradingApiBase(req?: Request | { headers?: any } | null): str
   let url = process.env.TRADING_API_URL || process.env.NEXT_PUBLIC_TRADING_API_URL;
 
   // Filter out dead/stale test tunnels and fallback to active Cloudflare tunnel
-  if (!url || url.includes('jaxen-postaxial-latia') || url.includes('ngrok-free.dev') || url === 'http://localhost:8000') {
+  if (
+    !url ||
+    url.includes('labs-per-mortgage-spa') ||
+    url.includes('jaxen-postaxial-latia') ||
+    url.includes('ngrok-free.dev') ||
+    url === 'http://localhost:8000'
+  ) {
     url = ACTIVE_DEFAULT_TUNNEL_URL;
   }
 
