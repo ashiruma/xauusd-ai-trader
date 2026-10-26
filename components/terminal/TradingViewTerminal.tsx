@@ -48,6 +48,9 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   const [closedTrades, setClosedTrades] = useState<ClosedTradeItem[]>([]);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [liveAccountNumber, setLiveAccountNumber] = useState<string>(accountId);
+  const [brokerGatewayName, setBrokerGatewayName] = useState<string>('JustMarkets Ltd (Raw ECN)');
+  const [brokerServer, setBrokerServer] = useState<string | null>(null);
 
   // Track global theme for chart and blotter styling
   useEffect(() => {
@@ -78,6 +81,16 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
           data.status === 'CONNECTED'
         );
         setIsBridgeConnected(connected);
+
+        if (data.accountNumber) {
+          setLiveAccountNumber(data.accountNumber);
+        }
+        if (data.broker) {
+          setBrokerGatewayName(data.broker);
+        }
+        if (data.server) {
+          setBrokerServer(data.server);
+        }
 
         if (data.account) {
           setBalance(Number(data.account.balance || 0));
@@ -212,7 +225,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
               Broker Gateway
             </span>
             <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              JustMarkets Ltd (Raw ECN)
+              {brokerGatewayName}
             </div>
           </div>
 
@@ -223,7 +236,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
               Account Number
             </span>
             <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--accent-gold)', fontFamily: 'var(--font-mono, monospace)' }}>
-              #{accountId}
+              #{liveAccountNumber} {brokerServer ? '(' + brokerServer + ')' : ''}
             </div>
           </div>
 

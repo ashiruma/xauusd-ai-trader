@@ -186,12 +186,18 @@ export async function GET(req: Request) {
     const winRate = recentTrades.length > 0 ? Number(((winningTrades / recentTrades.length) * 100).toFixed(1)) : 0;
     const totalPipsBanked = Number(recentTrades.reduce((acc, t) => acc + t.pips, 0).toFixed(1));
 
+    const brokerCompany = accData?.company
+      ? `${accData.company} (${accData.server || 'Raw ECN'})`
+      : 'JustMarkets Ltd (Raw ECN)';
+    const liveAccountNum = accData?.login ? String(accData.login) : userAccountId;
+
     return NextResponse.json({
       status: 'ONLINE',
-      environment: 'JustMarkets MT5 Live Broker Feed',
+      environment: accData?.server ? `JustMarkets MT5 (${accData.server})` : 'JustMarkets MT5 Live Broker Feed',
       isLiveBrokerConnection: true,
-      broker: 'JustMarkets Ltd (Raw ECN)',
-      accountNumber: String(accData.login || userAccountId),
+      broker: brokerCompany,
+      accountNumber: liveAccountNum,
+      server: accData?.server || null,
       currentSpotPrice,
       dataFreshness: '0ms (Direct MT5 Bridge)',
       timeZone: 'UTC+3 (Nairobi / EEST)',
