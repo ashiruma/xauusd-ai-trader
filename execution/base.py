@@ -35,8 +35,14 @@ class BaseExecutionAdapter(ABC):
         pass
 
     @abstractmethod
-    def submit_order(self, order: Order) -> Order:
-        """Execute a validated order."""
+    def submit_order(
+        self,
+        order: Order,
+        login: Optional[int] = None,
+        password: Optional[str] = None,
+        server: Optional[str] = None
+    ) -> Order:
+        """Execute a validated order with optional dynamic account rotation."""
         pass
 
     @abstractmethod

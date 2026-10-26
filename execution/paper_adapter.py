@@ -87,7 +87,13 @@ class PaperExecutionAdapter(BaseExecutionAdapter):
             "spread_points": spread_pts
         }
 
-    def submit_order(self, order: Order) -> Order:
+    def submit_order(
+        self,
+        order: Order,
+        login: Optional[int] = None,
+        password: Optional[str] = None,
+        server: Optional[str] = None
+    ) -> Order:
         if not self._connected:
             order.status = OrderStatus.REJECTED
             order.error_message = "Paper engine disconnected"

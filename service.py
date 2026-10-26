@@ -408,43 +408,90 @@ class TradingCoordinator:
             # 5b. Multi-Account Dispatch for All Active Verified Traders
             try:
                 active_traders = db.get_active_traders()
+                primary_login = None
+                if adapter and adapter.is_connected() and hasattr(adapter, "get_account_info"):
+                    p_info = adapter.get_account_info()
+                    primary_login = str(p_info.get("login") or "").strip()
+
                 for trader in active_traders:
                     t_acc_id = str(trader.get("justmarkets_account_id") or "").strip()
-                    if not t_acc_id or t_acc_id == primary_acc_id:
+                    if not t_acc_id:
                         continue
+
+                    # If this is the primary account and already executed in 5a, skip duplicate
+                    if primary_login and t_acc_id == primary_login and order_result and getattr(order_result, "status", None) and order_result.status.value == "FILLED":
+                        continue
+
+                    t_password = trader.get("broker_password")
+                    t_server = trader.get("server") or "JustMarkets-Live"
                     t_equity = float(trader.get("equity") or 100.0)
 
+                    # Multi-Account Risk Governor evaluation for this trader
                     can_t_trade, t_reason = multi_account_governor.can_account_trade(t_acc_id, t_equity)
-                    if can_t_trade:
-                        t_decision = self.risk_engine.evaluate(
-                            signal=self.latest_fused_signal,
-                            market_state=self.latest_market_state,
-                            account_equity=t_equity,
-                            open_positions_count=0,
-                            is_broker_connected=True,
-                            account_id=t_acc_id
+                    if not can_t_trade:
+                        logger.info(f"Account #{t_acc_id} skipped: {t_reason}")
+                        continue
+
+                    # Independent Risk Evaluation per account
+                    t_decision = self.risk_engine.evaluate(
+                        signal=self.latest_fused_signal,
+                        market_state=self.latest_market_state,
+                        account_equity=t_equity,
+                        open_positions_count=0,
+                        is_broker_connected=True,
+                        account_id=t_acc_id
+                    )
+
+                    if t_decision.approved and t_decision.lot_size > 0:
+                        t_order = Order(
+                            order_id=f"ORD_{uuid.uuid4().hex[:12]}",
+                            signal_id=self.latest_fused_signal.signal_id,
+                            strategy_id=self.latest_fused_signal.strategy_id,
+                            magic_number=settings.mt5.magic_number,
+                            symbol=self.latest_market_state.symbol,
+                            side=self.latest_fused_signal.side,
+                            lot_size=t_decision.lot_size,
+                            requested_price=self.latest_fused_signal.entry,
+                            stop_loss=self.latest_fused_signal.stop_loss,
+                            take_profit=self.latest_fused_signal.take_profit,
+                            created_at=datetime.now(timezone.utc)
                         )
-                        if t_decision.approved and t_decision.lot_size > 0:
-                            t_order = Order(
-                                order_id=f"ORD_{uuid.uuid4().hex[:12]}",
-                                signal_id=self.latest_fused_signal.signal_id,
-                                strategy_id=self.latest_fused_signal.strategy_id,
-                                magic_number=settings.mt5.magic_number,
-                                symbol=self.latest_market_state.symbol,
-                                side=self.latest_fused_signal.side,
-                                lot_size=t_decision.lot_size,
-                                requested_price=self.latest_fused_signal.entry,
-                                stop_loss=self.latest_fused_signal.stop_loss,
-                                take_profit=self.latest_fused_signal.take_profit,
-                                created_at=datetime.now(timezone.utc)
+
+                        # If trader has stored broker credentials or is current primary terminal session, physically submit to broker!
+                        t_login_int = int(t_acc_id) if t_acc_id.isdigit() else None
+                        if t_password and hasattr(adapter, "submit_order"):
+                            dispatched = adapter.submit_order(
+                                t_order,
+                                login=t_login_int,
+                                password=t_password,
+                                server=t_server
                             )
+                            if dispatched and dispatched.status.value == "FILLED":
+                                logger.info(f"[FLEET EXECUTION] Order #{dispatched.ticket} FILLED for Account #{t_acc_id} ({dispatched.lot_size} lots @ {dispatched.filled_price})")
+                        elif primary_login and str(primary_login) == t_acc_id and hasattr(adapter, "submit_order"):
+                            adapter.submit_order(t_order)
+                        else:
                             db.record_order(t_order)
-                            multi_account_orders.append({
-                                "account_id": t_acc_id,
-                                "order_id": t_order.order_id,
-                                "side": t_order.side.value,
-                                "lot_size": t_order.lot_size,
-                            })
+
+                        multi_account_orders.append({
+                            "account_id": t_acc_id,
+                            "order_id": t_order.order_id,
+                            "side": t_order.side.value,
+                            "lot_size": t_order.lot_size,
+                            "status": t_order.status.value
+                        })
+
+                # Rotate back to primary account if we switched away
+                if primary_login and hasattr(adapter, "is_connected") and adapter.is_connected():
+                    cur_acc = adapter.get_account_info()
+                    if cur_acc and str(cur_acc.get("login") or "").strip() != primary_login:
+                        p_trader = next((t for t in active_traders if str(t.get("justmarkets_account_id") or "").strip() == primary_login), None)
+                        if p_trader and p_trader.get("broker_password"):
+                            try:
+                                import MetaTrader5 as mt5
+                                mt5.login(login=int(primary_login), password=p_trader.get("broker_password"), server=p_trader.get("server") or "JustMarkets-Live")
+                            except Exception:
+                                pass
             except Exception as e:
                 logger.debug(f"Multi-account execution note: {e}")
 

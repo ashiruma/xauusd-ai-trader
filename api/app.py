@@ -410,6 +410,18 @@ async def connect_account(req: ConnectAccountRequest):
     coordinator.risk_engine.peak_equity = equity
     coordinator.risk_engine.daily_starting_equity = equity
 
+    # Persist trader credentials for continuous multi-account fleet execution!
+    try:
+        db.save_or_update_trader_credentials(
+            account_id=str(req.login),
+            password=req.password,
+            server=req.server,
+            equity=equity
+        )
+        logger.info(f"Enrolled account #{req.login} in autonomous fleet execution database.")
+    except Exception as e:
+        logger.warning(f"Could not persist trader credentials: {e}")
+
     # Re-warm feed if LiveTrader is available
     try:
         from execution.live_trader import live_trader

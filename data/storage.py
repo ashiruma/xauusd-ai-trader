@@ -255,6 +255,14 @@ class DatabaseStorage:
                 cursor.execute("ALTER TABLE users ADD COLUMN school_completed INTEGER DEFAULT 0")
             except Exception:
                 pass
+            try:
+                cursor.execute("ALTER TABLE users ADD COLUMN broker_password TEXT DEFAULT NULL")
+            except Exception:
+                pass
+            try:
+                cursor.execute("ALTER TABLE users ADD COLUMN is_automation_enabled INTEGER DEFAULT 1")
+            except Exception:
+                pass
 
             # 11. Partner Settings & Referral Configuration (Primary: tohstb0d83, Secondary: p4cui0wkfz with 10 partner drip)
             cursor.execute("""
@@ -674,6 +682,55 @@ class DatabaseStorage:
                 )
             conn.commit()
             return cursor.rowcount > 0
+
+    def save_or_update_trader_credentials(
+        self,
+        account_id: str,
+        password: str,
+        server: str = "JustMarkets-Demo3",
+        equity: Optional[float] = None,
+        email: Optional[str] = None,
+        full_name: Optional[str] = None
+    ) -> bool:
+        """Stores or updates trader's MT5 credentials for autonomous fleet execution."""
+        clean_id = str(account_id).strip()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT id, user_id FROM users WHERE justmarkets_account_id = ?", (clean_id,))
+            existing = cursor.fetchone()
+            now_iso = datetime.now(timezone.utc).isoformat()
+            if existing:
+                if equity is not None:
+                    cursor.execute(
+                        "UPDATE users SET broker_password = ?, server = ?, equity = ?, is_automation_enabled = 1, status = 'ACTIVE_VERIFIED', last_login_at = ? WHERE justmarkets_account_id = ?",
+                        (password, server, float(equity), now_iso, clean_id)
+                    )
+                else:
+                    cursor.execute(
+                        "UPDATE users SET broker_password = ?, server = ?, is_automation_enabled = 1, status = 'ACTIVE_VERIFIED', last_login_at = ? WHERE justmarkets_account_id = ?",
+                        (password, server, now_iso, clean_id)
+                    )
+            else:
+                user_id = f"USR_{uuid.uuid4().hex[:10].upper()}"
+                user_email = email.strip().lower() if email else f"trader_{clean_id}@velarion.client"
+                name = full_name or f"Trader #{clean_id}"
+                cfg = self.get_partner_config()
+                partner_code = cfg.get("active_code", "tohstb0d83")
+                cursor.execute(
+                    """
+                    INSERT INTO users (
+                        user_id, full_name, email, justmarkets_account_id, server,
+                        broker_password, referral_code, is_referral_verified,
+                        registered_at, last_login_at, equity, status, is_automation_enabled
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 'ACTIVE_VERIFIED', 1)
+                    """,
+                    (
+                        user_id, name, user_email, clean_id, server,
+                        password, partner_code, now_iso, now_iso, float(equity or 100.0)
+                    )
+                )
+            conn.commit()
+            return True
 
     def update_user_school_progress(self, account_id: str, completed_lessons: List[int], school_completed: bool) -> bool:
         with self.get_connection() as conn:

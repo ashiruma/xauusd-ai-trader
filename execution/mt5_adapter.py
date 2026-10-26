@@ -276,12 +276,37 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             logger.debug(f"Error querying filling mode: {e}")
         return getattr(mt5, "ORDER_FILLING_FOK", getattr(mt5, "ORDER_FILLING_IOC", 0))
 
-    def submit_order(self, order: Order) -> Order:
+    def submit_order(
+        self,
+        order: Order,
+        login: Optional[int] = None,
+        password: Optional[str] = None,
+        server: Optional[str] = None
+    ) -> Order:
         if not self.is_connected():
             order.status = OrderStatus.REJECTED
             order.error_message = f"MT5 terminal disconnected: {self._last_error}"
             db.record_order(order)
             return order
+
+        # Handle dynamic account rotation if target account differs from current terminal session
+        if MT5_AVAILABLE and login is not None and password:
+            try:
+                acc_info = mt5.account_info()
+                current_login = acc_info.login if acc_info else None
+                if current_login != int(login):
+                    logger.info(f"[ACCOUNT ROTATION] Switching MT5 terminal session to account #{login} ({server})...")
+                    switched = mt5.login(login=int(login), password=str(password), server=str(server or "JustMarkets-Live"))
+                    if not switched:
+                        code, desc = mt5.last_error()
+                        order.status = OrderStatus.REJECTED
+                        order.error_message = f"Account rotation failed for #{login}: ({code}) {desc}"
+                        logger.warning(order.error_message)
+                        db.record_order(order)
+                        return order
+                    self._detect_and_select_symbol()
+            except Exception as e:
+                logger.error(f"Account rotation exception for #{login}: {e}")
 
         if not self.is_trade_allowed():
             order.status = OrderStatus.REJECTED
@@ -298,7 +323,14 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             return order
 
         order_type = mt5.ORDER_TYPE_BUY if order.side == OrderSide.BUY else mt5.ORDER_TYPE_SELL
-        price = mt5.symbol_info_tick(self._symbol).ask if order.side == OrderSide.BUY else mt5.symbol_info_tick(self._symbol).bid
+        tick_info = mt5.symbol_info_tick(self._symbol)
+        if not tick_info:
+            order.status = OrderStatus.REJECTED
+            order.error_message = f"Could not fetch tick for '{self._symbol}'"
+            db.record_order(order)
+            return order
+
+        price = tick_info.ask if order.side == OrderSide.BUY else tick_info.bid
 
         # Form traceable comment: truncate to 31 chars as required by MT5 protocol
         trace_comment = f"{order.strategy_id[:10]}|{order.signal_id[:12]}"
@@ -323,14 +355,14 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             error_code = result.retcode if result else mt5.last_error()[0]
             order.status = OrderStatus.REJECTED
             order.error_message = f"MT5 order_send rejected: retcode {error_code}"
-            logger.error(f"MT5 order execution failed: {order.error_message}")
+            logger.error(f"MT5 order execution failed for account #{login or 'default'}: {order.error_message}")
         else:
             order.status = OrderStatus.FILLED
             order.ticket = result.order
             order.filled_price = result.price
             order.slippage_points = round(abs(result.price - price) / settings.contract.point_size, 1)
             order.executed_at = datetime.now(timezone.utc)
-            logger.info(f"MT5 order filled! Ticket={result.order}, FillPrice={result.price}")
+            logger.info(f"MT5 order filled for #{login or 'default'}! Ticket={result.order}, FillPrice={result.price}")
 
         db.record_order(order)
         return order
