@@ -9,19 +9,45 @@ export default function Page() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+
   function friendly(message: string) {
     const m = message.toLowerCase();
     if (m.includes('invalid login')) return 'Email or password is incorrect.';
     if (m.includes('already registered')) return 'This email already has an account. Choose Return to sign in.';
-    if (m.includes('not confirmed')) return 'Confirm your email first, then sign in.';
+    if (m.includes('not confirmed')) return 'Email confirmation required. Check your inbox and spam folder, or click Resend Confirmation.';
     if (m.includes('rate limit') || m.includes('too many')) return 'Too many attempts. Wait a few minutes and try again.';
     if (m.includes('password')) return message;
     return 'Authentication notice: ' + message;
   }
+
+  async function handleResendConfirmation() {
+    if (!unconfirmedEmail || resending) return;
+    setResending(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: unconfirmedEmail,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (error) {
+        setMessage('Resend failed: ' + error.message);
+      } else {
+        setMessage(`Confirmation email resent to ${unconfirmedEmail}. Please check your inbox and Spam/Junk folder.`);
+      }
+    } catch (e: any) {
+      setMessage('Resend request failed: ' + (e?.message || 'Network error'));
+    } finally {
+      setResending(false);
+    }
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    setBusy(true); setMessage('');
+    setBusy(true); setMessage(''); setUnconfirmedEmail(null);
     const form = new FormData(event.currentTarget);
     const email = String(form.get('email') ?? '').trim().toLowerCase();
     const password = String(form.get('password') ?? '');
@@ -40,11 +66,18 @@ export default function Page() {
           options: { emailRedirectTo: `${window.location.origin}/auth/callback`, data: { justmarkets_email: email } } });
         if (error) { setMessage(friendly(error.message)); return; }
         if (data.session) { window.location.assign('/onboarding'); return; }
-        setMessage('Account created. Check your email to confirm, then sign in.');
+        setUnconfirmedEmail(email);
+        setMessage('Account created. Check your email (and spam folder) to confirm, then sign in.');
         return;
       }
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) { setMessage(friendly(error.message)); return; }
+      if (error) {
+        if (error.message.toLowerCase().includes('not confirmed')) {
+          setUnconfirmedEmail(email);
+        }
+        setMessage(friendly(error.message));
+        return;
+      }
       window.location.assign('/onboarding');
     } catch (e) { console.error(e); setMessage('Request failed: ' + (e instanceof Error ? e.message : 'unknown error')); }
     finally { setBusy(false); }
@@ -126,6 +159,33 @@ export default function Page() {
       </button>
 
       {message && <p role="status" aria-live="polite" aria-atomic="true" className={styles.message}>{message}</p>}
+
+      {unconfirmedEmail && (
+        <div style={{ marginTop: '12px' }}>
+          <button
+            type="button"
+            onClick={handleResendConfirmation}
+            disabled={resending}
+            style={{
+              width: '100%',
+              padding: '10px 14px',
+              background: 'var(--accent-gold, #d4af37)',
+              color: '#000',
+              fontWeight: 700,
+              fontSize: '13px',
+              borderRadius: 'var(--radius-sm, 4px)',
+              border: 'none',
+              cursor: resending ? 'wait' : 'pointer',
+              opacity: resending ? 0.7 : 1,
+            }}
+          >
+            {resending ? 'Resending Confirmation...' : 'Resend Confirmation Email'}
+          </button>
+          <p style={{ fontSize: '11.5px', color: 'var(--text-muted, #94a3b8)', marginTop: '6px', textAlign: 'center', lineHeight: 1.4 }}>
+            Tip: Emails from Supabase can take up to 2 minutes or arrive in your Spam/Junk folder.
+          </p>
+        </div>
+      )}
       <div className={styles.referral}>
         <a className={styles.partnerLink} href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">New here? Join JustMarkets <span aria-hidden="true">↗</span><span className={styles.srOnly}> (opens in a new tab)</span></a>
         <p>Create a demo MT5 account, then return. Free Velarion access requires verified partner registration; broker costs, deposits and losses are separate.</p>
