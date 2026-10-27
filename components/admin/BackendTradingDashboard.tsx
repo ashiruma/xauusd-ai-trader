@@ -520,14 +520,20 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
             <span className={styles.metricLabel}>Algo Trading Button:</span>
             <span
               className={styles.metricValue}
-              style={{ color: status?.algo_trading_allowed ? 'var(--accent-green)' : 'var(--text-gold)' }}
+              style={{ color: (isMt5Online && status?.algo_trading_allowed) ? 'var(--accent-green)' : 'var(--text-gold)' }}
             >
-              {status?.algo_trading_allowed ? 'Active (Green Icon)' : 'Disabled on Terminal'}
+              {(isMt5Online && status?.algo_trading_allowed) ? 'Active (Green Icon)' : (isMt5Online ? 'Disabled on Toolbar' : 'Awaiting Broker Auth')}
             </span>
           </div>
-          {!status?.algo_trading_allowed && (
+          {(!isMt5Online || !status?.algo_trading_allowed) && (
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', paddingTop: '6px', lineHeight: 1.4 }}>
-              Required for Live: In MT5 on VPS, click the <strong>Algo Trading</strong> button on the top toolbar to turn it GREEN.
+              {isMt5Online ? (
+                <>In MT5, click the <strong>Algo Trading</strong> button on the top toolbar to turn it GREEN.</>
+              ) : (
+                <>
+                  <strong style={{ color: 'var(--accent-red)' }}>Broker Authorization Pending:</strong> The Algo Trading button in MT5 is ON, but the broker returned <code>Invalid account</code>. In MT5, log in with valid credentials via <strong>File &rarr; Login to Trade Account</strong>, or open a fresh demo account (<strong>File &rarr; Open an Account</strong>).
+                </>
+              )}
             </div>
           )}
         </div>

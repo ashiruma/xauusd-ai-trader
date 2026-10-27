@@ -509,7 +509,7 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {!isMt5AlgoAllowed && (
+          {!isBridgeConnected ? (
             <span
               style={{
                 fontSize: '11px',
@@ -522,11 +522,28 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
                 border: '1px solid rgba(239, 68, 68, 0.4)',
                 letterSpacing: '0.02em',
               }}
-              title="MetaTrader 5 terminal master switch is disabled. In MT5 on your VPS, press Ctrl + E or click 'Algo Trading' on the top toolbar to enable automated execution."
+              title="MetaTrader 5 terminal is not authorized on the broker trade server. In MT5, log in with active credentials via File -> Login to Trade Account."
             >
-              ALGO TRADING DISABLED IN MT5 (PRESS CTRL+E)
+              BROKER OFFLINE (AUTHORIZATION REQUIRED)
             </span>
-          )}
+          ) : !isMt5AlgoAllowed ? (
+            <span
+              style={{
+                fontSize: '11px',
+                fontFamily: 'var(--font-mono, monospace)',
+                fontWeight: 700,
+                padding: '4px 10px',
+                borderRadius: '4px',
+                backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                color: 'var(--accent-red)',
+                border: '1px solid rgba(239, 68, 68, 0.4)',
+                letterSpacing: '0.02em',
+              }}
+              title="MetaTrader 5 terminal master switch is disabled. In MT5, press Ctrl + E or click 'Algo Trading' on the top toolbar to enable automated execution."
+            >
+              ALGO TRADING SWITCH OFF (PRESS CTRL+E)
+            </span>
+          ) : null}
 
           <span
             style={{
@@ -1632,12 +1649,14 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-mono, monospace)' }}>
                 Terminal Execution Gateway
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: isMt5AlgoAllowed ? 'var(--accent-green)' : 'var(--accent-red)', marginTop: '6px' }}>
-                {isMt5AlgoAllowed ? 'MT5 Algo Trading Permitted' : 'MT5 Algo Trading Disabled'}
+              <div style={{ fontSize: '15px', fontWeight: 700, color: (isBridgeConnected && isMt5AlgoAllowed) ? 'var(--accent-green)' : 'var(--accent-red)', marginTop: '6px' }}>
+                {(isBridgeConnected && isMt5AlgoAllowed) ? 'MT5 Algo Trading Permitted' : (!isBridgeConnected ? 'Broker Authorization Required' : 'MT5 Algo Trading Switch Off')}
               </div>
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.5 }}>
-                {isMt5AlgoAllowed
+                {(isBridgeConnected && isMt5AlgoAllowed)
                   ? 'MetaTrader 5 client authorization is active. Signals passing algorithmic risk verification dispatch directly to JustMarkets.'
+                  : !isBridgeConnected
+                  ? 'The Algo Trading toolbar button in MT5 is ON, but the terminal is not authorized on the broker trade server (Invalid account). In MT5, log in with active credentials via File -> Login to Trade Account, or open a fresh demo account.'
                   : 'MetaTrader 5 desktop client switch is off. To dispatch orders, focus MT5 on the VPS and press Ctrl + E (or click the Algo Trading icon on the toolbar).'}
               </p>
             </div>
