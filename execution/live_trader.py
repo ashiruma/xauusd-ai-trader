@@ -62,6 +62,46 @@ class LiveTrader:
             candles.append(candle)
 
         coordinator.feed.load_historical_candles(TimeFrame.M15, candles)
+
+        # Also prime D1 candles (for accurate PDH/PDL) and M1 candles (for impulse velocity)
+        try:
+            if hasattr(mt5, "TIMEFRAME_D1"):
+                d1_rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_D1, 0, 30)
+                if d1_rates is not None and len(d1_rates) > 0:
+                    d1_candles = [
+                        Candle(
+                            symbol="XAUUSD",
+                            timeframe=TimeFrame.D1,
+                            timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
+                            open=float(r['open']),
+                            high=float(r['high']),
+                            low=float(r['low']),
+                            close=float(r['close']),
+                            volume=float(r['tick_volume'])
+                        )
+                        for r in d1_rates
+                    ]
+                    coordinator.feed.load_historical_candles(TimeFrame.D1, d1_candles)
+            if hasattr(mt5, "TIMEFRAME_M1"):
+                m1_rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M1, 0, 60)
+                if m1_rates is not None and len(m1_rates) > 0:
+                    m1_candles = [
+                        Candle(
+                            symbol="XAUUSD",
+                            timeframe=TimeFrame.M1,
+                            timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
+                            open=float(r['open']),
+                            high=float(r['high']),
+                            low=float(r['low']),
+                            close=float(r['close']),
+                            volume=float(r['tick_volume'])
+                        )
+                        for r in m1_rates
+                    ]
+                    coordinator.feed.load_historical_candles(TimeFrame.M1, m1_candles)
+        except Exception as e:
+            logger.debug(f"Auxiliary D1/M1 warm-up note: {e}")
+
         coordinator.latest_market_state = coordinator.state_engine.build_current_state()
         logger.info(f"Loaded {len(candles)} real broker M15 candles. Indicators primed!")
         return True
@@ -105,9 +145,13 @@ class LiveTrader:
             print(f"ERROR: Failed to connect to MetaTrader 5 terminal: {coordinator.mt5_adapter._last_error}")
             return False
 
-        # Refresh symbol from adapter
+        # Refresh symbol and bind coordinator to LIVE MT5 execution adapter
         self._symbol = coordinator.mt5_adapter._symbol
-        print(f"[LIVE TRADER] Connected to MT5. Active Symbol: '{self._symbol}'")
+        settings.trading_mode = TradingMode.LIVE
+        settings.data_mode = DataMode.LIVE_MT5
+        coordinator.execution_adapter = coordinator.mt5_adapter
+        coordinator.sync_broker_closed_deals(bootstrap=True)
+        print(f"[LIVE TRADER] Connected to MT5 in LIVE mode. Active Symbol: '{self._symbol}'")
 
         # Check Algo Trading status
         self.check_algo_trading_status()
@@ -137,6 +181,7 @@ class LiveTrader:
         """Core real-time ingestion and execution loop."""
         last_logged_time = 0.0
         last_heartbeat_time = time.time()
+        last_candle_sync_time = time.time()
         last_bid = 0.0
         last_ask = 0.0
 
@@ -153,6 +198,10 @@ class LiveTrader:
                 if now_sec - last_heartbeat_time >= 5.0:
                     self.check_algo_trading_status()
                     last_heartbeat_time = now_sec
+
+                if now_sec - last_candle_sync_time >= 300.0:
+                    self.warm_up_feed()
+                    last_candle_sync_time = now_sec
 
                 # 2. Fetch live tick from MT5
                 tick_info = mt5.symbol_info_tick(self._symbol)

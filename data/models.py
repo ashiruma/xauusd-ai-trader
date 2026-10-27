@@ -118,6 +118,13 @@ class MarketState(BaseModel):
     session: SessionName
     regime: MarketRegimeType
     trend_description: str
+
+    # Live Candle & Impulse Microstructure (optional for backward compatibility)
+    last_candle_open: Optional[float] = None
+    last_candle_high: Optional[float] = None
+    last_candle_low: Optional[float] = None
+    last_candle_close: Optional[float] = None
+    m1_impulse_dollars: float = 0.0
     
     # Open positions state
     open_positions_count: int = 0

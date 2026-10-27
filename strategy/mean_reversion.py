@@ -5,7 +5,7 @@ Exploits liquidity sweeps and range-bound overextension on XAUUSD.
 
 from datetime import timedelta
 from typing import Optional
-from config.settings import MarketRegimeType, OrderSide
+from config.settings import MarketRegimeType, OrderSide, SessionName
 from data.models import MarketState, CandidateSetup
 from strategy.base import BaseStrategy
 
@@ -15,16 +15,37 @@ class MeanReversionStrategy(BaseStrategy):
         super().__init__(strategy_id="XAU_MEAN_REVERSION", name="XAUUSD Range Liquidity Reversion")
 
     def evaluate(self, state: MarketState) -> Optional[CandidateSetup]:
-        # Avoid trading against strong trend regimes or during high-impact news
-        if state.regime in (MarketRegimeType.TREND_UP, MarketRegimeType.TREND_DOWN, MarketRegimeType.NEWS_EVENT):
+        # Avoid trading against strong trend/volatility regimes, illiquid rollover, or wide spreads
+        if state.regime in (
+            MarketRegimeType.TREND_UP,
+            MarketRegimeType.TREND_DOWN,
+            MarketRegimeType.HIGH_VOLATILITY,
+            MarketRegimeType.NEWS_EVENT,
+        ):
+            return None
+        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS):
+            return None
+        if state.spread_points > 30.0:
             return None
 
         price = state.current_price
         atr = max(state.atr_14, 1.2)
 
-        # Bullish Mean Reversion: Price touches/sweeps recent swing low or PDL with RSI <= 38
+        # Bullish Mean Reversion: Price holds at/above support with RSI <= 38 and no active waterfall
         support_level = state.recent_swing_low or state.previous_day_low
-        if support_level and abs(price - support_level) <= (0.8 * atr) and state.rsi_14 <= 38.0:
+        if (
+            support_level
+            and 0.0 <= (price - support_level) <= (0.8 * atr)
+            and state.rsi_14 <= 38.0
+            and state.m1_impulse_dollars > -2.00
+        ):
+            if state.last_candle_open is not None and state.last_candle_low is not None:
+                if state.atr_14 > max(5.50, 0.0025 * price):
+                    return None
+                if state.ema_50 < state.ema_200 and price < state.ema_200:
+                    return None
+                if price <= state.last_candle_open or (price - state.last_candle_low) < 0.35:
+                    return None
             sl_dist = min(max(1.0 * atr, 1.20), 2.00)
             sl = round(max(min(price, support_level) - sl_dist, price - 2.00), 2)
             risk_dist = round(price - sl, 2)
@@ -46,9 +67,21 @@ class MeanReversionStrategy(BaseStrategy):
                 expiry=state.timestamp + timedelta(hours=1)
             )
 
-        # Bearish Mean Reversion: Price touches/sweeps recent swing high or PDH with RSI >= 62
+        # Bearish Mean Reversion: Price holds at/below resistance with RSI >= 62 and no active vertical spike
         resistance_level = state.recent_swing_high or state.previous_day_high
-        if resistance_level and abs(price - resistance_level) <= (0.8 * atr) and state.rsi_14 >= 62.0:
+        if (
+            resistance_level
+            and 0.0 <= (resistance_level - price) <= (0.8 * atr)
+            and state.rsi_14 >= 62.0
+            and state.m1_impulse_dollars < 2.00
+        ):
+            if state.last_candle_open is not None and state.last_candle_high is not None:
+                if state.atr_14 > max(5.50, 0.0025 * price):
+                    return None
+                if state.ema_50 > state.ema_200 and price > state.ema_200:
+                    return None
+                if price >= state.last_candle_open or (state.last_candle_high - price) < 0.35:
+                    return None
             sl_dist = min(max(1.0 * atr, 1.20), 2.00)
             sl = round(min(max(price, resistance_level) + sl_dist, price + 2.00), 2)
             risk_dist = round(sl - price, 2)

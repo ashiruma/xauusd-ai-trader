@@ -526,10 +526,14 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                     price_diff = exit_deal.price - entry_deal.price if side == "BUY" else entry_deal.price - exit_deal.price
                     pips = round(price_diff * 10, 1)
 
-                    comment = exit_deal.comment or entry_deal.comment or "CLOSED"
+                    entry_comment = entry_deal.comment or ""
+                    exit_comment = exit_deal.comment or ""
+                    comment = exit_comment or entry_comment or "CLOSED"
                     strategy_id = "Institutional Model"
-                    if "|" in comment:
-                        strategy_id = comment.split("|")[0]
+                    if "|" in entry_comment:
+                        strategy_id = entry_comment.split("|")[0]
+                    elif "|" in exit_comment:
+                        strategy_id = exit_comment.split("|")[0]
                     elif "[sl" in comment.lower():
                         strategy_id = "Trailing Stop / SL Lock"
                     elif "[tp" in comment.lower():

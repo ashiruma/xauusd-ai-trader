@@ -66,15 +66,24 @@ class IctSmcConfluenceStrategy(BaseStrategy):
             ("SwingLow_SSL", state.recent_swing_low),
         ]
 
-        if state.regime != MarketRegimeType.TREND_DOWN:
+        if state.regime != MarketRegimeType.TREND_DOWN and state.m1_impulse_dollars > -2.00:
             for label, ssl_level in ssl_levels:
                 if not ssl_level:
                     continue
 
-                # Check if price swept SSL (dipped below or touched within 0.7 ATR)
-                # and has rapidly reclaimed above it (Displacement)
+                # Require reclaim above SSL (dist >= 0) so we never catch a breakdown below support
                 dist_from_ssl = price - ssl_level
-                if -0.4 * atr <= dist_from_ssl <= 0.85 * atr:
+                if 0.0 <= dist_from_ssl <= 0.85 * atr:
+                    # If live candle telemetry is available, verify actual sweep/test and rejection
+                    if state.last_candle_low is not None and state.last_candle_low > (ssl_level + 0.15 * atr):
+                        continue
+                    if state.last_candle_open is not None and state.last_candle_low is not None:
+                        if state.atr_14 > max(5.50, 0.0028 * price) or (state.ema_50 < state.ema_200 and price < state.ema_200):
+                            continue
+                        bullish_reclaim = price > state.last_candle_open
+                        lower_wick_rejection = (price - state.last_candle_low) >= 0.35
+                        if not (bullish_reclaim and lower_wick_rejection):
+                            continue
                     # Invalidation / Swing Anchor: Stop placed below swept SSL level + buffer
                     sl_buffer = max(0.40, 0.25 * atr)
                     stop_loss = round(min(ssl_level - sl_buffer, price - self.min_stop_distance), 2)
@@ -121,15 +130,24 @@ class IctSmcConfluenceStrategy(BaseStrategy):
             ("SwingHigh_BSL", state.recent_swing_high),
         ]
 
-        if state.regime != MarketRegimeType.TREND_UP:
+        if state.regime != MarketRegimeType.TREND_UP and state.m1_impulse_dollars < 2.00:
             for label, bsl_level in bsl_levels:
                 if not bsl_level:
                     continue
 
-                # Check if price swept BSL (poked above or touched within 0.7 ATR)
-                # and has rapidly fallen back below it (Displacement)
+                # Require reclaim below BSL (dist >= 0) so we never short into an active breakout
                 dist_from_bsl = bsl_level - price
-                if -0.4 * atr <= dist_from_bsl <= 0.85 * atr:
+                if 0.0 <= dist_from_bsl <= 0.85 * atr:
+                    # If live candle telemetry is available, verify actual sweep/test and upper rejection
+                    if state.last_candle_high is not None and state.last_candle_high < (bsl_level - 0.15 * atr):
+                        continue
+                    if state.last_candle_open is not None and state.last_candle_high is not None:
+                        if state.atr_14 > max(5.50, 0.0028 * price) or (state.ema_50 > state.ema_200 and price > state.ema_200):
+                            continue
+                        bearish_reclaim = price < state.last_candle_open
+                        upper_wick_rejection = (state.last_candle_high - price) >= 0.35
+                        if not (bearish_reclaim and upper_wick_rejection):
+                            continue
                     # Invalidation / Swing Anchor: Stop placed above swept BSL level + buffer
                     sl_buffer = max(0.40, 0.25 * atr)
                     stop_loss = round(max(bsl_level + sl_buffer, price + self.min_stop_distance), 2)

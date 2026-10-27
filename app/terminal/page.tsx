@@ -84,10 +84,11 @@ export default async function TerminalPage() {
   if (!isTerminalUnlocked) {
     return (
       <div
+        className="terminal-workspace-wrapper"
         style={{
-          minHeight: 'calc(100vh - 65px)',
-          backgroundColor: 'var(--bg-base, #030712)',
-          color: 'var(--text-primary, #F8FAFC)',
+          minHeight: 'calc(100vh - 64px)',
+          backgroundColor: 'var(--bg-base, #07130F)',
+          color: 'var(--text-primary, #E7F0EB)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -98,44 +99,43 @@ export default async function TerminalPage() {
           style={{
             maxWidth: '680px',
             width: '100%',
-            background: 'linear-gradient(180deg, rgba(20, 84, 55, 0.12) 0%, rgba(15, 23, 42, 0.95) 100%)',
-            border: '1px solid rgba(212, 175, 55, 0.45)',
+            background: 'var(--bg-card, #0E2119)',
+            border: '1px solid var(--border-default, #203C30)',
             borderRadius: '12px',
-            padding: '36px 30px',
+            padding: '36px 32px',
             textAlign: 'center',
-            boxShadow: '0 24px 64px rgba(0, 0, 0, 0.65)',
           }}
         >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 12px', background: 'rgba(212, 175, 55, 0.15)', border: '1px solid rgba(212, 175, 55, 0.35)', borderRadius: '4px', marginBottom: '18px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold, #D4AF37)', letterSpacing: '0.8px', textTransform: 'uppercase', fontFamily: 'monospace' }}>
-              ACTIVATION REQUIRED / LIVE TRADING FLOOR
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 12px', background: 'rgba(214, 180, 106, 0.10)', border: '1px solid rgba(214, 180, 106, 0.30)', borderRadius: '6px', marginBottom: '18px' }}>
+            <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--accent-gold, #D6B46A)', letterSpacing: '0.04em', textTransform: 'uppercase', fontFamily: 'var(--font-sans)' }}>
+              Activation Required &bull; Live Trading Floor
             </span>
           </div>
 
-          <h1 style={{ fontSize: '28px', fontWeight: 800, color: '#F8FAFC', margin: '0 0 12px', letterSpacing: '-0.4px' }}>
+          <h1 style={{ fontSize: '26px', fontWeight: 600, color: 'var(--text-primary, #E7F0EB)', margin: '0 0 12px', letterSpacing: '-0.02em' }}>
             Unlock Autonomous XAUUSD Live Terminal
           </h1>
 
-          <p style={{ fontSize: '14.5px', color: '#94A3B8', lineHeight: 1.6, margin: '0 0 24px' }}>
+          <p style={{ fontSize: '14px', color: 'var(--text-secondary, #A1B5AA)', lineHeight: 1.6, margin: '0 0 24px' }}>
             To activate autonomous algorithmic signals, institutional order block overlays, and real-time execution blotters, make a deposit of at least <strong>USD 50</strong> into your own live JustMarkets MT5 account.
           </p>
 
           {/* 4 Compelling Value Drivers (Why They Must Deposit) */}
-          <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '20px', textAlign: 'left', marginBottom: '28px', display: 'grid', gap: '14px' }}>
+          <div style={{ background: 'var(--bg-surface-1, #0B1C16)', border: '1px solid var(--border-default, #203C30)', borderRadius: '8px', padding: '20px', textAlign: 'left', marginBottom: '28px', display: 'grid', gap: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
-              <span style={{ color: 'var(--accent-gold, #D4AF37)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
+              <span style={{ color: 'var(--accent-gold, #D6B46A)', fontWeight: 700, flexShrink: 0 }}>[+]</span>
               <span><strong>Autonomous AI Signals</strong>: Live London &amp; NY Overlap momentum triggers streamed directly onto your chart.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
-              <span style={{ color: 'var(--accent-gold, #D4AF37)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
+              <span style={{ color: 'var(--accent-gold, #D6B46A)', fontWeight: 700, flexShrink: 0 }}>[+]</span>
               <span><strong>Institutional Order Flow Blotter</strong>: Real-time detection of Smart Money liquidity sweeps, traps, and imbalances.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
-              <span style={{ color: 'var(--accent-gold, #D4AF37)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
+              <span style={{ color: 'var(--accent-gold, #D6B46A)', fontWeight: 700, flexShrink: 0 }}>[+]</span>
               <span><strong>Unlocks Advanced Lessons 6 to 30</strong>: Full access to the institutional SMC curriculum and the 200-pip growth matrix.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
-              <span style={{ color: '#10B981', fontWeight: 800, flexShrink: 0 }}>[+]</span>
+              <span style={{ color: '#00B981', fontWeight: 700, flexShrink: 0 }}>[+]</span>
               <span><strong>100% Capital Custody</strong>: Zero platform subscription fees. Your USD 50 stays in your own regulated broker account to trade or withdraw anytime.</span>
             </div>
           </div>
@@ -149,11 +149,11 @@ export default async function TerminalPage() {
               className="btn btn-primary"
               style={{
                 width: '100%',
-                padding: '14px',
-                fontSize: '15px',
-                fontWeight: 700,
-                backgroundColor: 'var(--accent-gold, #D4AF37)',
-                color: '#030712',
+                padding: '13px',
+                fontSize: '14.5px',
+                fontWeight: 600,
+                backgroundColor: '#00B981',
+                color: '#07130F',
                 borderRadius: '6px',
                 textDecoration: 'none',
                 textAlign: 'center',
@@ -167,21 +167,21 @@ export default async function TerminalPage() {
               <Link
                 href="/accounts"
                 className="btn btn-secondary"
-                style={{ padding: '8px 16px', fontSize: '12.5px', textDecoration: 'none' }}
+                style={{ padding: '8px 16px', fontSize: '13px', textDecoration: 'none' }}
               >
                 Link MT5 Account ID &rarr;
               </Link>
               <Link
                 href="/academy"
                 className="btn btn-ghost"
-                style={{ padding: '8px 16px', fontSize: '12.5px', color: '#94A3B8', textDecoration: 'none' }}
+                style={{ padding: '8px 16px', fontSize: '13px', color: 'var(--text-secondary, #A1B5AA)', textDecoration: 'none' }}
               >
                 Continue Forex School &rarr;
               </Link>
             </div>
           </div>
 
-          <div style={{ marginTop: '22px', fontSize: '12px', color: '#64748B' }}>
+          <div style={{ marginTop: '22px', fontSize: '12px', color: 'var(--text-muted, #72877B)' }}>
             Already deposited? Link your MT5 Account ID on the accounts desk for automated verification.
           </div>
         </div>
@@ -196,110 +196,143 @@ export default async function TerminalPage() {
     <div
       className="terminal-workspace-wrapper"
       style={{
-        backgroundColor: 'var(--bg-base, #030712)',
-        minHeight: 'calc(100vh - 65px)',
-        color: 'var(--text-primary, #F8FAFC)',
-        padding: '16px 20px 48px',
+        backgroundColor: 'var(--bg-base, #07130F)',
+        minHeight: 'calc(100vh - 64px)',
+        color: 'var(--text-primary, #E7F0EB)',
+        padding: '24px 24px 56px',
       }}
     >
       <div style={{ maxWidth: '1720px', margin: '0 auto', width: '100%' }}>
-        
-        {/* Workspace Context Bar */}
-        <div
+        {/* Institutional Terminal Header */}
+        <header
           style={{
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             justifyContent: 'space-between',
-            marginBottom: '12px',
+            marginBottom: '20px',
             flexWrap: 'wrap',
-            gap: '10px',
-            fontSize: '12px',
+            gap: '16px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <span
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <h1
+                style={{
+                  fontSize: '26px',
+                  fontWeight: 600,
+                  letterSpacing: '-0.02em',
+                  lineHeight: 1.2,
+                  color: 'var(--text-primary, #E7F0EB)',
+                  margin: 0,
+                  fontFamily: 'var(--font-sans)',
+                }}
+              >
+                Trading Terminal
+              </h1>
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 500,
+                  color: 'var(--accent-green, #18C784)',
+                  background: 'rgba(24, 199, 132, 0.10)',
+                  padding: '3px 10px',
+                  borderRadius: '6px',
+                  border: '1px solid rgba(24, 199, 132, 0.28)',
+                  fontFamily: 'var(--font-sans)',
+                  lineHeight: 1.3,
+                }}
+              >
+                {isOwner ? 'Administrator' : 'Funded Live Trader'}
+              </span>
+              <span
+                style={{
+                  fontSize: '12px',
+                  color: 'var(--text-secondary, #A1B5AA)',
+                  background: 'var(--bg-surface-2, #12271E)',
+                  border: '1px solid var(--border-default, #203C30)',
+                  padding: '3px 10px',
+                  borderRadius: '6px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <span style={{ color: 'var(--text-muted, #72877B)', fontWeight: 500 }}>JustMarkets MT5</span>
+                <strong
+                  style={{
+                    color: 'var(--accent-gold, #D6B46A)',
+                    fontFamily: 'var(--font-mono, monospace)',
+                    fontWeight: 600,
+                  }}
+                >
+                  #{accountId}
+                </strong>
+              </span>
+            </div>
+            <p
               style={{
-                fontSize: '11px',
-                color: 'var(--accent-gold, #D4AF37)',
-                textTransform: 'uppercase',
-                fontWeight: 700,
-                letterSpacing: '0.6px',
-                fontFamily: 'JetBrains Mono, monospace',
+                margin: 0,
+                fontSize: '13px',
+                color: 'var(--text-muted, #72877B)',
+                fontFamily: 'var(--font-sans)',
               }}
             >
-              [VELARION TERMINAL]
-            </span>
-            <span style={{ color: 'var(--border-default, #1E293B)' }}>/</span>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: 'var(--accent-green, #10B981)',
-                background: 'rgba(16, 185, 129, 0.1)',
-                padding: '2px 8px',
-                borderRadius: '4px',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
-                fontFamily: 'JetBrains Mono, monospace',
-              }}
-            >
-              {isOwner ? 'Administrator' : 'Funded Live Trader'}
-            </span>
-            <span style={{ color: 'var(--border-default, #1E293B)' }}>/</span>
-            <span style={{ color: 'var(--text-secondary, #94A3B8)', fontSize: '12px', fontFamily: 'JetBrains Mono, monospace' }}>
-              JustMarkets MT5: <strong style={{ color: 'var(--accent-gold, #D4AF37)' }}>#{accountId}</strong>
-            </span>
+              Non-custodial quantitative execution connected directly to your JustMarkets brokerage account.
+            </p>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <a
+            <Link
               href="/academy"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '4px 10px',
-                background: 'rgba(255, 255, 255, 0.05)',
-                color: 'var(--text-secondary, #94A3B8)',
-                border: '1px solid var(--border-default, #1E293B)',
-                borderRadius: '4px',
-                fontSize: '11px',
-                fontWeight: 600,
+                height: '36px',
+                padding: '0 14px',
+                background: 'var(--bg-surface-2, #12271E)',
+                color: 'var(--text-primary, #E7F0EB)',
+                border: '1px solid var(--border-default, #203C30)',
+                borderRadius: '6px',
+                fontSize: '13px',
+                fontWeight: 500,
                 textDecoration: 'none',
-                fontFamily: 'JetBrains Mono, monospace',
+                fontFamily: 'var(--font-sans)',
+                transition: 'border-color 150ms ease, background-color 150ms ease',
               }}
             >
-              Forex School (30 Lessons) &rarr;
-            </a>
+              <span>Forex School (30 Lessons)</span>
+              <span aria-hidden="true" style={{ color: 'var(--text-muted, #72877B)' }}>&rarr;</span>
+            </Link>
             {isOwner && (
-              <a
+              <Link
                 href="/control"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  padding: '4px 10px',
-                  background: 'rgba(212, 175, 55, 0.15)',
-                  color: 'var(--accent-gold, #D4AF37)',
-                  border: '1px solid rgba(212, 175, 55, 0.4)',
-                  borderRadius: '4px',
-                  fontSize: '11px',
+                  height: '36px',
+                  padding: '0 14px',
+                  background: 'rgba(214, 180, 106, 0.10)',
+                  color: 'var(--accent-gold, #D6B46A)',
+                  border: '1px solid rgba(214, 180, 106, 0.30)',
+                  borderRadius: '6px',
+                  fontSize: '13px',
                   fontWeight: 600,
                   textDecoration: 'none',
-                  fontFamily: 'JetBrains Mono, monospace',
+                  fontFamily: 'var(--font-sans)',
+                  transition: 'border-color 150ms ease, background-color 150ms ease',
                 }}
               >
-                Admin Dashboard &rarr;
-              </a>
+                <span>Admin Dashboard</span>
+                <span aria-hidden="true">&rarr;</span>
+              </Link>
             )}
-            <div style={{ fontSize: '11px', color: 'var(--text-muted, #64748B)', fontFamily: 'JetBrains Mono, monospace' }}>
-              Non-custodial execution: Capital deposited with JustMarkets
-            </div>
           </div>
-        </div>
+        </header>
 
         {/* Primary Full-Scale TradingView Terminal Component */}
         <TradingViewTerminal accountId={accountId} />
-
       </div>
     </div>
   );

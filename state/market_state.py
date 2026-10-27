@@ -96,6 +96,7 @@ class MarketStateEngine:
         """Construct the complete MarketState snapshot."""
         candles_m15 = self.data_engine.get_candles(TimeFrame.M15, 300)
         candles_d1 = self.data_engine.get_candles(TimeFrame.D1, 30)
+        candles_m1 = self.data_engine.get_candles(TimeFrame.M1, 5)
 
         bid, ask, spread_points = self.data_engine.get_latest_quote()
         current_price = (bid + ask) / 2.0
@@ -157,6 +158,16 @@ class MarketStateEngine:
             is_news_active=is_news_active
         )
 
+        # Compute latest M15 candle geometry and short-horizon M1 impulse velocity
+        last_m15 = candles_m15[-1]
+        m1_impulse = 0.0
+        cur_m1 = getattr(self.data_engine, "_current_m1_bar", None)
+        if candles_m1:
+            anchor_open = candles_m1[-min(3, len(candles_m1))].open
+            m1_impulse = round(current_price - anchor_open, 2)
+        elif cur_m1 is not None:
+            m1_impulse = round(current_price - cur_m1.open, 2)
+
         return MarketState(
             timestamp=now,
             symbol=self.data_engine.symbol,
@@ -181,5 +192,10 @@ class MarketStateEngine:
             session=session,
             regime=regime,
             trend_description=trend_desc,
+            last_candle_open=round(last_m15.open, 2),
+            last_candle_high=round(last_m15.high, 2),
+            last_candle_low=round(last_m15.low, 2),
+            last_candle_close=round(last_m15.close, 2),
+            m1_impulse_dollars=m1_impulse,
             open_positions_count=open_positions_count
         )

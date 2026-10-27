@@ -12,7 +12,7 @@ Engineered to resolve the loss asymmetry in XAUUSD algorithmic execution:
 
 from datetime import timedelta
 from typing import Optional, Dict, Any
-from config.settings import MarketRegimeType, OrderSide
+from config.settings import MarketRegimeType, OrderSide, SessionName
 from data.models import MarketState, CandidateSetup
 from strategy.base import BaseStrategy
 
@@ -47,11 +47,25 @@ class TrendContinuationV2Strategy(BaseStrategy):
         if state.spread_points > 30.0:
             return None
 
+        # Real-bar volatility & session gate (when live/historical candle context is attached)
+        if state.last_candle_open is not None:
+            if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP):
+                return None
+            if state.timestamp.hour >= 18:
+                return None
+            if state.atr_14 > max(5.50, 0.0025 * state.current_price):
+                return None
+
         price = state.current_price
         atr = max(state.atr_14, 1.80)
 
         # 3. Bullish Continuation Setup (TREND_UP)
         if state.regime == MarketRegimeType.TREND_UP:
+            if state.last_candle_open is not None and state.last_candle_low is not None:
+                if price <= state.last_candle_open or price < state.ema_9 or state.m1_impulse_dollars <= -1.50:
+                    return None
+                if state.last_candle_low > (state.ema_21 + 0.20 * atr) or price > (state.ema_21 + 0.40 * atr):
+                    return None
             # Macro Alignment: price > EMA50 > EMA200
             if not (price > state.ema_200 and state.ema_50 > state.ema_200):
                 return None
@@ -105,6 +119,11 @@ class TrendContinuationV2Strategy(BaseStrategy):
 
         # 4. Bearish Continuation Setup (TREND_DOWN)
         elif state.regime == MarketRegimeType.TREND_DOWN:
+            if state.last_candle_open is not None and state.last_candle_high is not None:
+                if price >= state.last_candle_open or price > state.ema_9 or state.m1_impulse_dollars >= 1.50:
+                    return None
+                if state.last_candle_high < (state.ema_21 - 0.20 * atr) or price < (state.ema_21 - 0.40 * atr):
+                    return None
             # Macro Alignment: price < EMA50 < EMA200
             if not (price < state.ema_200 and state.ema_50 < state.ema_200):
                 return None

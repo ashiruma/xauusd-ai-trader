@@ -56,6 +56,8 @@ if exist ".venv\Scripts\python.exe" (
     echo [INFO] Using system python interpreter.
 )
 
+if not defined VELARION_VPS_AUTO_LIVE set "VELARION_VPS_AUTO_LIVE=true"
+
 :: 6. Resilient Crash-Recovery Loop
 :DAEMON_LOOP
 echo.

@@ -184,18 +184,23 @@ class MarketDataEngine:
             if c.timestamp not in seen:
                 seen.add(c.timestamp)
                 buffer.append(c)
-        if candles:
-            latest = candles[-1]
-            # Ensure latest tick has reference
-            spread = 0.25
-            self.latest_tick = Tick(
-                symbol=self.symbol,
-                time=latest.timestamp,
-                bid=latest.close - spread / 2,
-                ask=latest.close + spread / 2,
-                spread=spread,
-                volume=latest.volume
+        if sorted_candles:
+            latest = sorted_candles[-1]
+            latest_ts = latest.timestamp if latest.timestamp.tzinfo is not None else latest.timestamp.replace(tzinfo=timezone.utc)
+            existing_ts = (
+                (self.latest_tick.time if self.latest_tick.time.tzinfo is not None else self.latest_tick.time.replace(tzinfo=timezone.utc))
+                if self.latest_tick is not None else None
             )
+            if existing_ts is None or latest_ts >= existing_ts:
+                spread = 0.25
+                self.latest_tick = Tick(
+                    symbol=self.symbol,
+                    time=latest.timestamp,
+                    bid=latest.close - spread / 2,
+                    ask=latest.close + spread / 2,
+                    spread=spread,
+                    volume=latest.volume
+                )
 
     @classmethod
     def generate_synthetic_data(cls, num_days: int = 15, base_price: float = 2650.0) -> "MarketDataEngine":

@@ -12,6 +12,7 @@ import logging
 import os
 import random
 import re
+import time
 from typing import Dict, Any, Optional, List
 from fastapi import FastAPI, HTTPException, Body, WebSocket, WebSocketDisconnect, Request, Depends
 from fastapi.encoders import jsonable_encoder
@@ -119,7 +120,10 @@ async def _vps_remote_heartbeat_loop():
                 mt5_conn = coordinator.mt5_adapter.is_connected()
                 if hasattr(coordinator.mt5_adapter, "get_account_info"):
                     info = coordinator.mt5_adapter.get_account_info()
-                    if info and getattr(info, "login", None):
+                    if isinstance(info, dict) and info.get("login"):
+                        acc_id = str(info["login"])
+                        server_name = str(info.get("server") or server_name)
+                    elif info and getattr(info, "login", None):
                         acc_id = str(info.login)
                         server_name = getattr(info, "server", server_name)
 
@@ -161,11 +165,22 @@ async def lifespan(app: FastAPI):
         manager.loop = asyncio.get_running_loop()
     except RuntimeError:
         pass
-    if settings.trading_mode == TradingMode.LIVE:
+
+    vps_auto_live = os.getenv("VELARION_VPS_AUTO_LIVE", "").strip().lower() in ("1", "true", "yes")
+    emergency_active, _ = coordinator.risk_engine.is_emergency_stop_active()
+    if (vps_auto_live or settings.trading_mode == TradingMode.LIVE) and not emergency_active:
         from execution.live_trader import live_trader
-        if not live_trader.is_running:
-            logger.info("Starting background LiveTrader via FastAPI lifespan...")
+        if coordinator.mt5_adapter and coordinator.mt5_adapter.connect():
+            settings.trading_mode = TradingMode.LIVE
+            settings.data_mode = DataMode.LIVE_MT5
+            coordinator.execution_adapter = coordinator.mt5_adapter
+            coordinator.sync_broker_closed_deals(bootstrap=True)
+            if not live_trader.is_running:
+                logger.info("Starting background LiveTrader via FastAPI lifespan...")
+                live_trader.start(background=True)
+        elif settings.trading_mode == TradingMode.LIVE and not live_trader.is_running:
             live_trader.start(background=True)
+
     if coordinator.latest_market_state is None:
         coordinator.prime_initial_state()
 
@@ -249,14 +264,15 @@ async def get_market_quote():
     """Broker-sourced XAUUSD spot market quote with verified connection telemetry."""
     global _last_known_broker_tick, _recent_real_ticks
     coordinator.refresh_market_quote()
-    adapter = coordinator.get_active_adapter()
+    mt5_ready = bool(coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected())
     is_live = (settings.trading_mode == TradingMode.LIVE)
+    adapter = coordinator.mt5_adapter if (mt5_ready or is_live) else coordinator.get_active_adapter()
     now_iso = datetime.now(timezone.utc).isoformat()
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
 
-    # In live mode, only MT5 connection is the single source of truth
-    is_connected = bool(adapter and adapter.is_connected())
-    active_symbol = getattr(adapter, "_symbol", "XAUUSD.m") if adapter else "XAUUSD.m"
+    # Prioritize live MT5 connection whenever available; in LIVE mode MT5 is the sole source of truth
+    is_connected = mt5_ready if (mt5_ready or is_live) else bool(adapter and adapter.is_connected())
+    active_symbol = getattr(coordinator.mt5_adapter, "_symbol", "XAUUSD.m") if (mt5_ready or is_live) else getattr(adapter, "_symbol", "XAUUSD.m")
     acc = adapter.get_account_info() if is_connected else {}
 
     has_live_broker_tick = False
@@ -357,7 +373,8 @@ async def get_market_quote():
 @app.get("/api/market/ticks")
 async def get_market_ticks():
     """Recent high-frequency ticks returned strictly from broker feed."""
-    adapter = coordinator.get_active_adapter()
+    mt5_conn = bool(coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected())
+    adapter = coordinator.mt5_adapter if mt5_conn else coordinator.get_active_adapter()
     is_connected = bool(adapter and adapter.is_connected())
     active_symbol = getattr(adapter, "_symbol", "XAUUSD.m") if adapter else "XAUUSD.m"
     if not is_connected or not _recent_real_ticks:
@@ -383,7 +400,8 @@ async def get_market_stream():
     """Server-Sent Events (SSE) streaming real broker ticks only."""
     async def sse_event_stream():
         while True:
-            adapter = coordinator.get_active_adapter()
+            mt5_conn = bool(coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected())
+            adapter = coordinator.mt5_adapter if mt5_conn else coordinator.get_active_adapter()
             is_connected = bool(adapter and adapter.is_connected())
             if is_connected and _last_known_broker_tick:
                 yield f"data: {json.dumps(_last_known_broker_tick)}\n\n"
@@ -1587,6 +1605,7 @@ async def start_live_trading():
     return {
         "success": started,
         "running": live_trader.is_running,
+        "trading_mode": settings.trading_mode.value,
         "symbol": coordinator.mt5_adapter._symbol,
         "algo_trading_allowed": coordinator.mt5_adapter.is_trade_allowed()
     }

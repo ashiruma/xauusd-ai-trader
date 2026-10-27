@@ -19,6 +19,7 @@ class RiskEngine:
         self._emergency_stop = settings.emergency_stop
         self._emergency_reason = settings.emergency_stop_reason
         self._recent_signals: Dict[str, datetime] = {}
+        self._mitigated_zones: list[tuple[datetime, OrderSide, float]] = []
         
         # State tracking for account drawdown & daily loss - dynamically initialized
         self.initial_equity: Optional[float] = initial_equity
@@ -69,14 +70,18 @@ class RiskEngine:
             if trade_pnl > 0:
                 self.daily_profitable_trades += 1
                 max_winning = getattr(settings.risk, "max_daily_profitable_trades", 5)
-                if self.daily_profitable_trades >= max_winning:
+                enforce_positive = getattr(settings.risk, "enforce_positive_daily_closing_balance", True)
+                if self.daily_profitable_trades >= max_winning and (self.daily_pnl > 0 or not enforce_positive):
                     self.is_daily_profit_locked = True
                 self.consecutive_losses = 0
                 self.cooldown_until = None
             elif trade_pnl < 0:
                 # If already in cooldown, ignore further loss counting
                 now_time = current_time or datetime.now(timezone.utc)
-                if self.cooldown_until and now_time < self.cooldown_until:
+                if now_time.tzinfo is None:
+                    now_time = now_time.replace(tzinfo=timezone.utc)
+                cd_until = (self.cooldown_until.replace(tzinfo=timezone.utc) if (self.cooldown_until and self.cooldown_until.tzinfo is None) else self.cooldown_until)
+                if cd_until and now_time < cd_until:
                     # do not increment consecutive losses during active cooldown
                     pass
                 else:
@@ -166,12 +171,28 @@ class RiskEngine:
         if now > signal.expiry:
             return reject("REJECT_SIGNAL_EXPIRED", f"Signal expired at {signal.expiry.isoformat()}")
 
-        # 5. Duplicate Signal Protection
+        # 5. Duplicate Signal & Mitigated Liquidity Zone Protection
+        now_eval_utc = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
         last_sig_time = self._recent_signals.get(signal.strategy_id)
         if last_sig_time:
-            time_since = (now - last_sig_time).total_seconds()
+            last_sig_utc = last_sig_time if last_sig_time.tzinfo is not None else last_sig_time.replace(tzinfo=timezone.utc)
+            time_since = (now_eval_utc - last_sig_utc).total_seconds()
             if time_since < settings.risk.duplicate_signal_window_seconds:
                 return reject("REJECT_DUPLICATE_SIGNAL", f"Duplicate signal within lockout window ({time_since:.0f}s < {settings.risk.duplicate_signal_window_seconds}s)")
+
+        if market_state and market_state.last_candle_open is not None:
+            self._mitigated_zones = [
+                (z_ts, z_side, z_px)
+                for (z_ts, z_side, z_px) in self._mitigated_zones
+                if 0.0 <= (now_eval_utc - z_ts).total_seconds() < 10800.0
+            ]
+            for z_ts, z_side, z_px in self._mitigated_zones:
+                if abs(signal.entry - z_px) <= 4.00:
+                    elapsed_m = int((now_eval_utc - z_ts).total_seconds() // 60)
+                    return reject(
+                        "REJECT_MITIGATED_ZONE",
+                        f"Price zone ${z_px:.2f} (+/- $4.00) already traded {elapsed_m}m ago"
+                    )
 
         # 6. Max Open Positions
         if open_positions_count >= settings.risk.max_open_positions:
@@ -202,7 +223,8 @@ class RiskEngine:
 
         # 7b. Maximum Profitable Trades per Account per Day (5 Wins Limit)
         max_winning_trades = getattr(settings.risk, "max_daily_profitable_trades", 5)
-        if self.is_daily_profit_locked or self.daily_profitable_trades >= max_winning_trades:
+        enforce_pos = getattr(settings.risk, "enforce_positive_daily_closing_balance", True)
+        if self.is_daily_profit_locked or (self.daily_profitable_trades >= max_winning_trades and (self.daily_pnl > 0 or not enforce_pos)):
             return reject(
                 "REJECT_DAILY_MAX_WINNING_TRADES_REACHED",
                 f"Maximum 5 profitable trades reached for today ({self.daily_profitable_trades} >= {max_winning_trades}). Daily profit locked to ensure closing balance exceeds starting balance."
@@ -216,10 +238,12 @@ class RiskEngine:
             return reject("REJECT_MAX_DRAWDOWN", f"Account drawdown limit exceeded ({drawdown_pct:.2f}% >= {settings.risk.max_drawdown_pct}%)")
 
         # 9. Consecutive Losses Cooldown
-        if self.cooldown_until and now < self.cooldown_until:
-            mins_left = (self.cooldown_until - now).total_seconds() / 60.0
+        now_utc = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
+        cd_until = (self.cooldown_until.replace(tzinfo=timezone.utc) if (self.cooldown_until and self.cooldown_until.tzinfo is None) else self.cooldown_until)
+        if cd_until and now_utc < cd_until:
+            mins_left = (cd_until - now_utc).total_seconds() / 60.0
             return reject("REJECT_CONSECUTIVE_LOSSES", f"Consecutive loss cooldown active ({mins_left:.0f}m remaining)")
-        elif self.cooldown_until and now >= self.cooldown_until:
+        elif cd_until and now_utc >= cd_until:
             self.cooldown_until = None
 
         if self.consecutive_losses >= settings.risk.max_consecutive_losses:
@@ -318,6 +342,8 @@ class RiskEngine:
 
         # Trade Approved
         self._recent_signals[signal.strategy_id] = now
+        if market_state and market_state.last_candle_open is not None:
+            self._mitigated_zones.append((now_eval_utc, signal.side, signal.entry))
         tier_label = f" [{acc_state}]" if acc_state == "ACCELERATED" else ""
         approval = RiskDecision(
             signal_id=signal.signal_id,

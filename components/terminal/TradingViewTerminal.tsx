@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import styles from './TradingViewTerminal.module.css';
 
 interface PositionItem {
   ticket: number;
@@ -57,6 +58,18 @@ interface FusedSignal {
   reasons: string[];
 }
 
+function formatSignedUsd(value: number): string {
+  if (value > 0) return `+$${value.toFixed(2)}`;
+  if (value < 0) return `-$${Math.abs(value).toFixed(2)}`;
+  return '$0.00';
+}
+
+function getSignedColorClass(value: number): string {
+  if (value > 0) return styles.textPositive;
+  if (value < 0) return styles.textNegative;
+  return '';
+}
+
 export default function TradingViewTerminal({ accountId = '15295453' }: { accountId?: string }) {
   const [activeTab, setActiveTab] = useState<'positions' | 'history' | 'signals' | 'governor'>('positions');
   const [activeSymbol, setActiveSymbol] = useState<string>('OANDA:XAUUSD');
@@ -69,6 +82,7 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
   const [isBridgeConnected, setIsBridgeConnected] = useState<boolean>(false);
   const [balance, setBalance] = useState<number>(0);
   const [equity, setEquity] = useState<number>(0);
+  const [freeMargin, setFreeMargin] = useState<number | null>(null);
   const [floatingPnl, setFloatingPnl] = useState<number>(0);
   const [realizedPnl, setRealizedPnl] = useState<number>(0);
   const [dailyPnl, setDailyPnl] = useState<number>(0);
@@ -110,15 +124,24 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
   const computedTotalPnl = closedTrades.length > 0
     ? Number(closedTrades.reduce((acc, t) => acc + (t.pnl || 0), 0).toFixed(2))
     : realizedPnl;
+  const combinedNetPnl = Number((floatingPnl + computedTotalPnl).toFixed(2));
 
   // Chart Container Ref
   const chartBoxRef = useRef<HTMLDivElement>(null);
+  const blotterRef = useRef<HTMLDivElement>(null);
 
   // Track global theme
   useEffect(() => {
     const updateTheme = () => {
-      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-      setTheme(isDark ? 'dark' : 'light');
+      const attr = document.documentElement.getAttribute('data-theme');
+      if (attr === 'dark') {
+        setTheme('dark');
+      } else if (attr === 'light') {
+        setTheme('light');
+      } else {
+        const isInsideTerminalPage = Boolean(document.querySelector('.terminal-workspace-wrapper'));
+        setTheme(isInsideTerminalPage ? 'dark' : 'light');
+      }
     };
     updateTheme();
     const observer = new MutationObserver(updateTheme);
@@ -191,11 +214,9 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
         setIsBridgeConnected(connected);
 
         if (data.accountNumber) {
-          if (data.accountNumber) {
-            setLiveAccountNumber(data.accountNumber);
-          } else {
-            setLiveAccountNumber(defaultAdmin);
-          }
+          setLiveAccountNumber(data.accountNumber);
+        } else {
+          setLiveAccountNumber(defaultAdmin);
         }
         if (data.broker) {
           setBrokerGatewayName(data.broker);
@@ -207,6 +228,13 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
         if (data.account) {
           setBalance(Number(data.account.balance || 0));
           setEquity(Number(data.account.equity || data.account.balance || 0));
+          if (typeof data.account.freeMargin === 'number') {
+            setFreeMargin(data.account.freeMargin);
+          } else if (typeof data.account.margin_free === 'number') {
+            setFreeMargin(data.account.margin_free);
+          } else {
+            setFreeMargin(null);
+          }
           setFloatingPnl(Number(data.account.openPnl || 0));
           setRealizedPnl(Number(data.account.totalProfit || 0));
           setDailyPnl(Number(data.account.dailyProfit || 0));
@@ -227,12 +255,13 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
         }
 
         if (data.aiSignals) {
-          if (data.aiSignals.fusedSignal) {
-            setFusedSignal(data.aiSignals.fusedSignal);
-          }
+          setFusedSignal(data.aiSignals.fusedSignal ?? null);
           if (Array.isArray(data.aiSignals.candidateSetups)) {
             setCandidateSetups(data.aiSignals.candidateSetups);
           }
+        } else if (!connected) {
+          setFusedSignal(null);
+          setCandidateSetups([]);
         }
 
         if (data.fleetStatus) {
@@ -243,10 +272,10 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
         }
 
         if (Array.isArray(data.positions)) {
-          const mapped: PositionItem[] = data.positions.map((p: any) => ({
-            ticket: p.ticket,
-            symbol: p.symbol || 'XAUUSD.m',
-            side: p.type === 'BUY' ? 'BUY' : 'SELL',
+          const mapped: PositionItem[] = data.positions.map((p: Record<string, unknown>) => ({
+            ticket: Number(p.ticket || 0),
+            symbol: String(p.symbol || 'XAUUSD.m'),
+            side: (p.type === 'BUY' || p.side === 'BUY') ? 'BUY' : 'SELL',
             lots: Number(p.lots || 0.01),
             openPrice: Number(p.entryPrice || 0),
             currentPrice: Number(p.currentPrice || 0),
@@ -254,34 +283,36 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
             takeProfit: Number(p.takeProfit || 0),
             profit: Number(p.pnl || 0),
             pips: Number(p.pips || 0),
-            openTime: p.openTime || '',
+            openTime: String(p.openTime || ''),
           }));
           setPositions(mapped);
         }
 
         if (Array.isArray(data.recentTrades) && data.recentTrades.length > 0) {
-          const mappedTrades: ClosedTradeItem[] = data.recentTrades.map((t: any) => ({
-            id: t.id || `TRD-${t.ticket}`,
-            ticket: t.ticket || 0,
-            symbol: t.symbol || 'XAUUSD.m',
-            side: (t.type || 'BUY').toUpperCase() === 'BUY' ? 'BUY' : 'SELL',
+          const mappedTrades: ClosedTradeItem[] = data.recentTrades.map((t: Record<string, unknown>) => ({
+            id: String(t.id || `TRD-${t.ticket}`),
+            ticket: Number(t.ticket || 0),
+            symbol: String(t.symbol || 'XAUUSD.m'),
+            side: String(t.type || 'BUY').toUpperCase() === 'BUY' ? 'BUY' : 'SELL',
             lots: Number(t.lots || 0.01),
             entryPrice: Number(t.entryPrice || 0),
             exitPrice: Number(t.exitPrice || 0),
             pnl: Number(t.pnl || 0),
             pips: Number(t.pips || 0),
-            closeTime: t.closeTime || t.openTime || '',
-            exitReason: t.exitReason || 'TAKE_PROFIT',
+            closeTime: String(t.closeTime || t.openTime || ''),
+            exitReason: String(t.exitReason || 'TAKE_PROFIT'),
           }));
           setClosedTrades(mappedTrades);
         }
 
         setLastSyncTime(new Date().toTimeString().slice(0, 8));
+      } else {
+        setIsBridgeConnected(false);
       }
     } catch {
-      // Bridge disconnected
+      setIsBridgeConnected(false);
     }
-  }, []);
+  }, [defaultAdmin]);
 
   useEffect(() => {
     syncLiveState();
@@ -304,7 +335,7 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setIsAutoTradingActive(!isAutoTradingActive);
-        setActionNotice(`Autonomous fleet execution ${nextAction === 'start' ? 'ARMED & ACTIVE' : 'PAUSED'}.`);
+        setActionNotice(`Autonomous fleet execution ${nextAction === 'start' ? 'armed and active' : 'paused'}.`);
       } else {
         setActionNotice(`Failed to toggle automation: ${data.error || 'Server error'}`);
       }
@@ -367,541 +398,467 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
     }
   };
 
-  // TradingView Direct Embed URL with Watchlist, Details, and Harmonic Tools
+  // TradingView Direct Embed URL with Watchlist, Details, and Harmonic Tools (Protected)
   const tvEmbedUrl = `https://www.tradingview.com/widgetembed/?symbol=${encodeURIComponent(activeSymbol)}&interval=${activeInterval}&theme=${theme}&style=1&locale=en&hide_side_toolbar=0&allow_symbol_change=1&saveimage=1&details=1&calendar=1&hotlist=1&withdateranges=1&watchlist=OANDA%3AXAUUSD%2CFX%3AEURUSD%2CFX%3AGBPUSD%2CFX%3AUSDJPY%2CFOREXCOM%3ASPX500%2CFOREXCOM%3ANSXUSD%2CBITSTAMP%3ABTCUSD`;
 
+  // Honest Signal Verification State (Never display unverified BUY/SELL when feed is unavailable)
+  const hasVerifiedDirectionalSignal = Boolean(
+    isBridgeConnected &&
+    fusedSignal &&
+    (fusedSignal.side === 'BUY' || fusedSignal.side === 'SELL')
+  );
+
+  const availableMarginDisplay = freeMargin !== null
+    ? `$${freeMargin.toFixed(2)}`
+    : isBridgeConnected && positions.length === 0
+    ? `$${equity.toFixed(2)}`
+    : isBridgeConnected
+    ? 'Managed in MT5'
+    : '—';
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '100%', color: 'var(--text-primary)' }}>
-
-      {/* 1. TOP TELEMETRY & BROKER STRIP */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border-default)',
-          borderRadius: '8px',
-          padding: '12px 18px',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-          <div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Broker Gateway
-            </span>
-            <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {brokerGatewayName}
+    <div className={styles.terminalRoot}>
+      {/* =====================================================================
+          1. MAIN ACCOUNT OVERVIEW (Section 4B)
+          ===================================================================== */}
+      <section className={styles.accountOverviewCard} aria-label="Account Overview">
+        <div className={styles.accountHeaderRow}>
+          <div className={styles.brokerIdentityGroup}>
+            <div className={styles.brokerIconBox} aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 21h18" />
+                <path d="M3 10h18" />
+                <path d="M5 6l7-3 7 3" />
+                <path d="M4 10v11" />
+                <path d="M20 10v11" />
+                <path d="M8 14v3" />
+                <path d="M12 14v3" />
+                <path d="M16 14v3" />
+              </svg>
             </div>
-          </div>
-
-          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
-
-          <div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Account Number
-            </span>
-            <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--accent-gold)', fontFamily: 'var(--font-mono, monospace)' }}>
-              #{liveAccountNumber} {brokerServer ? `(${brokerServer})` : ''}
-            </div>
-          </div>
-
-          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
-
-          <div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Balance / Equity
-            </span>
-            <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono, monospace)' }}>
-              ${balance.toFixed(2)} <span style={{ color: 'var(--text-muted)' }}>/</span> ${equity.toFixed(2)}
-            </div>
-          </div>
-
-          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
-
-          <div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Live Quote (Bid / Ask)
-            </span>
-            <div style={{ fontSize: '13.5px', fontWeight: 700, fontFamily: 'var(--font-mono, monospace)' }}>
-              <span style={{ color: 'var(--accent-green)' }}>{bidPrice > 0 ? bidPrice.toFixed(2) : '—'}</span>
-              <span style={{ color: 'var(--text-muted)', margin: '0 4px' }}>/</span>
-              <span style={{ color: 'var(--accent-red)' }}>{askPrice > 0 ? askPrice.toFixed(2) : '—'}</span>
-              <span style={{ fontSize: '11px', color: 'var(--accent-gold)', marginLeft: '6px', fontWeight: 600 }}>
-                ({spreadPips > 0 ? `${spreadPips.toFixed(1)} pips` : '—'})
+            <div className={styles.brokerTitleStack}>
+              <div className={styles.brokerTitleLine}>
+                <span className={styles.brokerName}>{brokerGatewayName}</span>
+                <span className={styles.accountIdBadge}>
+                  #{liveAccountNumber}{brokerServer ? ` • ${brokerServer}` : ''}
+                </span>
+              </div>
+              <span className={styles.brokerSubtitle}>
+                Spot Gold (XAUUSD) Brokerage Execution Account
               </span>
             </div>
           </div>
 
-          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
+          <div className={styles.gatewayStatusCluster}>
+            {!isBridgeConnected ? (
+              <span
+                className={`${styles.statusBadge} ${styles.badgeWarning}`}
+                title="MetaTrader 5 terminal is not authorized on the broker trade server. In MT5, log in with active credentials via File -> Login to Trade Account."
+              >
+                Broker Authorization Required
+              </span>
+            ) : !isMt5AlgoAllowed ? (
+              <span
+                className={`${styles.statusBadge} ${styles.badgeWarning}`}
+                title="MetaTrader 5 terminal master switch is disabled. In MT5, press Ctrl + E or click 'Algo Trading' on the top toolbar to enable automated execution."
+              >
+                Algo Switch Off (Press Ctrl+E)
+              </span>
+            ) : null}
 
-          <div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Floating P&L
-            </span>
-            <div
-              style={{
-                fontSize: '13.5px',
-                fontWeight: 800,
-                color: floatingPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                fontFamily: 'var(--font-mono, monospace)',
-              }}
+            <span
+              className={`${styles.statusBadge} ${isBridgeConnected ? styles.badgePositive : styles.badgeNegative}`}
             >
-              {floatingPnl >= 0 ? '+' : ''}${floatingPnl.toFixed(2)}
-            </div>
-          </div>
-
-          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
-
-          <div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Today's P&L
+              <span
+                className={styles.statusDot}
+                style={{ backgroundColor: isBridgeConnected ? 'var(--term-positive)' : 'var(--term-negative)' }}
+                aria-hidden="true"
+              />
+              <span>{isBridgeConnected ? 'MT5 Gateway Online' : 'MT5 Disconnected'}</span>
             </span>
-            <div
-              style={{
-                fontSize: '13.5px',
-                fontWeight: 800,
-                color: dailyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                fontFamily: 'var(--font-mono, monospace)',
-              }}
-            >
-              {dailyPnl >= 0 ? '+' : ''}${dailyPnl.toFixed(2)}
-            </div>
-          </div>
 
-          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
-
-          <div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Week's P&L
-            </span>
-            <div
-              style={{
-                fontSize: '13.5px',
-                fontWeight: 800,
-                color: weeklyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                fontFamily: 'var(--font-mono, monospace)',
-              }}
-            >
-              {weeklyPnl >= 0 ? '+' : ''}${weeklyPnl.toFixed(2)}
-            </div>
-          </div>
-
-          <div style={{ height: '24px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
-
-          <div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Month's P&L
-            </span>
-            <div
-              style={{
-                fontSize: '13.5px',
-                fontWeight: 800,
-                color: monthlyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                fontFamily: 'var(--font-mono, monospace)',
-              }}
-            >
-              {monthlyPnl >= 0 ? '+' : ''}${monthlyPnl.toFixed(2)}
-            </div>
+            {lastSyncTime && (
+              <span className={styles.syncTimestamp} title="Last telemetry synchronization">
+                {lastSyncTime} UTC
+              </span>
+            )}
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {!isBridgeConnected ? (
-            <span
-              style={{
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono, monospace)',
-                fontWeight: 700,
-                padding: '4px 10px',
-                borderRadius: '4px',
-                backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                color: 'var(--accent-red)',
-                border: '1px solid rgba(239, 68, 68, 0.4)',
-                letterSpacing: '0.02em',
-              }}
-              title="MetaTrader 5 terminal is not authorized on the broker trade server. In MT5, log in with active credentials via File -> Login to Trade Account."
-            >
-              BROKER OFFLINE (AUTHORIZATION REQUIRED)
-            </span>
-          ) : !isMt5AlgoAllowed ? (
-            <span
-              style={{
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono, monospace)',
-                fontWeight: 700,
-                padding: '4px 10px',
-                borderRadius: '4px',
-                backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                color: 'var(--accent-red)',
-                border: '1px solid rgba(239, 68, 68, 0.4)',
-                letterSpacing: '0.02em',
-              }}
-              title="MetaTrader 5 terminal master switch is disabled. In MT5, press Ctrl + E or click 'Algo Trading' on the top toolbar to enable automated execution."
-            >
-              ALGO TRADING SWITCH OFF (PRESS CTRL+E)
-            </span>
-          ) : null}
-
-          <span
-            style={{
-              fontSize: '11px',
-              fontFamily: 'var(--font-mono, monospace)',
-              fontWeight: 700,
-              padding: '4px 10px',
-              borderRadius: '4px',
-              backgroundColor: isBridgeConnected ? 'var(--accent-green-subtle)' : 'var(--accent-red-subtle)',
-              color: isBridgeConnected ? 'var(--accent-green)' : 'var(--accent-red)',
-              border: `1px solid ${isBridgeConnected ? 'var(--accent-green-border)' : 'var(--accent-red-border)'}`,
-            }}
-          >
-            {isBridgeConnected ? 'MT5 GATEWAY ONLINE' : 'MT5 DISCONNECTED'}
-          </span>
-
-          {lastSyncTime && (
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono, monospace)' }}>
-              {lastSyncTime} UTC
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* 2. AI QUANT SIGNAL RADAR & AUTONOMOUS GOVERNOR */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '12px',
-        }}
-      >
-        {/* Card A: Market Regime & Directional Bias */}
-        <div
-          style={{
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border-default)',
-            borderRadius: '8px',
-            padding: '14px 18px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              AI Market Regime &amp; Bias
-            </span>
-            <span
-              style={{
-                fontSize: '10.5px',
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: '4px',
-                backgroundColor: 'var(--accent-gold-subtle)',
-                color: 'var(--accent-gold)',
-                border: '1px solid var(--border-accent)',
-              }}
-            >
-              {marketRegime}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
-            <span style={{ fontSize: '18px', fontWeight: 800, color: fusedSignal?.side === 'SELL' ? 'var(--accent-red)' : 'var(--accent-green)' }}>
-              {fusedSignal?.side || 'BUY'} SIGNAL
-            </span>
-            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-              {Math.round((fusedSignal?.confidence || 0.78) * 100)}% Confidence
-            </span>
-          </div>
-
-          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
-            {trendDescription}
-          </p>
-        </div>
-
-        {/* Card B: Live Institutional Setup Parameters */}
-        <div
-          style={{
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border-default)',
-            borderRadius: '8px',
-            padding: '14px 18px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Active Setup Thesis
-            </span>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: (fusedSignal && fusedSignal.side !== 'NO_TRADE') ? 'var(--accent-gold)' : 'var(--text-muted)' }}>
-              {(fusedSignal && fusedSignal.side !== 'NO_TRADE' && fusedSignal.risk_reward > 0) ? `R:R ${fusedSignal.risk_reward}:1` : 'SCANNING (NO ACTIVE TRIGGER)'}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontFamily: 'var(--font-mono, monospace)' }}>
-            <div>
-              <span style={{ color: 'var(--text-muted)' }}>Entry: </span>
-              <strong>{(fusedSignal && fusedSignal.side !== 'NO_TRADE' && fusedSignal.entry > 0) ? `$${fusedSignal.entry.toFixed(2)}` : '—'}</strong>
+        <div className={styles.accountMetricsGrid}>
+          {/* 1. Balance */}
+          <div className={styles.metricCell}>
+            <span className={styles.metricLabel}>Account Balance</span>
+            <div className={styles.metricMajorValue}>
+              ${balance.toFixed(2)}
             </div>
-            <div>
-              <span style={{ color: 'var(--accent-red)' }}>Hard SL: </span>
-              <strong>{(fusedSignal && fusedSignal.side !== 'NO_TRADE' && fusedSignal.stop_loss > 0) ? `$${fusedSignal.stop_loss.toFixed(2)}` : '—'}</strong>
-            </div>
-            <div>
-              <span style={{ color: 'var(--accent-green)' }}>Target TP: </span>
-              <strong>{(fusedSignal && fusedSignal.side !== 'NO_TRADE' && fusedSignal.take_profit > 0) ? `$${fusedSignal.take_profit.toFixed(2)}` : '—'}</strong>
-            </div>
+            <span className={styles.metricSubtext}>Settled ledger capital</span>
           </div>
 
-          <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-            Engine: <strong>{(fusedSignal && fusedSignal.side !== 'NO_TRADE') ? fusedSignal.strategy_id : 'XAU Institutional Confluence Engine (Awaiting Bar Close)'}</strong>
+          {/* 2. Equity */}
+          <div className={styles.metricCell}>
+            <span className={styles.metricLabel}>Account Equity</span>
+            <div className={styles.metricMajorValue}>
+              ${equity.toFixed(2)}
+            </div>
+            <span className={styles.metricSubtext}>Live liquidation value</span>
           </div>
-        </div>
 
-        {/* Card C: Autonomous Fleet Governor & Arm Switch */}
-        <div
-          style={{
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border-default)',
-            borderRadius: '8px',
-            padding: '14px 18px',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            gap: '8px',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Fleet Automation Governor
-            </span>
-            <span
-              style={{
-                fontSize: '10.5px',
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: '4px',
-                backgroundColor: isAutoTradingActive ? 'var(--accent-green-subtle)' : 'var(--accent-red-subtle)',
-                color: isAutoTradingActive ? 'var(--accent-green)' : 'var(--accent-red)',
-                border: `1px solid ${isAutoTradingActive ? 'var(--accent-green-border)' : 'var(--accent-red-border)'}`,
-              }}
-            >
-              {isAutoTradingActive ? 'ARMED & ACTIVE' : 'PAUSED'}
+          {/* 3. Live Bid / Ask Quote */}
+          <div className={styles.metricCell}>
+            <span className={styles.metricLabel}>Live Quote (Bid / Ask)</span>
+            <div className={styles.quoteRow}>
+              <span className={isBridgeConnected && bidPrice > 0 ? styles.textPositive : styles.textMuted}>
+                {isBridgeConnected && bidPrice > 0 ? bidPrice.toFixed(2) : '—'}
+              </span>
+              <span className={styles.quoteSeparator}>/</span>
+              <span className={isBridgeConnected && askPrice > 0 ? styles.textNegative : styles.textMuted}>
+                {isBridgeConnected && askPrice > 0 ? askPrice.toFixed(2) : '—'}
+              </span>
+              {isBridgeConnected && spreadPips > 0 && (
+                <span className={styles.spreadTag}>
+                  {spreadPips.toFixed(1)} pips
+                </span>
+              )}
+            </div>
+            <span className={styles.metricSubtext}>
+              {isBridgeConnected && spreadPoints > 0
+                ? `${spreadPoints} pts ECN spread`
+                : isBridgeConnected
+                ? 'Direct MT5 tick stream'
+                : 'Quote stream offline'}
             </span>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-              <div>Max Lot Cap: <strong>0.02 Lot</strong></div>
-              <div>Daily Loss Ceiling: <strong>5.0%</strong></div>
-              <div style={{ marginTop: '2px' }}>
-                MT5 Master Terminal: {' '}
-                <strong style={{ color: isMt5AlgoAllowed ? 'var(--accent-green)' : 'var(--accent-red)' }}>
-                  {isMt5AlgoAllowed ? 'ALGO PERMITTED' : 'ALGO BLOCKED (CTRL+E)'}
-                </strong>
+          {/* 4. Floating P&L */}
+          <div className={styles.metricCell}>
+            <span className={styles.metricLabel}>Floating P&amp;L</span>
+            <div className={`${styles.metricSecondaryValue} ${getSignedColorClass(floatingPnl)}`}>
+              {formatSignedUsd(floatingPnl)}
+            </div>
+            <span className={styles.metricSubtext}>
+              {positions.length} active {positions.length === 1 ? 'position' : 'positions'}
+            </span>
+          </div>
+
+          {/* 5. Today's P&L */}
+          <div className={styles.metricCell}>
+            <span className={styles.metricLabel}>Today&apos;s P&amp;L</span>
+            <div className={`${styles.metricSecondaryValue} ${getSignedColorClass(dailyPnl)}`}>
+              {formatSignedUsd(dailyPnl)}
+            </div>
+            <span className={styles.metricSubtext}>
+              {dailyTradesCount} {dailyTradesCount === 1 ? 'trade' : 'trades'} closed today
+            </span>
+          </div>
+
+          {/* 6. Weekly & Monthly P&L */}
+          <div className={styles.metricCell}>
+            <span className={styles.metricLabel}>Period Performance</span>
+            <div className={styles.periodDualStack}>
+              <div className={styles.periodDualRow}>
+                <span className={styles.periodDualLabel}>Weekly</span>
+                <span className={`${styles.periodDualVal} ${getSignedColorClass(weeklyPnl)}`}>
+                  {formatSignedUsd(weeklyPnl)}
+                </span>
+              </div>
+              <div className={styles.periodDualRow}>
+                <span className={styles.periodDualLabel}>Monthly</span>
+                <span className={`${styles.periodDualVal} ${getSignedColorClass(monthlyPnl)}`}>
+                  {formatSignedUsd(monthlyPnl)}
+                </span>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          2. STATUS & INTELLIGENCE CARDS (Section 4C)
+          ===================================================================== */}
+      <section className={styles.intelligenceGrid} aria-label="Market Intelligence and Automation Status">
+        {/* Card 1: AI Market Regime & Bias */}
+        <article className={styles.intelCard}>
+          <div className={styles.intelCardHeader}>
+            <h2 className={styles.intelCardTitle}>AI Market Regime &amp; Bias</h2>
+            <span
+              className={`${styles.statusBadge} ${isBridgeConnected ? styles.badgeGold : styles.badgeWarning}`}
+            >
+              {isBridgeConnected ? (fusedSignal?.market_regime || marketRegime) : 'Feed Offline'}
+            </span>
+          </div>
+
+          <div className={styles.intelPrimaryArea}>
+            {!isBridgeConnected ? (
+              <>
+                <div className={styles.signalHeadlineRow}>
+                  <span className={`${styles.signalHeadline} ${styles.textSecondary}`}>
+                    Signal Unverified
+                  </span>
+                  <span className={styles.signalConfidence}>Market feed unavailable</span>
+                </div>
+                <p className={styles.intelDescription}>
+                  Live MT5 market data is disconnected. Connect the broker gateway to verify real-time regime and directional bias.
+                </p>
+              </>
+            ) : hasVerifiedDirectionalSignal && fusedSignal ? (
+              <>
+                <div className={styles.signalHeadlineRow}>
+                  <span
+                    className={`${styles.signalHeadline} ${
+                      fusedSignal.side === 'SELL' ? styles.textNegative : styles.textPositive
+                    }`}
+                  >
+                    {fusedSignal.side} Signal
+                  </span>
+                  <span className={styles.signalConfidence}>
+                    {Math.round(fusedSignal.confidence * 100)}% Confidence
+                  </span>
+                </div>
+                <p className={styles.intelDescription}>{trendDescription}</p>
+              </>
+            ) : (
+              <>
+                <div className={styles.signalHeadlineRow}>
+                  <span className={styles.signalHeadline}>Neutral / Monitoring</span>
+                  <span className={styles.signalConfidence}>
+                    {fusedSignal && typeof fusedSignal.confidence === 'number' && fusedSignal.confidence > 0
+                      ? `${Math.round(fusedSignal.confidence * 100)}% Confluence`
+                      : 'Awaiting trigger'}
+                  </span>
+                </div>
+                <p className={styles.intelDescription}>{trendDescription}</p>
+              </>
+            )}
+          </div>
+        </article>
+
+        {/* Card 2: Active Setup Thesis */}
+        <article className={styles.intelCard}>
+          <div className={styles.intelCardHeader}>
+            <h2 className={styles.intelCardTitle}>Active Setup Thesis</h2>
+            <span
+              className={`${styles.statusBadge} ${
+                hasVerifiedDirectionalSignal && fusedSignal && fusedSignal.risk_reward > 0
+                  ? styles.badgeGold
+                  : styles.badgeNeutral
+              }`}
+            >
+              {!isBridgeConnected
+                ? 'Standby'
+                : hasVerifiedDirectionalSignal && fusedSignal && fusedSignal.risk_reward > 0
+                ? `R:R ${fusedSignal.risk_reward}:1`
+                : 'Scanning'}
+            </span>
+          </div>
+
+          <div className={styles.setupLevelsGrid}>
+            <div className={styles.setupLevelItem}>
+              <span className={styles.setupLevelLabel}>Entry</span>
+              <span className={styles.setupLevelVal}>
+                {hasVerifiedDirectionalSignal && fusedSignal && fusedSignal.entry > 0
+                  ? `$${fusedSignal.entry.toFixed(2)}`
+                  : '—'}
+              </span>
+            </div>
+            <div className={styles.setupLevelItem}>
+              <span className={`${styles.setupLevelLabel} ${styles.textNegative}`}>Hard Stop</span>
+              <span className={styles.setupLevelVal}>
+                {hasVerifiedDirectionalSignal && fusedSignal && fusedSignal.stop_loss > 0
+                  ? `$${fusedSignal.stop_loss.toFixed(2)}`
+                  : '—'}
+              </span>
+            </div>
+            <div className={styles.setupLevelItem}>
+              <span className={`${styles.setupLevelLabel} ${styles.textPositive}`}>Target TP</span>
+              <span className={styles.setupLevelVal}>
+                {hasVerifiedDirectionalSignal && fusedSignal && fusedSignal.take_profit > 0
+                  ? `$${fusedSignal.take_profit.toFixed(2)}`
+                  : '—'}
+              </span>
+            </div>
+          </div>
+
+          <div className={styles.engineMetaRow}>
+            <span>Engine:</span>
+            <span className={styles.engineMetaStrong}>
+              {hasVerifiedDirectionalSignal && fusedSignal?.strategy_id
+                ? fusedSignal.strategy_id
+                : !isBridgeConnected
+                ? 'Paused — awaiting live MT5 connection'
+                : 'XAU Institutional Confluence (Awaiting Bar Close)'}
+            </span>
+          </div>
+        </article>
+
+        {/* Card 3: Fleet Automation Governor */}
+        <article className={styles.intelCard}>
+          <div className={styles.intelCardHeader}>
+            <h2 className={styles.intelCardTitle}>Fleet Automation Governor</h2>
+            <span
+              className={`${styles.statusBadge} ${
+                isAutoTradingActive ? styles.badgePositive : styles.badgeWarning
+              }`}
+            >
+              {isAutoTradingActive ? 'Armed & Active' : 'Paused'}
+            </span>
+          </div>
+
+          <div className={styles.governorSpecsList}>
+            <div className={styles.governorSpecItem}>
+              <span className={styles.governorSpecLabel}>Max Lot Cap</span>
+              <span className={styles.governorSpecVal}>0.02 Lot</span>
+            </div>
+            <div className={styles.governorSpecItem}>
+              <span className={styles.governorSpecLabel}>Daily Loss Ceiling</span>
+              <span className={styles.governorSpecVal}>5.0%</span>
+            </div>
+          </div>
+
+          <div className={styles.governorFooterRow}>
+            <span className={styles.mt5PermText}>
+              MT5 Terminal:{' '}
+              <strong
+                className={
+                  !isBridgeConnected
+                    ? styles.textMuted
+                    : isMt5AlgoAllowed
+                    ? styles.textPositive
+                    : styles.textNegative
+                }
+              >
+                {!isBridgeConnected
+                  ? 'Disconnected'
+                  : isMt5AlgoAllowed
+                  ? 'Algo Permitted'
+                  : 'Blocked (Ctrl+E)'}
+              </strong>
+            </span>
 
             <button
               type="button"
               onClick={handleToggleAutoTrading}
               disabled={isTogglingAuto}
-              style={{
-                padding: '6px 14px',
-                fontSize: '12px',
-                fontWeight: 700,
-                borderRadius: '6px',
-                border: isAutoTradingActive ? '1px solid var(--accent-red-border)' : '1px solid var(--accent-green-border)',
-                backgroundColor: isAutoTradingActive ? 'var(--accent-red-subtle)' : 'var(--accent-green-subtle)',
-                color: isAutoTradingActive ? 'var(--accent-red)' : 'var(--accent-green)',
-                cursor: isTogglingAuto ? 'not-allowed' : 'pointer',
-              }}
+              className={`${styles.fleetToggleBtn} ${
+                isAutoTradingActive ? styles.fleetTogglePause : styles.fleetToggleArm
+              }`}
             >
-              {isTogglingAuto ? 'Updating...' : (isAutoTradingActive ? 'Pause AI Fleet' : 'Arm AI Fleet')}
+              {isTogglingAuto ? 'Updating...' : isAutoTradingActive ? 'Pause AI Fleet' : 'Arm AI Fleet'}
             </button>
           </div>
-        </div>
-      </div>
+        </article>
+      </section>
 
       {actionNotice && (
-        <div
-          style={{
-            backgroundColor: 'var(--bg-surface-2)',
-            border: '1px solid var(--border-accent)',
-            borderRadius: '6px',
-            padding: '10px 16px',
-            fontSize: '12.5px',
-            color: 'var(--text-gold)',
-          }}
-        >
-          {actionNotice}
+        <div className={styles.actionNoticeBanner} role="status" aria-live="polite">
+          <span>{actionNotice}</span>
         </div>
       )}
 
-      {/* 3. FULL DESKTOP TRADINGVIEW ADVANCED WORKBENCH (FULL SCREEN CAPABLE IN-PAGE) */}
+      {/* =====================================================================
+          3. TRADINGVIEW WORKBENCH (Section 4D — Chart Embed Strictly Protected)
+          ===================================================================== */}
       <div
         ref={chartBoxRef}
-        style={isFullscreen ? {
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          width: '100vw',
-          height: '100vh',
-          zIndex: 999999,
-          backgroundColor: 'var(--bg-base, #030712)',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRadius: 0,
-          border: 'none',
-          overflow: 'hidden',
-        } : {
-          background: 'var(--bg-card)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-default)',
-          overflow: 'hidden',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
-          display: 'flex',
-          flexDirection: 'column',
-        }}
+        className={isFullscreen ? styles.workbenchFullscreen : styles.workbenchContainer}
       >
-        {/* Interactive Top Toolbar: Symbols, Timeframes & In-Page Fullscreen Toggle */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '10px 16px',
-            backgroundColor: 'var(--bg-surface-1)',
-            borderBottom: '1px solid var(--border-default)',
-            flexWrap: 'wrap',
-            gap: '10px',
-            flexShrink: 0,
-          }}
-        >
-          {/* Symbol Switchers */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--accent-gold)', letterSpacing: '0.5px' }}>
-              TRADINGVIEW WORKBENCH
+        {/* External Workbench Toolbar */}
+        <div className={styles.workbenchToolbar}>
+          <div className={styles.workbenchGroup}>
+            <span className={styles.workbenchTitle}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={styles.textGold}>
+                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                <polyline points="16 7 22 7 22 13" />
+              </svg>
+              <span>TradingView Workbench</span>
             </span>
 
-            <div style={{ height: '16px', width: '1px', backgroundColor: 'var(--border-subtle)' }} />
+            <div className={styles.workbenchDivider} aria-hidden="true" />
 
-            {[
-              { label: 'OANDA XAUUSD', val: 'OANDA:XAUUSD' },
-              { label: 'FX GOLD', val: 'FX:XAUUSD' },
-              { label: 'CAPITALCOM', val: 'CAPITALCOM:GOLD' },
-              { label: 'TVC GOLD', val: 'TVC:GOLD' },
-            ].map((s) => (
-              <button
-                key={s.val}
-                type="button"
-                onClick={() => setActiveSymbol(s.val)}
-                style={{
-                  padding: '4px 9px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  borderRadius: '4px',
-                  border: activeSymbol === s.val ? '1px solid var(--accent-gold)' : '1px solid var(--border-default)',
-                  backgroundColor: activeSymbol === s.val ? 'var(--accent-gold-subtle)' : 'transparent',
-                  color: activeSymbol === s.val ? 'var(--accent-gold)' : 'var(--text-muted)',
-                  cursor: 'pointer',
-                }}
-              >
-                {s.label}
-              </button>
-            ))}
+            <div className={styles.segmentedGroup} role="group" aria-label="Chart Symbol Selection">
+              {[
+                { label: 'OANDA XAUUSD', val: 'OANDA:XAUUSD' },
+                { label: 'FX GOLD', val: 'FX:XAUUSD' },
+                { label: 'CAPITALCOM', val: 'CAPITALCOM:GOLD' },
+                { label: 'TVC GOLD', val: 'TVC:GOLD' },
+              ].map((s) => (
+                <button
+                  key={s.val}
+                  type="button"
+                  onClick={() => setActiveSymbol(s.val)}
+                  aria-pressed={activeSymbol === s.val}
+                  className={`${styles.segmentBtn} ${activeSymbol === s.val ? styles.segmentBtnActive : ''}`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Timeframe Selectors & In-Page Full Screen Toggle */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            {[
-              { label: '1m', val: '1' },
-              { label: '5m', val: '5' },
-              { label: '15m', val: '15' },
-              { label: '30m', val: '30' },
-              { label: '1H', val: '60' },
-              { label: '4H', val: '240' },
-              { label: '1D', val: 'D' },
-              { label: '1W', val: 'W' },
-            ].map((tf) => (
-              <button
-                key={tf.val}
-                type="button"
-                onClick={() => setActiveInterval(tf.val)}
-                style={{
-                  padding: '4px 8px',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  fontFamily: 'var(--font-mono, monospace)',
-                  borderRadius: '4px',
-                  border: activeInterval === tf.val ? '1px solid var(--accent-gold)' : '1px solid var(--border-default)',
-                  backgroundColor: activeInterval === tf.val ? 'var(--accent-gold-subtle)' : 'transparent',
-                  color: activeInterval === tf.val ? 'var(--accent-gold)' : 'var(--text-muted)',
-                  cursor: 'pointer',
-                }}
-              >
-                {tf.label}
-              </button>
-            ))}
+          <div className={styles.workbenchGroup}>
+            <div className={styles.segmentedGroup} role="group" aria-label="Chart Timeframe Selection">
+              {[
+                { label: '1m', val: '1' },
+                { label: '5m', val: '5' },
+                { label: '15m', val: '15' },
+                { label: '30m', val: '30' },
+                { label: '1H', val: '60' },
+                { label: '4H', val: '240' },
+                { label: '1D', val: 'D' },
+                { label: '1W', val: 'W' },
+              ].map((tf) => (
+                <button
+                  key={tf.val}
+                  type="button"
+                  onClick={() => setActiveInterval(tf.val)}
+                  aria-pressed={activeInterval === tf.val}
+                  className={`${styles.segmentBtn} ${styles.segmentBtnMono} ${
+                    activeInterval === tf.val ? styles.segmentBtnActive : ''
+                  }`}
+                >
+                  {tf.label}
+                </button>
+              ))}
+            </div>
 
-            <div style={{ height: '16px', width: '1px', backgroundColor: 'var(--border-subtle)', margin: '0 4px' }} />
+            <div className={styles.workbenchDivider} aria-hidden="true" />
 
-            {/* In-Page Full Screen Button */}
             <button
               type="button"
               onClick={toggleFullscreen}
-              style={{
-                padding: '5px 12px',
-                fontSize: '11px',
-                fontWeight: 700,
-                borderRadius: '4px',
-                border: isFullscreen ? '1px solid var(--accent-red-border)' : '1px solid var(--border-accent)',
-                backgroundColor: isFullscreen ? 'var(--accent-red-subtle)' : 'var(--accent-gold-subtle)',
-                color: isFullscreen ? 'var(--accent-red)' : 'var(--accent-gold)',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-              }}
+              className={`${styles.toolbarActionBtn} ${isFullscreen ? styles.toolbarActionFullscreenExit : ''}`}
               title={isFullscreen ? 'Exit Full Screen view (Esc)' : 'Expand chart to Full Screen in-page'}
+              aria-label={isFullscreen ? 'Exit Full Screen view' : 'Expand chart to Full Screen'}
             >
               {isFullscreen ? (
                 <>
-                  <span>[x] Exit Full Screen</span>
-                  <span style={{ fontSize: '10px', opacity: 0.7 }}>(Esc)</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+                    <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+                    <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+                    <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+                  </svg>
+                  <span>Exit Full Screen (Esc)</span>
                 </>
               ) : (
                 <>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 3h6v6" />
+                    <path d="M9 21H3v-6" />
+                    <path d="M21 3l-7 7" />
+                    <path d="M3 21l7-7" />
+                  </svg>
                   <span>Full Screen</span>
-                  <span aria-hidden="true">&harr;</span>
                 </>
               )}
             </button>
 
-            {/* ONLY External Destination: JustMarkets Partner Portal */}
+            {/* External Destination: JustMarkets Partner Portal */}
             <a
               href="https://one.justmarkets.link/a/tohstb0d83"
               target="_blank"
               rel="noopener noreferrer sponsored"
-              style={{
-                padding: '5px 12px',
-                fontSize: '11px',
-                fontWeight: 700,
-                borderRadius: '4px',
-                border: '1px solid var(--accent-green-border)',
-                backgroundColor: 'var(--accent-green-subtle)',
-                color: 'var(--accent-green)',
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
+              className={`${styles.toolbarActionBtn} ${styles.toolbarActionPrimary}`}
               title="Open JustMarkets Partner Cabinet"
             >
               <span>JustMarkets MT5</span>
@@ -910,7 +867,7 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
           </div>
         </div>
 
-        {/* Embedded Full TradingView Chart Container with Guaranteed Min-Height */}
+        {/* Protected TradingView Chart Container & Iframe — Unmodified */}
         <div
           style={{
             width: '100%',
@@ -937,54 +894,112 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
         </div>
       </div>
 
-      {/* 4. STRUCTURED TRADE BLOTTER (POSITIONS, HISTORY, AI SIGNALS, RISK GOVERNOR) */}
-      <div
-        style={{
-          background: 'var(--bg-card)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-default)',
-          overflow: 'hidden',
-        }}
-      >
-        {/* Tab Headers */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            backgroundColor: 'var(--bg-surface-1)',
-            borderBottom: '1px solid var(--border-default)',
-            padding: '0 12px',
-            flexWrap: 'wrap',
-          }}
-        >
+      {/* =====================================================================
+          4. TRADING SUMMARY BAR (Section 4E)
+          ===================================================================== */}
+      <section className={styles.tradingSummaryBar} aria-label="Trading Summary">
+        <div className={styles.summaryMetricsRow}>
+          {/* Active Trades */}
+          <div className={styles.summaryItem}>
+            <div className={styles.summaryIcon} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+            </div>
+            <div className={styles.summaryTextStack}>
+              <span className={styles.summaryLabel}>Active Trades</span>
+              <span className={styles.summaryVal}>
+                {positions.length} {positions.length === 1 ? 'Position' : 'Positions'}
+              </span>
+            </div>
+          </div>
+
+          {/* Total P&L */}
+          <div className={styles.summaryItem}>
+            <div className={styles.summaryIcon} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="1" x2="12" y2="23" />
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+              </svg>
+            </div>
+            <div className={styles.summaryTextStack}>
+              <span className={styles.summaryLabel}>Total Session P&amp;L</span>
+              <span className={`${styles.summaryVal} ${getSignedColorClass(combinedNetPnl)}`}>
+                {formatSignedUsd(combinedNetPnl)}
+              </span>
+            </div>
+          </div>
+
+          {/* Available Margin */}
+          <div className={styles.summaryItem}>
+            <div className={styles.summaryIcon} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </div>
+            <div className={styles.summaryTextStack}>
+              <span className={styles.summaryLabel}>Available Margin</span>
+              <span className={styles.summaryVal}>{availableMarginDisplay}</span>
+            </div>
+          </div>
+
+          {/* Account Equity */}
+          <div className={styles.summaryItem}>
+            <div className={styles.summaryIcon} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <line x1="2" y1="10" x2="22" y2="10" />
+              </svg>
+            </div>
+            <div className={styles.summaryTextStack}>
+              <span className={styles.summaryLabel}>Account Equity</span>
+              <span className={styles.summaryVal}>${equity.toFixed(2)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.summaryActionsGroup}>
           <button
             type="button"
-            onClick={() => setActiveTab('positions')}
-            style={{
-              padding: '12px 18px',
-              fontSize: '12.5px',
-              fontWeight: activeTab === 'positions' ? 700 : 500,
-              color: activeTab === 'positions' ? 'var(--accent-gold)' : 'var(--text-muted)',
-              borderBottom: activeTab === 'positions' ? '2px solid var(--accent-gold)' : '2px solid transparent',
-              background: 'transparent',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
+            onClick={() => {
+              setActiveTab('positions');
+              blotterRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }}
+            className={styles.toolbarActionBtn}
+          >
+            <span>Inspect Blotter</span>
+          </button>
+          <a
+            href="https://one.justmarkets.link/a/tohstb0d83"
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            className={`${styles.toolbarActionBtn} ${styles.toolbarActionPrimary}`}
+            title="Manage orders or open discretionary trades in JustMarkets MT5"
+          >
+            <span>Open MT5 Desk</span>
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          5. STRUCTURED TRADE BLOTTER (Positions, History, Signals, Governor)
+          ===================================================================== */}
+      <section ref={blotterRef} className={styles.blotterCard} aria-label="Execution Blotter">
+        {/* Tab Headers */}
+        <div className={styles.tabBar} role="tablist" aria-label="Blotter Sections">
+          <button
+            type="button"
+            id="blotter-tab-positions"
+            role="tab"
+            aria-selected={activeTab === 'positions'}
+            aria-controls="blotter-panel-positions"
+            onClick={() => setActiveTab('positions')}
+            className={`${styles.tabBtn} ${activeTab === 'positions' ? styles.tabBtnActive : ''}`}
           >
             <span>Active Positions</span>
             <span
-              style={{
-                fontSize: '10.5px',
-                padding: '1px 6px',
-                borderRadius: '10px',
-                backgroundColor: positions.length > 0 ? 'var(--accent-green)' : 'var(--border-default)',
-                color: '#FFFFFF',
-              }}
+              className={`${styles.tabCountPill} ${positions.length > 0 ? styles.tabCountActive : ''}`}
             >
               {positions.length}
             </span>
@@ -992,86 +1007,44 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
 
           <button
             type="button"
+            id="blotter-tab-history"
+            role="tab"
+            aria-selected={activeTab === 'history'}
+            aria-controls="blotter-panel-history"
             onClick={() => setActiveTab('history')}
-            style={{
-              padding: '12px 18px',
-              fontSize: '12.5px',
-              fontWeight: activeTab === 'history' ? 700 : 500,
-              color: activeTab === 'history' ? 'var(--accent-gold)' : 'var(--text-muted)',
-              borderBottom: activeTab === 'history' ? '2px solid var(--accent-gold)' : '2px solid transparent',
-              background: 'transparent',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
+            className={`${styles.tabBtn} ${activeTab === 'history' ? styles.tabBtnActive : ''}`}
           >
             <span>Closed Trades History</span>
-            <span
-              style={{
-                fontSize: '10.5px',
-                padding: '1px 6px',
-                borderRadius: '10px',
-                backgroundColor: 'var(--border-default)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              {closedTrades.length}
-            </span>
+            <span className={styles.tabCountPill}>{closedTrades.length}</span>
           </button>
 
           <button
             type="button"
+            id="blotter-tab-signals"
+            role="tab"
+            aria-selected={activeTab === 'signals'}
+            aria-controls="blotter-panel-signals"
             onClick={() => setActiveTab('signals')}
-            style={{
-              padding: '12px 18px',
-              fontSize: '12.5px',
-              fontWeight: activeTab === 'signals' ? 700 : 500,
-              color: activeTab === 'signals' ? 'var(--accent-gold)' : 'var(--text-muted)',
-              borderBottom: activeTab === 'signals' ? '2px solid var(--accent-gold)' : '2px solid transparent',
-              background: 'transparent',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
+            className={`${styles.tabBtn} ${activeTab === 'signals' ? styles.tabBtnActive : ''}`}
           >
             <span>AI Signals &amp; Setups Stream</span>
             <span
-              style={{
-                fontSize: '10.5px',
-                padding: '1px 6px',
-                borderRadius: '10px',
-                backgroundColor: candidateSetups.length > 0 ? 'var(--accent-gold)' : 'var(--border-default)',
-                color: candidateSetups.length > 0 ? '#0B0F19' : 'var(--text-muted)',
-                fontWeight: 700,
-              }}
+              className={`${styles.tabCountPill} ${
+                isBridgeConnected && candidateSetups.length > 0 ? styles.tabCountGold : ''
+              }`}
             >
-              {candidateSetups.length}
+              {isBridgeConnected ? candidateSetups.length : 0}
             </span>
           </button>
 
           <button
             type="button"
+            id="blotter-tab-governor"
+            role="tab"
+            aria-selected={activeTab === 'governor'}
+            aria-controls="blotter-panel-governor"
             onClick={() => setActiveTab('governor')}
-            style={{
-              padding: '12px 18px',
-              fontSize: '12.5px',
-              fontWeight: activeTab === 'governor' ? 700 : 500,
-              color: activeTab === 'governor' ? 'var(--accent-gold)' : 'var(--text-muted)',
-              borderBottom: activeTab === 'governor' ? '2px solid var(--accent-gold)' : '2px solid transparent',
-              background: 'transparent',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-            }}
+            className={`${styles.tabBtn} ${activeTab === 'governor' ? styles.tabBtnActive : ''}`}
           >
             <span>Risk Governor Specifications</span>
           </button>
@@ -1079,100 +1052,85 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
 
         {/* Tab 1: Active Positions Table */}
         {activeTab === 'positions' && (
-          <div>
+          <div
+            id="blotter-panel-positions"
+            role="tabpanel"
+            aria-labelledby="blotter-tab-positions"
+            className={styles.blotterBody}
+          >
             {positions.length === 0 ? (
-              <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+              <div className={styles.emptyState}>
                 {isBridgeConnected
-                  ? 'No active positions on JustMarkets MT5.'
-                  : 'Positions unavailable: MT5 bridge is disconnected.'}
+                  ? 'No active positions open on JustMarkets MT5.'
+                  : 'Active positions unavailable while the MT5 broker gateway is disconnected.'}
               </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
+              <div className={styles.tableScroll}>
+                <table className={styles.dataTable}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid var(--border-default)', color: 'var(--text-muted)' }}>
-                      <th style={{ padding: '10px 14px' }}>Ticket</th>
-                      <th style={{ padding: '10px 14px' }}>Side</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Lots</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Open Price</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Current Price</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>SL</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>TP</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>P&L ($)</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Pips</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'center' }}>Action</th>
+                    <tr>
+                      <th>Ticket</th>
+                      <th>Side</th>
+                      <th className={styles.alignRight}>Lots</th>
+                      <th className={styles.alignRight}>Open Price</th>
+                      <th className={styles.alignRight}>Current Price</th>
+                      <th className={styles.alignRight}>Stop Loss</th>
+                      <th className={styles.alignRight}>Take Profit</th>
+                      <th className={styles.alignRight}>P&amp;L ($)</th>
+                      <th className={styles.alignRight}>Pips</th>
+                      <th className={styles.alignCenter}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {positions.map((p) => {
                       const isClosing = closingTickets.has(p.ticket);
                       return (
-                        <tr key={p.ticket} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                          <td style={{ padding: '10px 14px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-secondary)' }}>
+                        <tr key={p.ticket}>
+                          <td className={`${styles.monoTech} ${styles.textSecondary}`}>
                             #{p.ticket}
                           </td>
-                          <td style={{ padding: '10px 14px' }}>
+                          <td>
                             <span
-                              style={{
-                                fontSize: '10.5px',
-                                fontWeight: 700,
-                                color: p.side === 'BUY' ? 'var(--accent-green)' : 'var(--accent-red)',
-                              }}
+                              className={
+                                p.side === 'BUY' ? styles.sideBadgeBuy : styles.sideBadgeSell
+                              }
                             >
                               {p.side}
                             </span>
                           </td>
-                          <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)' }}>
+                          <td className={`${styles.alignRight} ${styles.monoTech}`}>
                             {p.lots.toFixed(2)}
                           </td>
-                          <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)' }}>
+                          <td className={`${styles.alignRight} ${styles.monoTech}`}>
                             {p.openPrice.toFixed(2)}
                           </td>
-                          <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary)' }}>
+                          <td className={`${styles.alignRight} ${styles.monoTech}`}>
                             {p.currentPrice.toFixed(2)}
                           </td>
-                          <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)' }}>
+                          <td className={`${styles.alignRight} ${styles.monoTech} ${styles.textMuted}`}>
                             {p.stopLoss && p.stopLoss > 0 ? p.stopLoss.toFixed(2) : '—'}
                           </td>
-                          <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)' }}>
+                          <td className={`${styles.alignRight} ${styles.monoTech} ${styles.textMuted}`}>
                             {p.takeProfit && p.takeProfit > 0 ? p.takeProfit.toFixed(2) : '—'}
                           </td>
                           <td
-                            style={{
-                              padding: '10px 14px',
-                              textAlign: 'right',
-                              fontFamily: 'var(--font-mono, monospace)',
-                              fontWeight: 700,
-                              color: p.profit >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                            }}
+                            className={`${styles.alignRight} ${styles.monoTech} ${getSignedColorClass(p.profit)}`}
+                            style={{ fontWeight: 600 }}
                           >
-                            {p.profit >= 0 ? '+' : ''}${p.profit.toFixed(2)}
+                            {formatSignedUsd(p.profit)}
                           </td>
                           <td
-                            style={{
-                              padding: '10px 14px',
-                              textAlign: 'right',
-                              fontFamily: 'var(--font-mono, monospace)',
-                              color: p.pips >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                            }}
+                            className={`${styles.alignRight} ${styles.monoTech} ${getSignedColorClass(p.pips)}`}
                           >
-                            {p.pips >= 0 ? '+' : ''}{p.pips.toFixed(1)}
+                            {p.pips > 0 ? '+' : ''}
+                            {p.pips.toFixed(1)}
                           </td>
-                          <td style={{ padding: '10px 14px', textAlign: 'center' }}>
+                          <td className={styles.alignCenter}>
                             <button
                               type="button"
                               onClick={() => handleClosePosition(p.ticket)}
                               disabled={isClosing}
-                              style={{
-                                padding: '4px 10px',
-                                fontSize: '11px',
-                                fontWeight: 600,
-                                backgroundColor: isClosing ? 'var(--bg-surface-2)' : 'var(--accent-red-subtle)',
-                                color: isClosing ? 'var(--text-muted)' : 'var(--accent-red)',
-                                border: '1px solid var(--accent-red-border)',
-                                borderRadius: '4px',
-                                cursor: isClosing ? 'not-allowed' : 'pointer',
-                              }}
+                              className={styles.closeMarketBtn}
                             >
                               {isClosing ? 'Closing...' : 'Close Market'}
                             </button>
@@ -1189,116 +1147,84 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
 
         {/* Tab 2: Closed History Table */}
         {activeTab === 'history' && (
-          <div>
-            {/* Top Bar for Closed History */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '12px 18px',
-                backgroundColor: 'var(--bg-surface-1)',
-                border: '1px solid var(--border-default)',
-                borderRadius: '6px',
-                marginBottom: '16px',
-                flexWrap: 'wrap',
-                gap: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono, monospace)', textTransform: 'uppercase' }}>
-                  Audited Execution Journal
-                </span>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontFamily: 'var(--font-mono, monospace)',
-                    color: 'var(--text-muted)',
-                    background: 'var(--bg-base)',
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  {closedTrades.length} Completed Trades
+          <div
+            id="blotter-panel-history"
+            role="tabpanel"
+            aria-labelledby="blotter-tab-history"
+            className={styles.blotterBody}
+          >
+            <div className={styles.journalHeaderBar}>
+              <div className={styles.journalTitleGroup}>
+                <span className={styles.journalTitle}>Audited Execution Journal</span>
+                <span className={`${styles.statusBadge} ${styles.badgeNeutral}`}>
+                  {closedTrades.length} Completed {closedTrades.length === 1 ? 'Trade' : 'Trades'}
                 </span>
               </div>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono, monospace)' }}>
+              <span className={`${styles.monoTech} ${styles.textMuted}`} style={{ fontSize: '12px' }}>
                 Account #{displayAccount} &bull; JustMarkets MT5
               </span>
             </div>
 
             {closedTrades.length === 0 ? (
-              <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+              <div className={styles.emptyState}>
                 No closed trades recorded yet for this session.
               </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
+              <div className={styles.tableScroll}>
+                <table className={styles.dataTable}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid var(--border-default)', color: 'var(--text-muted)' }}>
-                      <th style={{ padding: '10px 14px' }}>Ticket</th>
-                      <th style={{ padding: '10px 14px' }}>Date &amp; Time (UTC)</th>
-                      <th style={{ padding: '10px 14px' }}>Side</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Lots</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Entry</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Exit</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Net P&amp;L ($)</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Pips</th>
-                      <th style={{ padding: '10px 14px' }}>Exit Reason</th>
+                    <tr>
+                      <th>Ticket</th>
+                      <th>Date &amp; Time (UTC)</th>
+                      <th>Side</th>
+                      <th className={styles.alignRight}>Lots</th>
+                      <th className={styles.alignRight}>Entry</th>
+                      <th className={styles.alignRight}>Exit</th>
+                      <th className={styles.alignRight}>Net P&amp;L ($)</th>
+                      <th className={styles.alignRight}>Pips</th>
+                      <th>Exit Reason</th>
                     </tr>
                   </thead>
                   <tbody>
                     {closedTrades.map((t) => (
-                      <tr key={t.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                        <td style={{ padding: '10px 14px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-secondary)' }}>
+                      <tr key={t.id}>
+                        <td className={`${styles.monoTech} ${styles.textSecondary}`}>
                           #{t.ticket}
                         </td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'nowrap' }}>
+                        <td className={`${styles.monoTech} ${styles.textMuted}`} style={{ whiteSpace: 'nowrap' }}>
                           {t.closeTime ? t.closeTime.slice(0, 16).replace('T', ' ') : '—'}
                         </td>
-                        <td style={{ padding: '10px 14px' }}>
+                        <td>
                           <span
-                            style={{
-                              fontSize: '10.5px',
-                              fontWeight: 700,
-                              color: t.side === 'BUY' ? 'var(--accent-green)' : 'var(--accent-red)',
-                            }}
+                            className={
+                              t.side === 'BUY' ? styles.sideBadgeBuy : styles.sideBadgeSell
+                            }
                           >
                             {t.side}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)' }}>
+                        <td className={`${styles.alignRight} ${styles.monoTech}`}>
                           {t.lots.toFixed(2)}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)' }}>
+                        <td className={`${styles.alignRight} ${styles.monoTech}`}>
                           {t.entryPrice.toFixed(2)}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary)' }}>
+                        <td className={`${styles.alignRight} ${styles.monoTech}`}>
                           {t.exitPrice.toFixed(2)}
                         </td>
                         <td
-                          style={{
-                            padding: '10px 14px',
-                            textAlign: 'right',
-                            fontFamily: 'var(--font-mono, monospace)',
-                            fontWeight: 700,
-                            color: t.pnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                          }}
+                          className={`${styles.alignRight} ${styles.monoTech} ${getSignedColorClass(t.pnl)}`}
+                          style={{ fontWeight: 600 }}
                         >
-                          {t.pnl >= 0 ? '+' : ''}${t.pnl.toFixed(2)}
+                          {formatSignedUsd(t.pnl)}
                         </td>
                         <td
-                          style={{
-                            padding: '10px 14px',
-                            textAlign: 'right',
-                            fontFamily: 'var(--font-mono, monospace)',
-                            color: t.pips >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                          }}
+                          className={`${styles.alignRight} ${styles.monoTech} ${getSignedColorClass(t.pips)}`}
                         >
-                          {t.pips >= 0 ? '+' : ''}{t.pips.toFixed(1)}
+                          {t.pips > 0 ? '+' : ''}
+                          {t.pips.toFixed(1)}
                         </td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-muted)', fontSize: '11px' }}>
+                        <td className={styles.textMuted} style={{ fontSize: '12px' }}>
                           {t.exitReason}
                         </td>
                       </tr>
@@ -1308,232 +1234,73 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
               </div>
             )}
 
-            {/* DEDICATED TOTALS SECTION AT THE BOTTOM JUST UNDER THE TRADES MADE */}
-            <div
-              style={{
-                marginTop: '20px',
-                padding: '18px 20px',
-                backgroundColor: 'var(--bg-surface-1)',
-                border: '1px solid var(--border-default)',
-                borderRadius: '8px',
-                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  borderBottom: '1px solid var(--border-subtle)',
-                  paddingBottom: '12px',
-                  marginBottom: '14px',
-                  flexWrap: 'wrap',
-                  gap: '8px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span
-                    style={{
-                      width: '8px',
-                      height: '8px',
-                      borderRadius: '50%',
-                      backgroundColor: 'var(--accent-gold)',
-                      display: 'inline-block',
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontFamily: 'var(--font-mono, monospace)',
-                      fontWeight: 700,
-                      color: 'var(--text-primary)',
-                      letterSpacing: '0.06em',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    Audited Journal Totals &amp; Period Breakdown
-                  </span>
-                </div>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontFamily: 'var(--font-mono, monospace)',
-                    color: 'var(--text-muted)',
-                  }}
-                >
+            {/* Audited Journal Totals & Period Breakdown */}
+            <div className={styles.totalsPanel}>
+              <div className={styles.totalsPanelHeader}>
+                <span className={styles.journalTitle}>
+                  Audited Journal Totals &amp; Period Breakdown
+                </span>
+                <span className={`${styles.monoTech} ${styles.textMuted}`} style={{ fontSize: '12px' }}>
                   Account #{displayAccount} &bull; JustMarkets Execution Journal
                 </span>
               </div>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-                  gap: '14px',
-                }}
-              >
-                {/* 1. Today's Total */}
-                <div
-                  style={{
-                    padding: '14px 16px',
-                    backgroundColor: 'var(--bg-base)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '6px',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: '11px',
-                      fontFamily: 'var(--font-mono, monospace)',
-                      color: 'var(--text-muted)',
-                      textTransform: 'uppercase',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span>Today's Total</span>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '10.5px' }}>
+              <div className={styles.totalsGrid}>
+                <div className={styles.totalMetricCard}>
+                  <div className={styles.totalMetricTop}>
+                    <span className={styles.totalMetricName}>Today&apos;s Total</span>
+                    <span className={styles.totalMetricMeta}>
                       {dailyTradesCount} {dailyTradesCount === 1 ? 'trade' : 'trades'}
                     </span>
                   </div>
-                  <div
-                    style={{
-                      fontSize: '20px',
-                      fontWeight: 800,
-                      fontFamily: 'var(--font-mono, monospace)',
-                      color: dailyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                      marginTop: '6px',
-                    }}
-                  >
-                    {dailyPnl >= 0 ? '+' : ''}${dailyPnl.toFixed(2)}
+                  <div className={`${styles.totalMetricFigure} ${getSignedColorClass(dailyPnl)}`}>
+                    {formatSignedUsd(dailyPnl)}
                   </div>
-                  <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
-                    Daily compounding floor target: +10%
-                  </div>
+                  <span className={styles.totalMetricMeta}>
+                    Daily compounding target: +10%
+                  </span>
                 </div>
 
-                {/* 2. Weekly Total */}
-                <div
-                  style={{
-                    padding: '14px 16px',
-                    backgroundColor: 'var(--bg-base)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '6px',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: '11px',
-                      fontFamily: 'var(--font-mono, monospace)',
-                      color: 'var(--text-muted)',
-                      textTransform: 'uppercase',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span>Weekly Total</span>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '10.5px' }}>
+                <div className={styles.totalMetricCard}>
+                  <div className={styles.totalMetricTop}>
+                    <span className={styles.totalMetricName}>Weekly Total</span>
+                    <span className={styles.totalMetricMeta}>
                       {weeklyTradesCount} {weeklyTradesCount === 1 ? 'trade' : 'trades'}
                     </span>
                   </div>
-                  <div
-                    style={{
-                      fontSize: '20px',
-                      fontWeight: 800,
-                      fontFamily: 'var(--font-mono, monospace)',
-                      color: weeklyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                      marginTop: '6px',
-                    }}
-                  >
-                    {weeklyPnl >= 0 ? '+' : ''}${weeklyPnl.toFixed(2)}
+                  <div className={`${styles.totalMetricFigure} ${getSignedColorClass(weeklyPnl)}`}>
+                    {formatSignedUsd(weeklyPnl)}
                   </div>
-                  <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
-                    Week-to-date realized profit
-                  </div>
+                  <span className={styles.totalMetricMeta}>Week-to-date realized P&amp;L</span>
                 </div>
 
-                {/* 3. Monthly Total */}
-                <div
-                  style={{
-                    padding: '14px 16px',
-                    backgroundColor: 'var(--bg-base)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '6px',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: '11px',
-                      fontFamily: 'var(--font-mono, monospace)',
-                      color: 'var(--text-muted)',
-                      textTransform: 'uppercase',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span>Monthly Total</span>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '10.5px' }}>
+                <div className={styles.totalMetricCard}>
+                  <div className={styles.totalMetricTop}>
+                    <span className={styles.totalMetricName}>Monthly Total</span>
+                    <span className={styles.totalMetricMeta}>
                       {monthlyTradesCount} {monthlyTradesCount === 1 ? 'trade' : 'trades'}
                     </span>
                   </div>
-                  <div
-                    style={{
-                      fontSize: '20px',
-                      fontWeight: 800,
-                      fontFamily: 'var(--font-mono, monospace)',
-                      color: monthlyPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                      marginTop: '6px',
-                    }}
-                  >
-                    {monthlyPnl >= 0 ? '+' : ''}${monthlyPnl.toFixed(2)}
+                  <div className={`${styles.totalMetricFigure} ${getSignedColorClass(monthlyPnl)}`}>
+                    {formatSignedUsd(monthlyPnl)}
                   </div>
-                  <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
-                    Month-to-date realized profit
-                  </div>
+                  <span className={styles.totalMetricMeta}>Month-to-date realized P&amp;L</span>
                 </div>
 
-                {/* 4. Cumulative Total Closed Profit */}
-                <div
-                  style={{
-                    padding: '14px 16px',
-                    backgroundColor: 'var(--bg-base)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '6px',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: '11px',
-                      fontFamily: 'var(--font-mono, monospace)',
-                      color: 'var(--text-muted)',
-                      textTransform: 'uppercase',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span>Cumulative P&amp;L</span>
-                    <span style={{ color: 'var(--accent-gold)', fontWeight: 700, fontSize: '10.5px' }}>
+                <div className={styles.totalMetricCard}>
+                  <div className={styles.totalMetricTop}>
+                    <span className={styles.totalMetricName}>Cumulative P&amp;L</span>
+                    <span className={`${styles.totalMetricMeta} ${styles.textGold}`} style={{ fontWeight: 600 }}>
                       {computedWinRate}% Win Rate
                     </span>
                   </div>
-                  <div
-                    style={{
-                      fontSize: '20px',
-                      fontWeight: 800,
-                      fontFamily: 'var(--font-mono, monospace)',
-                      color: computedTotalPnl >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                      marginTop: '6px',
-                    }}
-                  >
-                    {computedTotalPnl >= 0 ? '+' : ''}${computedTotalPnl.toFixed(2)}
+                  <div className={`${styles.totalMetricFigure} ${getSignedColorClass(computedTotalPnl)}`}>
+                    {formatSignedUsd(computedTotalPnl)}
                   </div>
-                  <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'var(--font-mono, monospace)' }}>
-                    {totalTradesCount} closed trades &bull; {computedTotalPips >= 0 ? '+' : ''}{computedTotalPips.toFixed(1)} pips
-                  </div>
+                  <span className={styles.totalMetricMeta}>
+                    {totalTradesCount} closed &bull; {computedTotalPips > 0 ? '+' : ''}
+                    {computedTotalPips.toFixed(1)} pips
+                  </span>
                 </div>
               </div>
             </div>
@@ -1542,59 +1309,64 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
 
         {/* Tab 3: AI Quant Candidate Setups Stream */}
         {activeTab === 'signals' && (
-          <div>
-            {candidateSetups.length === 0 ? (
-              <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                AI Model actively evaluating price action. No unconfirmed setups pending this bar.
+          <div
+            id="blotter-panel-signals"
+            role="tabpanel"
+            aria-labelledby="blotter-tab-signals"
+            className={styles.blotterBody}
+          >
+            {!isBridgeConnected || candidateSetups.length === 0 ? (
+              <div className={styles.emptyState}>
+                {isBridgeConnected
+                  ? 'AI Confluence Engine actively evaluating price action. No unconfirmed setups pending this bar.'
+                  : 'Candidate setups stream unavailable while the MT5 broker gateway is disconnected.'}
               </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
+              <div className={styles.tableScroll}>
+                <table className={styles.dataTable}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid var(--border-default)', color: 'var(--text-muted)' }}>
-                      <th style={{ padding: '10px 14px' }}>Timestamp</th>
-                      <th style={{ padding: '10px 14px' }}>Strategy Engine</th>
-                      <th style={{ padding: '10px 14px' }}>Direction</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Entry Level</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Stop Loss</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>Take Profit</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'right' }}>R:R Ratio</th>
-                      <th style={{ padding: '10px 14px' }}>Setup Thesis &amp; Killzone Trigger</th>
+                    <tr>
+                      <th>Timestamp</th>
+                      <th>Strategy Engine</th>
+                      <th>Direction</th>
+                      <th className={styles.alignRight}>Entry Level</th>
+                      <th className={styles.alignRight}>Stop Loss</th>
+                      <th className={styles.alignRight}>Take Profit</th>
+                      <th className={styles.alignRight}>R:R Ratio</th>
+                      <th>Setup Thesis &amp; Killzone Trigger</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {candidateSetups.map((s, idx) => (
-                      <tr key={idx} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                        <td style={{ padding: '10px 14px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted)' }}>
+                    {candidateSetups.map((s) => (
+                      <tr key={`${s.strategy_id}-${s.symbol}-${s.side}-${s.entry}-${s.timestamp}`}>
+                        <td className={`${styles.monoTech} ${styles.textMuted}`}>
                           {(s.timestamp || '').slice(11, 19) || '—'}
                         </td>
-                        <td style={{ padding: '10px 14px', fontWeight: 600, color: 'var(--accent-gold)' }}>
+                        <td className={styles.textGold} style={{ fontWeight: 600 }}>
                           {s.strategy_id}
                         </td>
-                        <td style={{ padding: '10px 14px' }}>
+                        <td>
                           <span
-                            style={{
-                              fontSize: '10.5px',
-                              fontWeight: 700,
-                              color: s.side === 'BUY' ? 'var(--accent-green)' : 'var(--accent-red)',
-                            }}
+                            className={
+                              s.side === 'BUY' ? styles.sideBadgeBuy : styles.sideBadgeSell
+                            }
                           >
                             {s.side}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)' }}>
-                          {s.entry.toFixed(2)}
+                        <td className={`${styles.alignRight} ${styles.monoTech}`}>
+                          {Number(s.entry || 0).toFixed(2)}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-red)' }}>
-                          {s.stop_loss.toFixed(2)}
+                        <td className={`${styles.alignRight} ${styles.monoTech} ${styles.textNegative}`}>
+                          {Number(s.stop_loss || 0).toFixed(2)}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-green)' }}>
-                          {s.take_profit.toFixed(2)}
+                        <td className={`${styles.alignRight} ${styles.monoTech} ${styles.textPositive}`}>
+                          {Number(s.take_profit || 0).toFixed(2)}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700 }}>
-                          {s.risk_reward}:1
+                        <td className={`${styles.alignRight} ${styles.monoTech}`} style={{ fontWeight: 600 }}>
+                          {Number(s.risk_reward || 0)}:1
                         </td>
-                        <td style={{ padding: '10px 14px', color: 'var(--text-secondary)', fontSize: '11.5px', maxWidth: '420px', lineHeight: 1.4 }}>
+                        <td className={styles.textSecondary} style={{ maxWidth: '440px', lineHeight: 1.5 }}>
                           {s.reason}
                         </td>
                       </tr>
@@ -1608,62 +1380,66 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
 
         {/* Tab 4: Risk Governor Specifications */}
         {activeTab === 'governor' && (
-          <div style={{ padding: '24px 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px' }}>
-            <div style={{ padding: '16px', background: 'var(--bg-surface-1)', borderRadius: '6px', border: '1px solid var(--border-default)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-mono, monospace)' }}>
-                Capital Preservation Boundary
+          <div
+            id="blotter-panel-governor"
+            role="tabpanel"
+            aria-labelledby="blotter-tab-governor"
+            className={styles.blotterBody}
+          >
+            <div className={styles.governorTabGrid}>
+              <div className={styles.governorInfoCard}>
+                <span className={styles.governorInfoLabel}>Capital Preservation Boundary</span>
+                <div className={styles.governorInfoTitle}>Max 1.5% – 2.0% Risk / Trade</div>
+                <p className={styles.governorInfoDesc}>
+                  Every autonomous trade executed by the fleet carries an absolute hard stop loss. Position sizing scales dynamically according to verified account equity.
+                </p>
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>
-                Max 1.5% - 2.0% Risk / Trade
-              </div>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.5 }}>
-                Every autonomous trade executed by the fleet has an absolute hard stop loss. Lot sizing scales dynamically according to verified account equity.
-              </p>
-            </div>
 
-            <div style={{ padding: '16px', background: 'var(--bg-surface-1)', borderRadius: '6px', border: '1px solid var(--border-default)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-mono, monospace)' }}>
-                Session Drawdown Limit
+              <div className={styles.governorInfoCard}>
+                <span className={styles.governorInfoLabel}>Session Drawdown Limit</span>
+                <div className={`${styles.governorInfoTitle} ${styles.textGold}`}>
+                  5.0% Max Daily Loss Ceiling
+                </div>
+                <p className={styles.governorInfoDesc}>
+                  If daily cumulative drawdown reaches 5.0%, active orders close immediately and execution pauses until the next UTC trading session.
+                </p>
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--accent-gold)', marginTop: '6px' }}>
-                5.0% Max Daily Loss Ceiling
-              </div>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.5 }}>
-                If daily cumulative drawdowns touch 5.0%, all active orders are closed immediately and the bot pauses execution until the next trading day.
-              </p>
-            </div>
 
-            <div style={{ padding: '16px', background: 'var(--bg-surface-1)', borderRadius: '6px', border: '1px solid var(--border-default)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-mono, monospace)' }}>
-                Dynamic Break-Even Lock
+              <div className={styles.governorInfoCard}>
+                <span className={styles.governorInfoLabel}>Dynamic Break-Even Lock</span>
+                <div className={`${styles.governorInfoTitle} ${styles.textPositive}`}>
+                  Lock +15 Pips Into Profit
+                </div>
+                <p className={styles.governorInfoDesc}>
+                  When XAUUSD advances +15 pips in favor of an active position, the engine shifts Stop Loss to Entry + 2 pips to protect capital.
+                </p>
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--accent-green)', marginTop: '6px' }}>
-                Lock +15 Pips Into Profit
-              </div>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.5 }}>
-                When XAUUSD moves +15 pips in favor of the trade, the engine automatically adjusts the Stop Loss to Entry + 2 pips to eliminate downside risk.
-              </p>
-            </div>
 
-            <div style={{ padding: '16px', background: 'var(--bg-surface-1)', borderRadius: '6px', border: '1px solid var(--border-default)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-mono, monospace)' }}>
-                Terminal Execution Gateway
+              <div className={styles.governorInfoCard}>
+                <span className={styles.governorInfoLabel}>Terminal Execution Gateway</span>
+                <div
+                  className={`${styles.governorInfoTitle} ${
+                    isBridgeConnected && isMt5AlgoAllowed ? styles.textPositive : styles.textNegative
+                  }`}
+                >
+                  {isBridgeConnected && isMt5AlgoAllowed
+                    ? 'MT5 Algo Trading Permitted'
+                    : !isBridgeConnected
+                    ? 'Broker Authorization Required'
+                    : 'MT5 Algo Trading Switch Off'}
+                </div>
+                <p className={styles.governorInfoDesc}>
+                  {isBridgeConnected && isMt5AlgoAllowed
+                    ? 'MetaTrader 5 client authorization is active. Verified confluence signals dispatch directly to JustMarkets.'
+                    : !isBridgeConnected
+                    ? 'Terminal is not currently authorized on the broker trade server. In MT5 on the VPS, log in via File -> Login to Trade Account.'
+                    : 'MetaTrader 5 desktop client switch is disabled. Focus MT5 on the VPS and press Ctrl + E (or click Algo Trading on the toolbar).'}
+                </p>
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: (isBridgeConnected && isMt5AlgoAllowed) ? 'var(--accent-green)' : 'var(--accent-red)', marginTop: '6px' }}>
-                {(isBridgeConnected && isMt5AlgoAllowed) ? 'MT5 Algo Trading Permitted' : (!isBridgeConnected ? 'Broker Authorization Required' : 'MT5 Algo Trading Switch Off')}
-              </div>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.5 }}>
-                {(isBridgeConnected && isMt5AlgoAllowed)
-                  ? 'MetaTrader 5 client authorization is active. Signals passing algorithmic risk verification dispatch directly to JustMarkets.'
-                  : !isBridgeConnected
-                  ? 'The Algo Trading toolbar button in MT5 is ON, but the terminal is not authorized on the broker trade server (Invalid account). In MT5, log in with active credentials via File -> Login to Trade Account, or open a fresh demo account.'
-                  : 'MetaTrader 5 desktop client switch is off. To dispatch orders, focus MT5 on the VPS and press Ctrl + E (or click the Algo Trading icon on the toolbar).'}
-              </p>
             </div>
           </div>
         )}
-      </div>
-
+      </section>
     </div>
   );
 }

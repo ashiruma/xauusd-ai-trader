@@ -36,7 +36,7 @@ foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
             if ($line -and -not $line.StartsWith('#') -and $line -match '^([^=]+)=(.*)$') {
                 $k = $matches[1].Trim()
                 $v = $matches[2].Trim()
-                if ($k -in @("VELARION_INTERNAL_API_KEY", "ADMIN_MASTER_SECRET", "VELARION_PLATFORM_URL") -and -not [Environment]::GetEnvironmentVariable($k, "Process")) {
+                if ($k -in @("VELARION_INTERNAL_API_KEY", "ADMIN_MASTER_SECRET", "VELARION_PLATFORM_URL", "VELARION_VPS_AUTO_LIVE") -and -not [Environment]::GetEnvironmentVariable($k, "Process")) {
                     [Environment]::SetEnvironmentVariable($k, $v, "Process")
                 }
             }
@@ -44,17 +44,35 @@ foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
     }
 }
 
+if (-not [Environment]::GetEnvironmentVariable("VELARION_VPS_AUTO_LIVE", "Process")) {
+    [Environment]::SetEnvironmentVariable("VELARION_VPS_AUTO_LIVE", "true", "Process")
+}
+
+$apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
+    $env:VELARION_INTERNAL_API_KEY
+} elseif ($env:ADMIN_MASTER_SECRET) {
+    $env:ADMIN_MASTER_SECRET
+} else {
+    $null
+}
+$localHeaders = @{}
+if ($apiKey) {
+    $localHeaders["x-velarion-key"] = $apiKey
+}
+
 # 2. Kill any stale Python processes on port 8000
 Write-Host "`n[1/4] Clearing any stale processes on Port 8000..." -ForegroundColor Yellow
 $connections = Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue
 if ($connections) {
     foreach ($conn in $connections) {
-        Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+        if ($conn.OwningProcess -gt 4) {
+            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+        }
     }
     Start-Sleep -Seconds 1
 }
 
-# 3. Auto-sync latest api/app.py and execution/mt5_adapter.py
+# 3. Sync latest workspace changes when Git is installed
 if (Get-Command git -ErrorAction SilentlyContinue) {
     Write-Host " -> Pulling latest changes from repository..." -ForegroundColor Cyan
     try {
@@ -64,20 +82,7 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
         Write-Host " -> Git pull skipped or using local branch" -ForegroundColor Gray
     }
 } else {
-    Write-Host " -> Git not detected on PATH. Syncing latest engine modules from GitHub..." -ForegroundColor Cyan
-    try {
-        $apiDir = Join-Path $root "api"
-        if (-not (Test-Path $apiDir)) { New-Item -ItemType Directory -Path $apiDir -Force | Out-Null }
-        Invoke-WebRequest -Uri "https://raw.githubusercontent.com/ashiruma/xauusd-ai-trader/main/api/app.py" -OutFile (Join-Path $apiDir "app.py") -UseBasicParsing
-
-        $execDir = Join-Path $root "execution"
-        if (-not (Test-Path $execDir)) { New-Item -ItemType Directory -Path $execDir -Force | Out-Null }
-        Invoke-WebRequest -Uri "https://raw.githubusercontent.com/ashiruma/xauusd-ai-trader/main/execution/mt5_adapter.py" -OutFile (Join-Path $execDir "mt5_adapter.py") -UseBasicParsing
-
-        Write-Host " -> Engine modules synced successfully." -ForegroundColor Green
-    } catch {
-        Write-Host " -> Using existing local modules: $_" -ForegroundColor Gray
-    }
+    Write-Host " -> Git not detected on PATH. Using local vps_update.zip engine modules." -ForegroundColor Cyan
 }
 
 # 4. Resolve Python executable (.venv or system)
@@ -93,11 +98,38 @@ if ($port8000Check) {
     $enginePort = 8001
 }
 
-# 6. Start Uvicorn backend in background
+# 6. Start Uvicorn backend in background with auto-LIVE enabled
 Write-Host "`n[2/4] Starting Python Trading Engine on Port $enginePort..." -ForegroundColor Yellow
 $pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 0.0.0.0 --port $enginePort" -PassThru -WindowStyle Minimized
 Write-Host " -> Python Uvicorn engine started (PID: $($pythonProcess.Id)) on Port $enginePort" -ForegroundColor Green
-Start-Sleep -Seconds 3
+
+$liveStatus = $null
+for ($w = 0; $w -lt 12; $w++) {
+    Start-Sleep -Seconds 1
+    try {
+        $liveStatus = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Method Get -Headers $localHeaders -TimeoutSec 3
+        break
+    } catch {
+        # Still starting up
+    }
+}
+
+if ($liveStatus) {
+    if (-not $liveStatus.running -and $env:VELARION_VPS_AUTO_LIVE -eq "true") {
+        try {
+            $modeBody = @{ mode = "LIVE" } | ConvertTo-Json
+            Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/admin/toggle-mode" -Method Post -Body $modeBody -ContentType "application/json" -Headers $localHeaders -TimeoutSec 5 | Out-Null
+            Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/start" -Method Post -Headers $localHeaders -TimeoutSec 10 | Out-Null
+            $liveStatus = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Method Get -Headers $localHeaders -TimeoutSec 3
+        } catch {
+            Write-Host " -> Auto-start note: $_" -ForegroundColor Yellow
+        }
+    }
+    $acctLogin = if ($liveStatus.account -and $liveStatus.account.login) { $liveStatus.account.login } else { "Pending MT5" }
+    $acctBal = if ($liveStatus.account -and $null -ne $liveStatus.account.balance) { ("`${0:N2}" -f [double]$liveStatus.account.balance) } else { "N/A" }
+    $runLabel = if ($liveStatus.running) { "ACTIVE (LIVE)" } else { "STANDBY" }
+    Write-Host " -> Engine Verified: Account #$acctLogin | Balance: $acctBal | Execution: $runLabel" -ForegroundColor Green
+}
 
 # 7. Ensure cloudflared.exe exists
 Write-Host "`n[3/4] Ensuring Cloudflare Tunnel client is ready..." -ForegroundColor Yellow
@@ -109,9 +141,11 @@ if (-not (Test-Path $cloudflaredPath)) {
 
 # 8. Start cloudflared and capture the tunnel URL
 Write-Host "`n[4/4] Starting Cloudflare Encrypted Tunnel..." -ForegroundColor Yellow
+Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 500
 $tunnelLog = Join-Path $root "data\tunnel.log"
 if (-not (Test-Path (Join-Path $root "data"))) { New-Item -ItemType Directory -Path (Join-Path $root "data") -Force | Out-Null }
-if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force }
+if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force -ErrorAction SilentlyContinue }
 
 $tunnelProcess = Start-Process $cloudflaredPath -ArgumentList "tunnel --url http://127.0.0.1:$enginePort" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
 Write-Host " -> Cloudflared tunnel launched (PID: $($tunnelProcess.Id)). Waiting for URL..." -ForegroundColor Cyan

@@ -61,11 +61,17 @@ export default function Page() {
         setMessage('Password reset instructions sent. Please check your email inbox.');
         return;
       }
+      const params = new URLSearchParams(window.location.search);
+      const rawRedirect = params.get('redirect');
+      const safeRedirect =
+        rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+          ? rawRedirect
+          : '/onboarding';
       if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({ email, password,
           options: { emailRedirectTo: `${window.location.origin}/auth/callback`, data: { justmarkets_email: email } } });
         if (error) { setMessage(friendly(error.message)); return; }
-        if (data.session) { window.location.assign('/onboarding'); return; }
+        if (data.session) { window.location.assign(safeRedirect); return; }
         setUnconfirmedEmail(email);
         setMessage('Account created. Check your email (and spam folder) to confirm, then sign in.');
         return;
@@ -78,8 +84,8 @@ export default function Page() {
         setMessage(friendly(error.message));
         return;
       }
-      window.location.assign('/onboarding');
-    } catch (e) { console.error(e); setMessage('Request failed: ' + (e instanceof Error ? e.message : 'unknown error')); }
+      window.location.assign(safeRedirect);
+    } catch (e) { setMessage('Request failed: ' + (e instanceof Error ? e.message : 'unknown error')); }
     finally { setBusy(false); }
   }
   return <main className={styles.page} aria-labelledby="login-title">

@@ -7,7 +7,7 @@ capitalizing on rapid mean-reversion rejections with asymmetric R:R.
 
 from datetime import timedelta
 from typing import Optional
-from config.settings import OrderSide, MarketRegimeType
+from config.settings import OrderSide, MarketRegimeType, SessionName
 from data.models import MarketState, CandidateSetup
 from strategy.base import BaseStrategy
 
@@ -17,8 +17,12 @@ class LiquiditySweepStrategy(BaseStrategy):
         super().__init__(strategy_id="XAU_LIQUIDITY_SWEEP", name="XAUUSD Liquidity Sweep Rejection")
 
     def evaluate(self, state: MarketState) -> Optional[CandidateSetup]:
-        # Do not trade during high-impact news windows
+        # Do not trade during high-impact news windows, illiquid hours, or wide spreads
         if state.regime == MarketRegimeType.NEWS_EVENT:
+            return None
+        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS):
+            return None
+        if state.spread_points > 30.0:
             return None
 
         price = state.current_price
@@ -34,39 +38,51 @@ class LiquiditySweepStrategy(BaseStrategy):
             ("AsianLow", state.asian_range_low),
         ]
 
-        for label, support_level in support_candidates:
-            if not support_level or state.regime == MarketRegimeType.TREND_DOWN:
-                continue
+        if state.m1_impulse_dollars > -2.00:
+            for label, support_level in support_candidates:
+                if not support_level or state.regime == MarketRegimeType.TREND_DOWN:
+                    continue
+                if state.last_candle_open is not None and label == "SwingLow":
+                    continue
 
-            # Price swept low (dipped near/below support) and is now holding within 0.8 ATR above it
-            dist_from_support = price - support_level
-            # Sweep criteria: price is between -0.5 ATR (below) and +0.8 ATR (just recovered above)
-            if -0.5 * atr <= dist_from_support <= 0.8 * atr:
-                # RSI confirming reversal or oversold recovery (RSI <= 46)
-                if state.rsi_14 <= 46.0:
-                    sl_dist = min(max(1.0 * atr, 1.20), 2.00)
-                    sl = round(max(min(price, support_level) - sl_dist, price - 2.00), 2)
-                    risk_dist = round(price - sl, 2)
-                    if risk_dist <= 0 or risk_dist > 2.00:
-                        continue
+                # Price swept low and reclaimed above support (0.0 <= dist <= 0.8 ATR)
+                dist_from_support = price - support_level
+                if 0.0 <= dist_from_support <= 0.8 * atr:
+                    if state.last_candle_open is not None and state.last_candle_low is not None:
+                        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP) or state.timestamp.hour >= 18:
+                            continue
+                        if state.atr_14 > max(5.50, 0.0026 * price) or (state.ema_50 < state.ema_200 and price < state.ema_200):
+                            continue
+                        if state.last_candle_low > support_level:
+                            continue
+                        if price <= state.last_candle_open or (price - state.last_candle_low) < 0.45:
+                            continue
 
-                    tp = round(price + (2.0 * risk_dist), 2)
-                    rr = round((tp - price) / risk_dist, 2)
-                    if rr < 1.8:
-                        continue
+                    # RSI confirming reversal or oversold recovery (RSI <= 46)
+                    if state.rsi_14 <= 46.0:
+                        sl_dist = min(max(1.0 * atr, 1.20), 2.00)
+                        sl = round(max(min(price, support_level) - sl_dist, price - 2.00), 2)
+                        risk_dist = round(price - sl, 2)
+                        if risk_dist <= 0 or risk_dist > 2.00:
+                            continue
 
-                    return CandidateSetup(
-                        strategy_id=self.strategy_id,
-                        symbol=state.symbol,
-                        side=OrderSide.BUY,
-                        entry=price,
-                        stop_loss=sl,
-                        take_profit=tp,
-                        risk_reward=rr,
-                        reason=f"Bullish liquidity sweep of {label} ({support_level:.2f}) with rejection bounce. RSI={state.rsi_14:.1f}",
-                        timestamp=state.timestamp,
-                        expiry=state.timestamp + timedelta(hours=2)
-                    )
+                        tp = round(price + (2.0 * risk_dist), 2)
+                        rr = round((tp - price) / risk_dist, 2)
+                        if rr < 1.8:
+                            continue
+
+                        return CandidateSetup(
+                            strategy_id=self.strategy_id,
+                            symbol=state.symbol,
+                            side=OrderSide.BUY,
+                            entry=price,
+                            stop_loss=sl,
+                            take_profit=tp,
+                            risk_reward=rr,
+                            reason=f"Bullish liquidity sweep of {label} ({support_level:.2f}) with rejection bounce. RSI={state.rsi_14:.1f}",
+                            timestamp=state.timestamp,
+                            expiry=state.timestamp + timedelta(hours=2)
+                        )
 
         # -------------------------------------------------------------
         # 2. Bearish Liquidity Sweep (Swept Highs with Rapid Rejection)
@@ -77,37 +93,50 @@ class LiquiditySweepStrategy(BaseStrategy):
             ("AsianHigh", state.asian_range_high),
         ]
 
-        for label, resistance_level in resistance_candidates:
-            if not resistance_level or state.regime == MarketRegimeType.TREND_UP:
-                continue
+        if state.m1_impulse_dollars < 2.00:
+            for label, resistance_level in resistance_candidates:
+                if not resistance_level or state.regime == MarketRegimeType.TREND_UP:
+                    continue
+                if state.last_candle_open is not None and label == "SwingHigh":
+                    continue
 
-            dist_from_resistance = resistance_level - price
-            # Sweep criteria: price is between -0.5 ATR (above) and +0.8 ATR (just recovered below)
-            if -0.5 * atr <= dist_from_resistance <= 0.8 * atr:
-                # RSI confirming exhaustion (RSI >= 54)
-                if state.rsi_14 >= 54.0:
-                    sl_dist = min(max(1.0 * atr, 1.20), 2.00)
-                    sl = round(min(max(price, resistance_level) + sl_dist, price + 2.00), 2)
-                    risk_dist = round(sl - price, 2)
-                    if risk_dist <= 0 or risk_dist > 2.00:
-                        continue
+                dist_from_resistance = resistance_level - price
+                # Price swept high and reclaimed below resistance (0.0 <= dist <= 0.8 ATR)
+                if 0.0 <= dist_from_resistance <= 0.8 * atr:
+                    if state.last_candle_open is not None and state.last_candle_high is not None:
+                        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP) or state.timestamp.hour >= 18:
+                            continue
+                        if state.atr_14 > max(5.50, 0.0026 * price) or (state.ema_50 > state.ema_200 and price > state.ema_200):
+                            continue
+                        if state.last_candle_high < resistance_level:
+                            continue
+                        if price >= state.last_candle_open or (state.last_candle_high - price) < 0.45:
+                            continue
 
-                    tp = round(price - (2.0 * risk_dist), 2)
-                    rr = round((price - tp) / risk_dist, 2)
-                    if rr < 1.8:
-                        continue
+                    # RSI confirming exhaustion (RSI >= 54)
+                    if state.rsi_14 >= 54.0:
+                        sl_dist = min(max(1.0 * atr, 1.20), 2.00)
+                        sl = round(min(max(price, resistance_level) + sl_dist, price + 2.00), 2)
+                        risk_dist = round(sl - price, 2)
+                        if risk_dist <= 0 or risk_dist > 2.00:
+                            continue
 
-                    return CandidateSetup(
-                        strategy_id=self.strategy_id,
-                        symbol=state.symbol,
-                        side=OrderSide.SELL,
-                        entry=price,
-                        stop_loss=sl,
-                        take_profit=tp,
-                        risk_reward=rr,
-                        reason=f"Bearish liquidity sweep of {label} ({resistance_level:.2f}) with rejection reversal. RSI={state.rsi_14:.1f}",
-                        timestamp=state.timestamp,
-                        expiry=state.timestamp + timedelta(hours=2)
-                    )
+                        tp = round(price - (2.0 * risk_dist), 2)
+                        rr = round((price - tp) / risk_dist, 2)
+                        if rr < 1.8:
+                            continue
+
+                        return CandidateSetup(
+                            strategy_id=self.strategy_id,
+                            symbol=state.symbol,
+                            side=OrderSide.SELL,
+                            entry=price,
+                            stop_loss=sl,
+                            take_profit=tp,
+                            risk_reward=rr,
+                            reason=f"Bearish liquidity sweep of {label} ({resistance_level:.2f}) with rejection reversal. RSI={state.rsi_14:.1f}",
+                            timestamp=state.timestamp,
+                            expiry=state.timestamp + timedelta(hours=2)
+                        )
 
         return None

@@ -112,8 +112,10 @@ class BacktestEngine:
                         exit_price = pos["take_profit"]
                         exit_reason = "TP"
                         closed = True
-                    elif settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
+                    elif getattr(settings.risk, "enable_positive_lock", True) or settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
                         profit_pts = (bar_high - pos["entry_price"]) / settings.contract.point_size
+                        if getattr(settings.risk, "enable_positive_lock", True) and profit_pts >= getattr(settings.risk, "positive_lock_trigger_points", 35.0):
+                            pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (getattr(settings.risk, "positive_lock_points", 15.0) * settings.contract.point_size), 2))
                         if settings.risk.enable_break_even and profit_pts >= settings.risk.break_even_trigger_points:
                             pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (settings.risk.break_even_lock_points * settings.contract.point_size), 2))
                         if settings.risk.enable_trailing_stop and profit_pts >= settings.risk.trailing_trigger_points:
@@ -130,8 +132,10 @@ class BacktestEngine:
                         exit_price = pos["take_profit"]
                         exit_reason = "TP"
                         closed = True
-                    elif settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
+                    elif getattr(settings.risk, "enable_positive_lock", True) or settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
                         profit_pts = (pos["entry_price"] - bar_low) / settings.contract.point_size
+                        if getattr(settings.risk, "enable_positive_lock", True) and profit_pts >= getattr(settings.risk, "positive_lock_trigger_points", 35.0):
+                            pos["stop_loss"] = min(pos["stop_loss"], round(pos["entry_price"] - (getattr(settings.risk, "positive_lock_points", 15.0) * settings.contract.point_size), 2))
                         if settings.risk.enable_break_even and profit_pts >= settings.risk.break_even_trigger_points:
                             pos["stop_loss"] = min(pos["stop_loss"], round(pos["entry_price"] - (settings.risk.break_even_lock_points * settings.contract.point_size), 2))
                         if settings.risk.enable_trailing_stop and profit_pts >= settings.risk.trailing_trigger_points:
@@ -212,11 +216,19 @@ class BacktestEngine:
                         )
 
                         if risk_decision.approved and risk_decision.lot_size > 0:
-                            # Model realistic fill with spread & slippage
+                            # Model realistic fill with spread & slippage + live 200-point ($2.00) structural SL cap
+                            point_sz = settings.contract.point_size
+                            max_pts = 200.0
                             if fused_signal.side == OrderSide.BUY:
                                 fill_price = round(bar_close + (spread_dollars / 2.0) + slippage_dollars, 2)
+                                min_sl = round(fill_price - (max_pts * point_sz), 2)
+                                eff_sl = min(max(fused_signal.stop_loss, min_sl), round(fill_price - 0.20, 2))
+                                eff_tp = max(fused_signal.take_profit, round(fill_price + 2.0 * abs(fill_price - eff_sl), 2))
                             else:
                                 fill_price = round(bar_close - (spread_dollars / 2.0) - slippage_dollars, 2)
+                                max_sl = round(fill_price + (max_pts * point_sz), 2)
+                                eff_sl = max(min(fused_signal.stop_loss, max_sl), round(fill_price + 0.20, 2))
+                                eff_tp = min(fused_signal.take_profit, round(fill_price - 2.0 * abs(eff_sl - fill_price), 2))
 
                             self.active_position = {
                                 "ticket": 800000 + len(self.trades) + 1,
@@ -225,8 +237,8 @@ class BacktestEngine:
                                 "side": fused_signal.side,
                                 "lots": risk_decision.lot_size,
                                 "entry_price": fill_price,
-                                "stop_loss": fused_signal.stop_loss,
-                                "take_profit": fused_signal.take_profit,
+                                "stop_loss": eff_sl,
+                                "take_profit": eff_tp,
                                 "entry_time": current_time,
                                 "market_regime": market_state.regime,
                                 "session": market_state.session

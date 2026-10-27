@@ -5,8 +5,11 @@ Signal Fusion -> Deterministic Risk Engine -> Execution -> Journaling.
 """
 
 from datetime import datetime, timezone
+import json
 import logging
-from typing import Dict, List, Optional, Any
+from pathlib import Path
+import time
+from typing import Dict, List, Optional, Any, Set
 import uuid
 
 from config.settings import settings, TradingMode, DataMode
@@ -69,9 +72,192 @@ class TradingCoordinator:
         self.latest_fused_signal: Optional[FusedSignal] = None
         self.is_running: bool = False
         self._listeners: List[Any] = []
+        self._processed_closed_tickets: Set[int] = set()
+        self._deals_bootstrapped: bool = False
+        self._bootstrapped_day: Optional[Any] = None
+        self._last_deal_sync_ts: float = 0.0
+        self._governor_state_path: Path = Path("data/daily_governor_state.json")
 
         # Prime market state and risk metrics from live broker / active adapter
         self.prime_initial_state()
+
+    def _load_governor_state(self) -> Dict[str, Any]:
+        try:
+            if self._governor_state_path.exists():
+                return json.loads(self._governor_state_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            logger.debug(f"Could not read governor state file: {e}")
+        return {}
+
+    def _save_governor_state(self, state_map: Dict[str, Any]) -> None:
+        try:
+            self._governor_state_path.parent.mkdir(parents=True, exist_ok=True)
+            self._governor_state_path.write_text(json.dumps(state_map, indent=2), encoding="utf-8")
+        except Exception as e:
+            logger.debug(f"Could not persist governor state file: {e}")
+
+    def sync_broker_closed_deals(self, bootstrap: bool = False) -> List[Dict[str, Any]]:
+        """
+        Reconciles real closed MT5 broker deals with RiskEngine and MultiAccountGovernor
+        so daily P&L, 5-win daily profit lock, consecutive-loss circuit breakers, and
+        post-stopout cooldowns stay strictly synchronized with live broker executions.
+        """
+        if not self.mt5_adapter or not self.mt5_adapter.is_connected():
+            return []
+
+        now_ts = time.time()
+        now_utc = datetime.now(timezone.utc)
+        today_utc = now_utc.date()
+
+        if self._deals_bootstrapped and self._bootstrapped_day is not None and self._bootstrapped_day != today_utc:
+            bootstrap = True
+
+        if not bootstrap and self._deals_bootstrapped and (now_ts - self._last_deal_sync_ts) < 3.0:
+            return []
+        self._last_deal_sync_ts = now_ts
+
+        try:
+            deals = self.mt5_adapter.get_closed_deals(days=2)
+            acc_info = self.mt5_adapter.get_account_info()
+            primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "1200533810").strip()
+            cur_equity = float(acc_info.get("equity") or 100.0)
+            cur_balance = float(acc_info.get("balance") or cur_equity)
+
+            parsed_today: List[tuple[datetime, Dict[str, Any]]] = []
+            for d in deals:
+                ticket_raw = d.get("ticket")
+                if ticket_raw is None:
+                    continue
+                ticket_id = int(ticket_raw)
+                exit_str = str(d.get("exit_time") or "")
+                try:
+                    exit_dt = datetime.fromisoformat(exit_str.replace("Z", "+00:00"))
+                    if exit_dt.tzinfo is None:
+                        exit_dt = exit_dt.replace(tzinfo=timezone.utc)
+                except Exception:
+                    exit_dt = now_utc
+
+                if exit_dt.date() == today_utc:
+                    parsed_today.append((exit_dt, d))
+                elif not self._deals_bootstrapped or bootstrap:
+                    self._processed_closed_tickets.add(ticket_id)
+
+            parsed_today.sort(key=lambda item: item[0])
+            newly_synced: List[Dict[str, Any]] = []
+
+            if not self._deals_bootstrapped or bootstrap:
+                state_map = self._load_governor_state()
+                acc_entry = state_map.get(primary_acc_id)
+                day_start_utc = datetime(today_utc.year, today_utc.month, today_utc.day, 0, 0, 0, tzinfo=timezone.utc)
+
+                if isinstance(acc_entry, dict) and acc_entry.get("date") == str(today_utc):
+                    try:
+                        session_start_dt = datetime.fromisoformat(str(acc_entry["session_start_ts"]))
+                        if session_start_dt.tzinfo is None:
+                            session_start_dt = session_start_dt.replace(tzinfo=timezone.utc)
+                    except Exception:
+                        session_start_dt = day_start_utc
+                    inferred_start_bal = round(max(1.0, float(acc_entry.get("starting_balance") or cur_balance)), 2)
+                elif isinstance(acc_entry, dict) and acc_entry.get("date") != str(today_utc):
+                    # Clean UTC day rollover for an already-governed account
+                    session_start_dt = day_start_utc
+                    active_pnl = round(sum(float(item[1].get("pnl", 0.0)) for item in parsed_today), 2)
+                    inferred_start_bal = round(max(1.0, cur_balance - active_pnl), 2)
+                    state_map[primary_acc_id] = {
+                        "date": str(today_utc),
+                        "session_start_ts": session_start_dt.isoformat(),
+                        "starting_balance": inferred_start_bal,
+                    }
+                    self._save_governor_state(state_map)
+                else:
+                    # First-time onboarding of upgraded governor on this account
+                    raw_today_pnl = round(sum(float(item[1].get("pnl", 0.0)) for item in parsed_today), 2)
+                    if raw_today_pnl < 0:
+                        # Anchor clean capital baseline from current live balance and skip pre-upgrade legacy losses
+                        session_start_dt = now_utc
+                        inferred_start_bal = round(max(1.0, cur_balance), 2)
+                    else:
+                        session_start_dt = day_start_utc
+                        inferred_start_bal = round(max(1.0, cur_balance - raw_today_pnl), 2)
+                    state_map[primary_acc_id] = {
+                        "date": str(today_utc),
+                        "session_start_ts": session_start_dt.isoformat(),
+                        "starting_balance": inferred_start_bal,
+                    }
+                    self._save_governor_state(state_map)
+
+                self.risk_engine.current_day = today_utc
+                self.risk_engine.daily_starting_equity = inferred_start_bal
+                self.risk_engine.daily_pnl = 0.0
+                self.risk_engine.daily_profitable_trades = 0
+                self.risk_engine.is_daily_profit_locked = False
+                self.risk_engine.consecutive_losses = 0
+                self.risk_engine.cooldown_until = None
+
+                session = multi_account_governor.get_or_register_account(
+                    primary_acc_id,
+                    current_balance=inferred_start_bal,
+                    current_date=today_utc
+                )
+                session.current_date = today_utc
+                session.starting_balance = inferred_start_bal
+                session.current_balance = inferred_start_bal
+                session.closing_balance = None
+                session.daily_profitable_trades = 0
+                session.daily_losing_trades = 0
+                session.daily_total_trades = 0
+                session.daily_realized_pnl = 0.0
+                session.is_daily_locked = False
+                session.lock_reason = None
+                session.last_trade_exit_time = None
+                session.last_loss_exit_time = None
+
+                for exit_dt, d in parsed_today:
+                    t_id = int(d["ticket"])
+                    self._processed_closed_tickets.add(t_id)
+                    if exit_dt < session_start_dt:
+                        continue
+                    pnl = float(d.get("pnl", 0.0))
+                    self.risk_engine.update_account_metrics(cur_equity, trade_pnl=pnl, current_time=exit_dt)
+                    multi_account_governor.record_account_trade(
+                        primary_acc_id,
+                        pnl=pnl,
+                        current_date=today_utc,
+                        exit_time=exit_dt
+                    )
+                    newly_synced.append(d)
+
+                session.current_balance = round(cur_balance, 2)
+                self._deals_bootstrapped = True
+                self._bootstrapped_day = today_utc
+                return newly_synced
+
+            for exit_dt, d in parsed_today:
+                t_id = int(d["ticket"])
+                if t_id in self._processed_closed_tickets:
+                    continue
+                self._processed_closed_tickets.add(t_id)
+                pnl = float(d.get("pnl", 0.0))
+                self.risk_engine.update_account_metrics(cur_equity, trade_pnl=pnl, current_time=exit_dt)
+                multi_account_governor.record_account_trade(
+                    primary_acc_id,
+                    pnl=pnl,
+                    new_balance=cur_balance,
+                    current_date=exit_dt.date(),
+                    exit_time=exit_dt
+                )
+                newly_synced.append(d)
+                self.broadcast({
+                    "type": "BROKER_DEAL_SYNCED",
+                    "deal": d,
+                    "daily_pnl": round(self.risk_engine.daily_pnl, 2),
+                    "timestamp": now_utc.isoformat()
+                })
+
+            return newly_synced
+        except Exception as e:
+            logger.debug(f"Broker closed-deal sync note: {e}")
+            return []
 
     def prime_initial_state(self) -> None:
         """Prime latest_market_state with live broker quote and sync risk engine metrics."""
@@ -337,6 +523,10 @@ class TradingCoordinator:
             if tick.bid > 0 and tick.ask > 0:
                 self.manage_open_positions(tick.bid, tick.ask)
 
+        # Reconcile closed MT5 deals before evaluating risk or new setups
+        if settings.trading_mode == TradingMode.LIVE and adapter is self.mt5_adapter:
+            self.sync_broker_closed_deals(bootstrap=False)
+
         # 1. Update Market State
         open_positions = adapter.get_open_positions()
         news_status, _, _ = news_engine.check_news_status(datetime.now(timezone.utc))
@@ -387,11 +577,20 @@ class TradingCoordinator:
 
         if self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
             acc_info = adapter.get_account_info()
-            primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "15295453").strip()
+            primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "1200533810").strip()
             equity = acc_info.get("equity") or 50.0
+            req_entry = self.latest_fused_signal.entry
+            raw_sl = self.latest_fused_signal.stop_loss
+            raw_tp = self.latest_fused_signal.take_profit
+            point_sz = settings.contract.point_size
 
             # 5a. Primary connection execution
-            can_trade_primary, primary_reason = multi_account_governor.can_account_trade(primary_acc_id, equity)
+            eval_now = self.latest_market_state.timestamp if self.latest_market_state else datetime.now(timezone.utc)
+            can_trade_primary, primary_reason = multi_account_governor.can_account_trade(
+                primary_acc_id,
+                equity,
+                now=eval_now
+            )
             if can_trade_primary:
                 risk_decision = self.risk_engine.evaluate(
                     signal=self.latest_fused_signal,
@@ -403,21 +602,27 @@ class TradingCoordinator:
                 )
 
                 if risk_decision.approved and risk_decision.lot_size > 0:
-                    # Enforce physical maximum stop-loss distance ($1.50 cap) and minimum 2.0:1 R:R target
-                    req_entry = self.latest_fused_signal.entry
-                    raw_sl = self.latest_fused_signal.stop_loss
-                    raw_tp = self.latest_fused_signal.take_profit
-                    point_sz = settings.contract.point_size
-                    max_pts = 150.0
+                    # Enforce physical maximum stop-loss distance ($2.00 structural cap), Green-Day Profit Floor, and >= 2.0:1 R:R
+                    max_pts = 200.0
+
+                    primary_session = multi_account_governor.get_or_register_account(primary_acc_id, current_balance=equity)
+                    safe_risk_cap_usd = primary_session.get_max_safe_risk_usd()
+                    if safe_risk_cap_usd is not None and risk_decision.lot_size > 0:
+                        per_pt_usd = risk_decision.lot_size * settings.contract.contract_size * point_sz
+                        if per_pt_usd > 0:
+                            shield_max_pts = max(80.0, round(safe_risk_cap_usd / per_pt_usd, 1))
+                            max_pts = min(max_pts, shield_max_pts)
 
                     if self.latest_fused_signal.side == OrderSide.BUY:
                         min_sl = round(req_entry - (max_pts * point_sz), 2)
-                        effective_sl = max(raw_sl, min_sl) if raw_sl > 0 else min_sl
+                        max_valid_sl = round(req_entry - (20.0 * point_sz), 2)
+                        effective_sl = min(max(raw_sl, min_sl), max_valid_sl) if raw_sl > 0 else min_sl
                         sl_dist = abs(req_entry - effective_sl)
                         effective_tp = max(raw_tp, round(req_entry + (sl_dist * 2.0), 2))
                     else:
                         max_sl = round(req_entry + (max_pts * point_sz), 2)
-                        effective_sl = min(raw_sl, max_sl) if raw_sl > 0 else max_sl
+                        min_valid_sl = round(req_entry + (20.0 * point_sz), 2)
+                        effective_sl = max(min(raw_sl, max_sl), min_valid_sl) if raw_sl > 0 else max_sl
                         sl_dist = abs(req_entry - effective_sl)
                         effective_tp = min(raw_tp, round(req_entry - (sl_dist * 2.0), 2))
 
@@ -460,7 +665,7 @@ class TradingCoordinator:
                     t_equity = float(trader.get("equity") or 100.0)
 
                     # Multi-Account Risk Governor evaluation for this trader
-                    can_t_trade, t_reason = multi_account_governor.can_account_trade(t_acc_id, t_equity)
+                    can_t_trade, t_reason = multi_account_governor.can_account_trade(t_acc_id, t_equity, now=eval_now)
                     if not can_t_trade:
                         logger.info(f"Account #{t_acc_id} skipped: {t_reason}")
                         continue
@@ -477,16 +682,26 @@ class TradingCoordinator:
 
                     if t_decision.approved and t_decision.lot_size > 0:
                         t_tier = settings.risk.get_tier_parameters(t_equity)
-                        t_max_pts = t_tier.get("max_stop_points", 150.0)
+                        t_max_pts = float(t_tier.get("max_stop_points", 150.0))
+
+                        t_session = multi_account_governor.get_or_register_account(t_acc_id, current_balance=t_equity)
+                        t_safe_cap = t_session.get_max_safe_risk_usd()
+                        if t_safe_cap is not None and t_decision.lot_size > 0:
+                            t_per_pt = t_decision.lot_size * settings.contract.contract_size * point_sz
+                            if t_per_pt > 0:
+                                t_shield_pts = max(80.0, round(t_safe_cap / t_per_pt, 1))
+                                t_max_pts = min(t_max_pts, t_shield_pts)
 
                         if self.latest_fused_signal.side == OrderSide.BUY:
                             t_min_sl = round(req_entry - (t_max_pts * point_sz), 2)
-                            t_sl = max(raw_sl, t_min_sl) if raw_sl > 0 else t_min_sl
+                            t_max_valid_sl = round(req_entry - (20.0 * point_sz), 2)
+                            t_sl = min(max(raw_sl, t_min_sl), t_max_valid_sl) if raw_sl > 0 else t_min_sl
                             t_dist = abs(req_entry - t_sl)
                             t_tp = max(raw_tp, round(req_entry + (t_dist * 2.0), 2))
                         else:
                             t_max_sl = round(req_entry + (t_max_pts * point_sz), 2)
-                            t_sl = min(raw_sl, t_max_sl) if raw_sl > 0 else t_max_sl
+                            t_min_valid_sl = round(req_entry + (20.0 * point_sz), 2)
+                            t_sl = max(min(raw_sl, t_max_sl), t_min_valid_sl) if raw_sl > 0 else t_max_sl
                             t_dist = abs(req_entry - t_sl)
                             t_tp = min(raw_tp, round(req_entry - (t_dist * 2.0), 2))
 

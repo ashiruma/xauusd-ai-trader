@@ -60,28 +60,31 @@ export default function TerminalAccountStatus() {
 
   const config = {
     connected: {
-      dotColor: '#10B981',
-      textColor: '#10B981',
-      label: 'Gateway Connected',
-      detail: `JustMarkets MT5 (${brokerSymbol})`,
-      bg: 'rgba(16, 185, 129, 0.08)',
-      border: 'rgba(16, 185, 129, 0.25)',
+      dotColor: '#18C784',
+      textColor: '#18C784',
+      label: 'Gateway Online',
+      shortMeta: brokerSymbol,
+      detail: `Connected to JustMarkets MT5 (${brokerSymbol})`,
+      bg: 'rgba(24, 199, 132, 0.10)',
+      border: 'rgba(24, 199, 132, 0.28)',
     },
     reconnecting: {
-      dotColor: '#F59E0B',
-      textColor: '#F59E0B',
-      label: 'Reconnecting...',
-      detail: 'Establishing secure MT5 bridge',
-      bg: 'rgba(245, 158, 11, 0.08)',
-      border: 'rgba(245, 158, 11, 0.25)',
+      dotColor: '#E9B85D',
+      textColor: '#E9B85D',
+      label: 'Reconnecting',
+      shortMeta: null,
+      detail: 'Establishing secure JustMarkets MT5 bridge',
+      bg: 'rgba(233, 184, 93, 0.10)',
+      border: 'rgba(233, 184, 93, 0.28)',
     },
     disconnected: {
-      dotColor: '#EF4444',
-      textColor: '#EF4444',
-      label: 'Gateway Disconnected',
-      detail: 'Local MT5 bridge is offline',
-      bg: 'rgba(239, 68, 68, 0.08)',
-      border: 'rgba(239, 68, 68, 0.25)',
+      dotColor: '#F06B70',
+      textColor: '#F06B70',
+      label: 'Gateway Offline',
+      shortMeta: null,
+      detail: 'MT5 broker bridge is currently offline',
+      bg: 'rgba(240, 107, 112, 0.10)',
+      border: 'rgba(240, 107, 112, 0.28)',
     },
   }[status];
 
@@ -89,24 +92,47 @@ export default function TerminalAccountStatus() {
     <div
       role="status"
       aria-live="polite"
+      title={config.detail}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        padding: '5px 12px',
+        gap: '8px',
+        height: '34px',
+        padding: '0 12px',
         borderRadius: '6px',
         background: config.bg,
         border: `1px solid ${config.border}`,
-        fontSize: '12px',
+        fontSize: '12.5px',
+        fontFamily: 'var(--font-sans)',
+        whiteSpace: 'nowrap',
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-        <span style={{ fontWeight: 700, color: config.textColor, letterSpacing: '0.2px' }}>
-          {config.label}
+      <span
+        aria-hidden="true"
+        style={{
+          width: '7px',
+          height: '7px',
+          borderRadius: '50%',
+          backgroundColor: config.dotColor,
+          flexShrink: 0,
+        }}
+      />
+      <span style={{ fontWeight: 600, color: config.textColor }}>
+        {config.label}
+      </span>
+      {config.shortMeta && (
+        <span
+          style={{
+            fontSize: '11.5px',
+            fontFamily: 'var(--font-mono, monospace)',
+            color: 'var(--text-secondary)',
+            paddingLeft: '6px',
+            borderLeft: '1px solid var(--border-default)',
+          }}
+        >
+          {config.shortMeta}
         </span>
-        <span style={{ fontSize: '10.5px', color: 'var(--text-muted, #94A3B8)' }}>
-          {config.detail}
-        </span>
-      </div>
+      )}
     </div>
   );
 }

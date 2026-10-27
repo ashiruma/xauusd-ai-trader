@@ -48,6 +48,8 @@ class AccountDailySession:
         
         self.is_daily_locked: bool = False
         self.lock_reason: Optional[str] = None
+        self.last_trade_exit_time: Optional[datetime] = None
+        self.last_loss_exit_time: Optional[datetime] = None
         self.history: List[Dict[str, Any]] = []
 
     def rollover_if_new_day(self, current_balance: float, current_date: Optional[date] = None) -> bool:
@@ -76,23 +78,58 @@ class AccountDailySession:
             self.daily_realized_pnl = 0.0
             self.is_daily_locked = False
             self.lock_reason = None
+            self.last_trade_exit_time = None
+            self.last_loss_exit_time = None
             return True
         return False
 
-    def can_open_trade(self) -> Tuple[bool, str]:
+    def get_max_safe_risk_usd(self) -> Optional[float]:
+        """
+        Green-Day Capital Shield: Once meaningful daily profit (>= $2.00) is banked,
+        protect at least 40% of realized daily gains so a single subsequent stop-out
+        can never erase the day's profit and turn a green day red.
+        """
+        if not getattr(settings.risk, "enforce_positive_daily_closing_balance", True):
+            return None
+        if self.daily_realized_pnl >= 2.00:
+            protected_floor_usd = max(0.50, round(self.daily_realized_pnl * 0.40, 2))
+            return max(1.00, round(self.daily_realized_pnl - protected_floor_usd, 2))
+        return None
+
+    def can_open_trade(self, now: Optional[datetime] = None) -> Tuple[bool, str]:
         """Verify whether this account is eligible to open a new trade today."""
         max_winning_trades = getattr(settings.risk, "max_daily_profitable_trades", 5)
 
         if self.is_daily_locked:
             return False, self.lock_reason or "Account trading locked for today."
 
-        if self.daily_profitable_trades >= max_winning_trades:
+        enforce_positive = getattr(settings.risk, "enforce_positive_daily_closing_balance", True)
+        is_positive_day = (self.current_balance > self.starting_balance) or (not enforce_positive)
+        if self.daily_profitable_trades >= max_winning_trades and is_positive_day:
             self.is_daily_locked = True
             self.lock_reason = (
                 f"Daily profit goal reached: 5 profitable trades secured ({self.daily_profitable_trades}/{max_winning_trades}). "
                 f"Trading locked to preserve positive closing balance (${self.current_balance:.2f} > ${self.starting_balance:.2f})."
             )
             return False, self.lock_reason
+
+        # Post-loss stabilization cooldown (15 minutes) & post-exit anti-whipsaw breather (90 seconds)
+        eval_now = now or datetime.now(timezone.utc)
+        if eval_now.tzinfo is None:
+            eval_now = eval_now.replace(tzinfo=timezone.utc)
+        if self.last_loss_exit_time is not None:
+            loss_ts = self.last_loss_exit_time if self.last_loss_exit_time.tzinfo is not None else self.last_loss_exit_time.replace(tzinfo=timezone.utc)
+            since_loss = (eval_now - loss_ts).total_seconds()
+            if 0.0 <= since_loss < 900.0:
+                rem = int(900.0 - since_loss)
+                return False, f"Post-stopout stabilization cooldown active ({rem}s remaining) to prevent rapid re-entry losses."
+
+        if self.last_trade_exit_time is not None:
+            exit_ts = self.last_trade_exit_time if self.last_trade_exit_time.tzinfo is not None else self.last_trade_exit_time.replace(tzinfo=timezone.utc)
+            since_exit = (eval_now - exit_ts).total_seconds()
+            if 0.0 <= since_exit < 90.0:
+                rem = int(90.0 - since_exit)
+                return False, f"Post-trade anti-whipsaw breather active ({rem}s remaining)."
 
         # Daily loss circuit breaker check
         max_daily_loss_pct = getattr(settings.risk, "max_daily_loss_pct", 3.0)
@@ -210,10 +247,19 @@ class AccountDailySession:
         )
         return accelerated_risk, cushion_dollar_cap, "ACCELERATED", reason
 
-    def record_trade_completion(self, pnl: float, new_balance: Optional[float] = None) -> Dict[str, Any]:
+    def record_trade_completion(
+        self,
+        pnl: float,
+        new_balance: Optional[float] = None,
+        exit_time: Optional[datetime] = None
+    ) -> Dict[str, Any]:
         """Record trade result, update profitable trade counter, and enforce closing balance rules."""
         self.daily_total_trades += 1
         self.daily_realized_pnl = round(self.daily_realized_pnl + pnl, 2)
+        if exit_time is not None:
+            self.last_trade_exit_time = exit_time
+            if pnl < 0:
+                self.last_loss_exit_time = exit_time
         
         if new_balance is not None and new_balance > 0:
             self.current_balance = round(float(new_balance), 2)
@@ -233,8 +279,9 @@ class AccountDailySession:
                 f"Balance: ${self.current_balance:.2f} (Start: ${self.starting_balance:.2f})"
             )
             
-            # Check if 5 profitable trades reached
-            if self.daily_profitable_trades >= max_winning_trades:
+            # Check if 5 profitable trades reached with net positive closing balance
+            enforce_positive = getattr(settings.risk, "enforce_positive_daily_closing_balance", True)
+            if self.daily_profitable_trades >= max_winning_trades and (self.current_balance > self.starting_balance or not enforce_positive):
                 self.is_daily_locked = True
                 self.closing_balance = self.current_balance
                 self.lock_reason = (
@@ -329,11 +376,12 @@ class MultiAccountGovernor:
         self,
         account_id: str,
         current_balance: Optional[float] = None,
-        current_date: Optional[date] = None
+        current_date: Optional[date] = None,
+        now: Optional[datetime] = None
     ) -> Tuple[bool, str]:
         """Check if an individual trader account is authorized to place another trade today."""
         session = self.get_or_register_account(account_id, current_balance or 100.0, current_date=current_date)
-        return session.can_open_trade()
+        return session.can_open_trade(now=now)
 
     def get_account_risk_tier(
         self,
@@ -354,11 +402,12 @@ class MultiAccountGovernor:
         account_id: str,
         pnl: float,
         new_balance: Optional[float] = None,
-        current_date: Optional[date] = None
+        current_date: Optional[date] = None,
+        exit_time: Optional[datetime] = None
     ) -> Dict[str, Any]:
         """Record trade execution outcome for an account."""
         session = self.get_or_register_account(account_id, current_date=current_date)
-        return session.record_trade_completion(pnl=pnl, new_balance=new_balance)
+        return session.record_trade_completion(pnl=pnl, new_balance=new_balance, exit_time=exit_time)
 
     def get_active_trader_summaries(self) -> List[Dict[str, Any]]:
         """Returns the real-time status of all managed trader accounts."""

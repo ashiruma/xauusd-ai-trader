@@ -1,0 +1,1275 @@
+/* ==========================================================================
+   Velarion Institutional Trading Terminal — Scoped Presentation System
+   Palette, Typography, Spacing (4px grid), Responsive Layout & Accessibility
+   ========================================================================== */
+
+.terminalRoot {
+  /* Institutional Dark-Green Design Tokens (Default for Terminal & Dark Mode) */
+  --term-bg-main: #07130F;
+  --term-bg-secondary: #0B1C16;
+  --term-bg-card: #0E2119;
+  --term-bg-elevated: #12271E;
+  --term-green-primary: #00B981;
+  --term-green-secondary: #168A60;
+  --term-text-primary: #E7F0EB;
+  --term-text-secondary: #A1B5AA;
+  --term-text-muted: #72877B;
+  --term-border: #203C30;
+  --term-border-subtle: rgba(32, 60, 48, 0.72);
+  --term-gold: #D6B46A;
+  --term-positive: #18C784;
+  --term-negative: #F06B70;
+  --term-warning: #E9B85D;
+
+  /* Tinted Status Surfaces (Restrained, Zero Neon Glow) */
+  --term-positive-bg: rgba(24, 199, 132, 0.10);
+  --term-positive-border: rgba(24, 199, 132, 0.28);
+  --term-negative-bg: rgba(240, 107, 112, 0.10);
+  --term-negative-border: rgba(240, 107, 112, 0.28);
+  --term-warning-bg: rgba(233, 184, 93, 0.10);
+  --term-warning-border: rgba(233, 184, 93, 0.28);
+  --term-gold-bg: rgba(214, 180, 106, 0.10);
+  --term-gold-border: rgba(214, 180, 106, 0.28);
+  --term-neutral-bg: rgba(161, 181, 170, 0.08);
+  --term-neutral-border: rgba(161, 181, 170, 0.20);
+
+  /* Typography Families */
+  --term-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --term-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii & Spacing (4px increments) */
+  --term-radius-sm: 6px;
+  --term-radius-md: 8px;
+  --term-radius-lg: 10px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 100%;
+  color: var(--term-text-primary);
+  font-family: var(--term-font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+/* Harmonious Eye-Comfort Light Mode Support when explicitly toggled or on light Member Overview */
+:global(html[data-theme="light"]) .terminalRoot,
+:global(html:not([data-theme="dark"]) body:not(:has(.terminal-workspace-wrapper))) .terminalRoot {
+  --term-bg-main: #F6F8F5;
+  --term-bg-secondary: #EEF3EC;
+  --term-bg-card: #FFFFFF;
+  --term-bg-elevated: #F2F6F0;
+  --term-green-primary: #0D8A63;
+  --term-green-secondary: #146C4E;
+  --term-text-primary: #112920;
+  --term-text-secondary: #3F594D;
+  --term-text-muted: #647D71;
+  --term-border: #D4E0D8;
+  --term-border-subtle: #E3ECE6;
+  --term-gold: #8F6B24;
+  --term-positive: #0D8A5A;
+  --term-negative: #C83A40;
+  --term-warning: #A66E14;
+
+  --term-positive-bg: rgba(13, 138, 90, 0.08);
+  --term-positive-border: rgba(13, 138, 90, 0.25);
+  --term-negative-bg: rgba(200, 58, 64, 0.08);
+  --term-negative-border: rgba(200, 58, 64, 0.25);
+  --term-warning-bg: rgba(166, 110, 20, 0.08);
+  --term-warning-border: rgba(166, 110, 20, 0.25);
+  --term-gold-bg: rgba(143, 107, 36, 0.08);
+  --term-gold-border: rgba(143, 107, 36, 0.25);
+  --term-neutral-bg: rgba(63, 89, 77, 0.06);
+  --term-neutral-border: rgba(63, 89, 77, 0.18);
+}
+
+/* Numeric & Technical Alignment Utilities */
+.monoTech {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+.tabularNums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.textPositive {
+  color: var(--term-positive);
+}
+
+.textNegative {
+  color: var(--term-negative);
+}
+
+.textWarning {
+  color: var(--term-warning);
+}
+
+.textGold {
+  color: var(--term-gold);
+}
+
+.textMuted {
+  color: var(--term-text-muted);
+}
+
+.textSecondary {
+  color: var(--term-text-secondary);
+}
+
+/* ==========================================================================
+   1. MAIN ACCOUNT OVERVIEW CARD (Section 4B)
+   ========================================================================== */
+
+.accountOverviewCard {
+  background-color: var(--term-bg-card);
+  border: 1px solid var(--term-border);
+  border-radius: var(--term-radius-lg);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.accountHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--term-border-subtle);
+  flex-wrap: wrap;
+}
+
+.brokerIdentityGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brokerIconBox {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--term-radius-md);
+  background-color: var(--term-bg-elevated);
+  border: 1px solid var(--term-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--term-gold);
+  flex-shrink: 0;
+}
+
+.brokerTitleStack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brokerTitleLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.brokerName {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--term-text-primary);
+  letter-spacing: -0.01em;
+}
+
+.accountIdBadge {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--term-gold);
+  background-color: var(--term-gold-bg);
+  border: 1px solid var(--term-gold-border);
+  padding: 2px 8px;
+  border-radius: var(--term-radius-sm);
+}
+
+.brokerSubtitle {
+  font-size: 12px;
+  color: var(--term-text-muted);
+}
+
+.gatewayStatusCluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--term-radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.badgePositive {
+  background-color: var(--term-positive-bg);
+  border: 1px solid var(--term-positive-border);
+  color: var(--term-positive);
+}
+
+.badgeNegative {
+  background-color: var(--term-negative-bg);
+  border: 1px solid var(--term-negative-border);
+  color: var(--term-negative);
+}
+
+.badgeWarning {
+  background-color: var(--term-warning-bg);
+  border: 1px solid var(--term-warning-border);
+  color: var(--term-warning);
+}
+
+.badgeGold {
+  background-color: var(--term-gold-bg);
+  border: 1px solid var(--term-gold-border);
+  color: var(--term-gold);
+}
+
+.badgeNeutral {
+  background-color: var(--term-neutral-bg);
+  border: 1px solid var(--term-neutral-border);
+  color: var(--term-text-secondary);
+}
+
+.syncTimestamp {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  color: var(--term-text-muted);
+  padding-left: 4px;
+}
+
+/* Account Overview Metrics Grid — Clean 6-Column Aligned Layout */
+.accountMetricsGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.metricCell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--term-border-subtle);
+}
+
+.metricCell:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+.metricLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--term-text-secondary);
+  line-height: 1.3;
+}
+
+/* Major Balance & Equity Figures: 24-28px SemiBold */
+.metricMajorValue {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--term-text-primary);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.metricSecondaryValue {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--term-text-primary);
+}
+
+.metricSubtext {
+  font-size: 11.5px;
+  color: var(--term-text-muted);
+  line-height: 1.3;
+}
+
+.quoteRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.quoteSeparator {
+  color: var(--term-text-muted);
+  font-weight: 400;
+}
+
+.spreadTag {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--term-gold);
+  background-color: var(--term-gold-bg);
+  border: 1px solid var(--term-gold-border);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.periodDualStack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.periodDualRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.periodDualLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--term-text-muted);
+}
+
+.periodDualVal {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   2. STATUS & INTELLIGENCE CARDS (Section 4C)
+   ========================================================================== */
+
+.intelligenceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.intelCard {
+  background-color: var(--term-bg-card);
+  border: 1px solid var(--term-border);
+  border-radius: var(--term-radius-lg);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.intelCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.intelCardTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--term-text-primary);
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.intelPrimaryArea {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.signalHeadlineRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.signalHeadline {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.signalConfidence {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--term-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.intelDescription {
+  font-size: 12.5px;
+  color: var(--term-text-secondary);
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Active Setup Thesis Parameters Grid */
+.setupLevelsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--term-bg-secondary);
+  border: 1px solid var(--term-border-subtle);
+  border-radius: var(--term-radius-md);
+}
+
+.setupLevelItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setupLevelLabel {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--term-text-muted);
+}
+
+.setupLevelVal {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--term-text-primary);
+}
+
+.engineMetaRow {
+  font-size: 12px;
+  color: var(--term-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.engineMetaStrong {
+  color: var(--term-text-secondary);
+  font-weight: 500;
+}
+
+/* Fleet Automation Governor Body */
+.governorSpecsList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding: 10px 12px;
+  background-color: var(--term-bg-secondary);
+  border: 1px solid var(--term-border-subtle);
+  border-radius: var(--term-radius-md);
+}
+
+.governorSpecItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.governorSpecLabel {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--term-text-muted);
+}
+
+.governorSpecVal {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--term-text-primary);
+}
+
+.governorFooterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.mt5PermText {
+  font-size: 12px;
+  color: var(--term-text-secondary);
+}
+
+.fleetToggleBtn {
+  height: 34px;
+  padding: 0 14px;
+  font-family: var(--term-font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: var(--term-radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease;
+  white-space: nowrap;
+}
+
+.fleetTogglePause {
+  background-color: var(--term-negative-bg);
+  border: 1px solid var(--term-negative-border);
+  color: var(--term-negative);
+}
+
+.fleetTogglePause:hover:not(:disabled) {
+  background-color: rgba(240, 107, 112, 0.18);
+}
+
+.fleetToggleArm {
+  background-color: var(--term-positive-bg);
+  border: 1px solid var(--term-positive-border);
+  color: var(--term-positive);
+}
+
+.fleetToggleArm:hover:not(:disabled) {
+  background-color: rgba(24, 199, 132, 0.18);
+}
+
+.fleetToggleBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Action Notice Banner */
+.actionNoticeBanner {
+  background-color: var(--term-bg-elevated);
+  border: 1px solid var(--term-gold-border);
+  border-radius: var(--term-radius-md);
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--term-gold);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ==========================================================================
+   3. TRADINGVIEW WORKBENCH CONTAINER (Section 4D — Chart Strictly Protected)
+   ========================================================================== */
+
+.workbenchContainer {
+  background-color: var(--term-bg-card);
+  border: 1px solid var(--term-border);
+  border-radius: var(--term-radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.workbenchFullscreen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 999999;
+  background-color: var(--term-bg-main);
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  border: none;
+  overflow: hidden;
+}
+
+.workbenchToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background-color: var(--term-bg-secondary);
+  border-bottom: 1px solid var(--term-border);
+  flex-wrap: wrap;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.workbenchGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.workbenchTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--term-text-primary);
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.workbenchDivider {
+  height: 18px;
+  width: 1px;
+  background-color: var(--term-border);
+  flex-shrink: 0;
+}
+
+.segmentedGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  background-color: var(--term-bg-main);
+  border: 1px solid var(--term-border);
+  border-radius: var(--term-radius-sm);
+  flex-wrap: wrap;
+}
+
+.segmentBtn {
+  height: 28px;
+  padding: 0 10px;
+  font-family: var(--term-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--term-text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  white-space: nowrap;
+}
+
+.segmentBtnMono {
+  font-family: var(--term-font-mono);
+  font-size: 11.5px;
+  padding: 0 8px;
+}
+
+.segmentBtn:hover {
+  color: var(--term-text-primary);
+  background-color: var(--term-bg-elevated);
+}
+
+.segmentBtnActive {
+  color: var(--term-text-primary);
+  background-color: var(--term-bg-elevated);
+  border-color: var(--term-green-secondary);
+  font-weight: 600;
+}
+
+.toolbarActionBtn {
+  height: 32px;
+  padding: 0 12px;
+  font-family: var(--term-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  border-radius: var(--term-radius-sm);
+  border: 1px solid var(--term-border);
+  background-color: var(--term-bg-elevated);
+  color: var(--term-text-primary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  white-space: nowrap;
+}
+
+.toolbarActionBtn:hover {
+  border-color: var(--term-green-secondary);
+  color: var(--term-text-primary);
+}
+
+.toolbarActionFullscreenExit {
+  background-color: var(--term-negative-bg);
+  border-color: var(--term-negative-border);
+  color: var(--term-negative);
+}
+
+.toolbarActionPrimary {
+  background-color: rgba(0, 185, 129, 0.12);
+  border-color: rgba(0, 185, 129, 0.35);
+  color: var(--term-green-primary);
+  font-weight: 600;
+}
+
+.toolbarActionPrimary:hover {
+  background-color: rgba(0, 185, 129, 0.20);
+  border-color: var(--term-green-primary);
+  color: var(--term-green-primary);
+}
+
+/* ==========================================================================
+   4. TRADING SUMMARY BAR (Section 4E)
+   ========================================================================== */
+
+.tradingSummaryBar {
+  background-color: var(--term-bg-card);
+  border: 1px solid var(--term-border);
+  border-radius: var(--term-radius-lg);
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.summaryMetricsRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, auto));
+  gap: 24px;
+  align-items: center;
+  flex: 1;
+}
+
+.summaryItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 20px;
+  border-right: 1px solid var(--term-border-subtle);
+}
+
+.summaryItem:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+.summaryIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--term-radius-sm);
+  background-color: var(--term-bg-secondary);
+  border: 1px solid var(--term-border-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--term-text-secondary);
+  flex-shrink: 0;
+}
+
+.summaryTextStack {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.summaryLabel {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--term-text-muted);
+}
+
+.summaryVal {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--term-text-primary);
+}
+
+.summaryActionsGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   5. STRUCTURED TRADE BLOTTER (Positions, History, Signals, Risk Governor)
+   ========================================================================== */
+
+.blotterCard {
+  background-color: var(--term-bg-card);
+  border: 1px solid var(--term-border);
+  border-radius: var(--term-radius-lg);
+  overflow: hidden;
+}
+
+.tabBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background-color: var(--term-bg-secondary);
+  border-bottom: 1px solid var(--term-border);
+  padding: 0 16px;
+  overflow-x: auto;
+}
+
+.tabBtn {
+  padding: 14px 16px;
+  font-family: var(--term-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--term-text-secondary);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.tabBtn:hover {
+  color: var(--term-text-primary);
+}
+
+.tabBtnActive {
+  color: var(--term-text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--term-green-primary);
+}
+
+.tabCountPill {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: var(--term-bg-elevated);
+  border: 1px solid var(--term-border);
+  color: var(--term-text-secondary);
+}
+
+.tabCountActive {
+  background-color: var(--term-positive-bg);
+  border-color: var(--term-positive-border);
+  color: var(--term-positive);
+}
+
+.tabCountGold {
+  background-color: var(--term-gold-bg);
+  border-color: var(--term-gold-border);
+  color: var(--term-gold);
+}
+
+.blotterBody {
+  padding: 20px 24px;
+}
+
+.emptyState {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--term-text-muted);
+  font-size: 13.5px;
+}
+
+.tableScroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.dataTable thead tr {
+  border-bottom: 1px solid var(--term-border);
+}
+
+.dataTable th {
+  padding: 10px 12px;
+  font-family: var(--term-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--term-text-muted);
+  white-space: nowrap;
+}
+
+.dataTable tbody tr {
+  border-bottom: 1px solid var(--term-border-subtle);
+  transition: background-color 150ms ease;
+}
+
+.dataTable tbody tr:last-child {
+  border-bottom: none;
+}
+
+.dataTable tbody tr:hover {
+  background-color: rgba(18, 39, 30, 0.45);
+}
+
+:global(html[data-theme="light"]) .dataTable tbody tr:hover {
+  background-color: rgba(238, 243, 236, 0.65);
+}
+
+.dataTable td {
+  padding: 12px;
+  color: var(--term-text-primary);
+  vertical-align: middle;
+}
+
+.alignRight {
+  text-align: right !important;
+}
+
+.alignCenter {
+  text-align: center !important;
+}
+
+.sideBadgeBuy,
+.sideBadgeSell {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.sideBadgeBuy {
+  background-color: var(--term-positive-bg);
+  border: 1px solid var(--term-positive-border);
+  color: var(--term-positive);
+}
+
+.sideBadgeSell {
+  background-color: var(--term-negative-bg);
+  border: 1px solid var(--term-negative-border);
+  color: var(--term-negative);
+}
+
+.closeMarketBtn {
+  height: 28px;
+  padding: 0 10px;
+  font-family: var(--term-font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 4px;
+  background-color: var(--term-negative-bg);
+  border: 1px solid var(--term-negative-border);
+  color: var(--term-negative);
+  cursor: pointer;
+  transition: background-color 150ms ease, opacity 150ms ease;
+  white-space: nowrap;
+}
+
+.closeMarketBtn:hover:not(:disabled) {
+  background-color: rgba(240, 107, 112, 0.20);
+}
+
+.closeMarketBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Closed History Header & Audited Totals Grid */
+.journalHeaderBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background-color: var(--term-bg-secondary);
+  border: 1px solid var(--term-border-subtle);
+  border-radius: var(--term-radius-md);
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.journalTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.journalTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--term-text-primary);
+}
+
+.totalsPanel {
+  margin-top: 20px;
+  padding: 20px;
+  background-color: var(--term-bg-secondary);
+  border: 1px solid var(--term-border);
+  border-radius: var(--term-radius-md);
+}
+
+.totalsPanelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--term-border-subtle);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.totalsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.totalMetricCard {
+  padding: 16px;
+  background-color: var(--term-bg-card);
+  border: 1px solid var(--term-border-subtle);
+  border-radius: var(--term-radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.totalMetricTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.totalMetricName {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--term-text-secondary);
+}
+
+.totalMetricMeta {
+  font-size: 11.5px;
+  color: var(--term-text-muted);
+}
+
+.totalMetricFigure {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Risk Governor Tab Cards */
+.governorTabGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.governorInfoCard {
+  padding: 20px;
+  background-color: var(--term-bg-secondary);
+  border: 1px solid var(--term-border);
+  border-radius: var(--term-radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.governorInfoLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--term-text-muted);
+}
+
+.governorInfoTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--term-text-primary);
+}
+
+.governorInfoDesc {
+  font-size: 12.5px;
+  color: var(--term-text-secondary);
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* Keyboard Focus Accessibility */
+.terminalRoot button:focus-visible,
+.terminalRoot a:focus-visible {
+  outline: 2px solid var(--term-green-primary);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   6. RESPONSIVE BREAKPOINTS (Desktop -> Laptop -> Tablet -> Mobile)
+   ========================================================================== */
+
+@media (max-width: 1360px) {
+  .accountMetricsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 20px;
+  }
+
+  .metricCell:nth-child(3n) {
+    border-right: none;
+    padding-right: 0;
+  }
+
+  .summaryMetricsRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .summaryItem:nth-child(2n) {
+    border-right: none;
+    padding-right: 0;
+  }
+
+  .governorTabGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1080px) {
+  .intelligenceGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .totalsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .accountOverviewCard,
+  .intelCard,
+  .blotterBody {
+    padding: 16px;
+  }
+
+  .accountMetricsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .metricCell,
+  .metricCell:nth-child(3n) {
+    border-right: none;
+    padding-right: 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--term-border-subtle);
+  }
+
+  .metricCell:nth-last-child(-n + 2) {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .metricMajorValue {
+    font-size: 22px;
+  }
+
+  .workbenchToolbar {
+    padding: 10px 14px;
+  }
+
+  .tradingSummaryBar {
+    padding: 14px 16px;
+  }
+
+  .summaryMetricsRow {
+    grid-template-columns: 1fr;
+    width: 100%;
+    gap: 12px;
+  }
+
+  .summaryItem {
+    border-right: none;
+    padding-right: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--term-border-subtle);
+  }
+
+  .summaryItem:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .totalsGrid,
+  .governorTabGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .accountMetricsGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .metricCell,
+  .metricCell:nth-last-child(-n + 2) {
+    border-bottom: 1px solid var(--term-border-subtle);
+    padding-bottom: 12px;
+  }
+
+  .metricCell:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .setupLevelsGrid,
+  .governorSpecsList {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Reduced Motion Preference */
+@media (prefers-reduced-motion: reduce) {
+  .terminalRoot *,
+  .terminalRoot *::before,
+  .terminalRoot *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
