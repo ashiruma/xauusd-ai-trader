@@ -11,7 +11,10 @@ Write-Host "====================================================================
 Write-Host " VELARION XAUUSD - STARTING LIVE VPS ENGINE & CLOUD BRIDGE" -ForegroundColor Cyan
 Write-Host "======================================================================" -ForegroundColor Cyan
 
-# 1. Resolve root workspace directory
+# 1. Disable Windows Console QuickEdit mode to prevent mouse clicks from freezing execution
+Set-ItemProperty -Path "HKCU:\Console" -Name "QuickEdit" -Value 0 -ErrorAction SilentlyContinue
+
+# 2. Resolve root workspace directory
 $root = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "..\api"))) {
     (Get-Item $PSScriptRoot).Parent.FullName
 } elseif ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "api"))) {
@@ -23,6 +26,23 @@ $root = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "..\api"))) {
 }
 Set-Location $root
 Write-Host "Workspace Root: $root" -ForegroundColor Gray
+
+# Load environment keys from .env or vps.env if not set in process
+foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
+    $envPath = Join-Path $root $envFileName
+    if (Test-Path $envPath) {
+        Get-Content $envPath -ErrorAction SilentlyContinue | ForEach-Object {
+            $line = $_.Trim()
+            if ($line -and -not $line.StartsWith('#') -and $line -match '^([^=]+)=(.*)$') {
+                $k = $matches[1].Trim()
+                $v = $matches[2].Trim()
+                if ($k -in @("VELARION_INTERNAL_API_KEY", "ADMIN_MASTER_SECRET", "VELARION_PLATFORM_URL") -and -not [Environment]::GetEnvironmentVariable($k, "Process")) {
+                    [Environment]::SetEnvironmentVariable($k, $v, "Process")
+                }
+            }
+        }
+    }
+}
 
 # 2. Kill any stale Python processes on port 8000
 Write-Host "`n[1/4] Clearing any stale processes on Port 8000..." -ForegroundColor Yellow
@@ -37,7 +57,12 @@ if ($connections) {
 # 3. Auto-sync latest api/app.py and execution/mt5_adapter.py
 if (Get-Command git -ErrorAction SilentlyContinue) {
     Write-Host " -> Pulling latest changes from repository..." -ForegroundColor Cyan
-    try { git pull origin main } catch { Write-Host " -> Git pull skipped" -ForegroundColor Gray }
+    try {
+        git stash 2>$null
+        git pull origin main --no-rebase
+    } catch {
+        Write-Host " -> Git pull skipped or using local branch" -ForegroundColor Gray
+    }
 } else {
     Write-Host " -> Git not detected on PATH. Syncing latest engine modules from GitHub..." -ForegroundColor Cyan
     try {

@@ -2,6 +2,9 @@
 setlocal enabledelayedexpansion
 title Velarion Markets - Live MT5 Trading Daemon
 
+:: 0. Disable Windows Console QuickEdit mode to prevent accidental mouse clicks from freezing execution
+reg add HKCU\Console /v QuickEdit /t REG_DWORD /d 0 /f >nul 2>&1
+
 cd /d "%~dp0..\.."
 
 echo ======================================================================
@@ -12,7 +15,18 @@ echo Current Working Directory: %CD%
 :: 1. Ensure logs directory exists
 if not exist "logs" mkdir "logs"
 
-:: 2. Check if MetaTrader 5 Terminal is Running
+:: 2. Auto-sync latest code from git if available
+where git >nul 2>&1
+if %ERRORLEVEL% equ 0 (
+    echo [INFO] Syncing latest updates from git origin main...
+    git pull origin main
+)
+
+:: 3. Clear any stale process listening on Port 8000
+echo [INFO] Ensuring Port 8000 is clear...
+powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }" >nul 2>&1
+
+:: 4. Check if MetaTrader 5 Terminal is Running
 echo Checking MetaTrader 5 process (terminal64.exe)...
 tasklist /fi "imagename eq terminal64.exe" | find /i "terminal64.exe" >nul
 if errorlevel 1 (
@@ -33,7 +47,7 @@ if errorlevel 1 (
     echo [OK] MetaTrader 5 terminal process is running.
 )
 
-:: 3. Select Python Interpreter (.venv or system)
+:: 5. Select Python Interpreter (.venv or system)
 set "PYTHON_EXE=python"
 if exist ".venv\Scripts\python.exe" (
     set "PYTHON_EXE=.venv\Scripts\python.exe"
@@ -42,12 +56,16 @@ if exist ".venv\Scripts\python.exe" (
     echo [INFO] Using system python interpreter.
 )
 
-:: 4. Resilient Crash-Recovery Loop
+:: 6. Resilient Crash-Recovery Loop
 :DAEMON_LOOP
 echo.
 echo [%DATE% %TIME%] Starting Uvicorn FastAPI Server on port 8000...
 echo Logging output to logs\daemon.log...
+echo NOTE: QuickEdit is disabled. If text selection freezes console, press ESC.
 echo.
+
+:: Clear port again right before launch in case previous instance lingered
+powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }" >nul 2>&1
 
 "%PYTHON_EXE%" -m uvicorn api.app:app --host 127.0.0.1 --port 8000 >> "logs\daemon.log" 2>&1
 
