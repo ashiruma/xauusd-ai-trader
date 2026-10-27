@@ -111,78 +111,88 @@ def test_school_progress_sequential_completion(client):
     """Updating completed lessons updates database and returns truthful state."""
     storage = DatabaseStorage()
     account_id = f"81{int(time.time()) % 100000:05d}"
-    storage.register_user(
-        full_name="Test Student",
-        email=f"student_{account_id}@test.com",
-        justmarkets_account_id=account_id
-    )
+    try:
+        storage.register_user(
+            full_name="Test Student",
+            email=f"student_{account_id}@test.com",
+            justmarkets_account_id=account_id
+        )
 
-    # Complete lesson 1
-    res1 = client.post("/api/school/progress/update", json={
-        "account_id": account_id,
-        "completed_lessons": [1],
-        "school_completed": False
-    })
-    assert res1.status_code == 200
-    assert res1.json()["completed_lessons"] == [1]
+        # Complete lesson 1
+        res1 = client.post("/api/school/progress/update", json={
+            "account_id": account_id,
+            "completed_lessons": [1],
+            "school_completed": False
+        })
+        assert res1.status_code == 200
+        assert res1.json()["completed_lessons"] == [1]
 
-    # Verify query
-    res_get = client.get(f"/api/school/progress?account_id={account_id}")
-    assert res_get.status_code == 200
-    assert res_get.json()["completed_lessons"] == [1]
-    assert res_get.json()["school_completed"] is False
+        # Verify query
+        res_get = client.get(f"/api/school/progress?account_id={account_id}")
+        assert res_get.status_code == 200
+        assert res_get.json()["completed_lessons"] == [1]
+        assert res_get.json()["school_completed"] is False
+    finally:
+        with storage.get_connection() as conn:
+            conn.cursor().execute("DELETE FROM users WHERE justmarkets_account_id = ?", (account_id,))
+            conn.commit()
 
 
 def test_school_quiz_failure_resets_progress_and_hides_answers():
     """On quiz failure, user completed lessons reset to [] and correct answers are not revealed."""
     storage = DatabaseStorage()
     account_id = f"82{int(time.time()) % 100000:05d}"
-    storage.register_user(
-        full_name="Quiz Candidate",
-        email=f"candidate_{account_id}@test.com",
-        justmarkets_account_id=account_id
-    )
+    try:
+        storage.register_user(
+            full_name="Quiz Candidate",
+            email=f"candidate_{account_id}@test.com",
+            justmarkets_account_id=account_id
+        )
 
-    # Initially user had completed lessons 1 and 2
-    storage.update_user_school_progress(account_id, [1, 2], False)
-    progress_before = storage.get_user_school_progress(account_id)
-    assert progress_before["completed_lessons"] == [1, 2]
+        # Initially user had completed lessons 1 and 2
+        storage.update_user_school_progress(account_id, [1, 2], False)
+        progress_before = storage.get_user_school_progress(account_id)
+        assert progress_before["completed_lessons"] == [1, 2]
 
-    # Simulate server-side quiz grading function
-    def grade_quiz(submitted_answers: dict, answer_key: dict) -> dict:
-        passed = True
-        for q_id, correct_ans in answer_key.items():
-            if submitted_answers.get(q_id) != correct_ans:
-                passed = False
-                break
-        
-        if not passed:
-            # Wipe progress back to Lesson 1 in storage
-            storage.update_user_school_progress(account_id, [], False)
-            return {
-                "passed": False,
-                "score": 0,
-                "message": "Assessment criteria not met. School progress has been reset to Lesson 1.",
-                # Correct answers must NOT be leaked
-                "correct_answers": None,
-                "failed_questions": None,
-                "completed_lessons": []
-            }
-        
-        return {"passed": True}
+        # Simulate server-side quiz grading function
+        def grade_quiz(submitted_answers: dict, answer_key: dict) -> dict:
+            passed = True
+            for q_id, correct_ans in answer_key.items():
+                if submitted_answers.get(q_id) != correct_ans:
+                    passed = False
+                    break
+            
+            if not passed:
+                # Wipe progress back to Lesson 1 in storage
+                storage.update_user_school_progress(account_id, [], False)
+                return {
+                    "passed": False,
+                    "score": 0,
+                    "message": "Assessment criteria not met. School progress has been reset to Lesson 1.",
+                    # Correct answers must NOT be leaked
+                    "correct_answers": None,
+                    "failed_questions": None,
+                    "completed_lessons": []
+                }
+            
+            return {"passed": True}
 
-    answer_key = {"q1": "B", "q2": "C"}
-    failed_submission = {"q1": "A", "q2": "C"}  # q1 wrong
+        answer_key = {"q1": "B", "q2": "C"}
+        failed_submission = {"q1": "A", "q2": "C"}  # q1 wrong
 
-    result = grade_quiz(failed_submission, answer_key)
-    assert result["passed"] is False
-    assert result["correct_answers"] is None
-    assert result["failed_questions"] is None
+        result = grade_quiz(failed_submission, answer_key)
+        assert result["passed"] is False
+        assert result["correct_answers"] is None
+        assert result["failed_questions"] is None
 
-    # Verify storage was wiped clean
-    progress_after = storage.get_user_school_progress(account_id)
-    assert progress_after["completed_lessons"] == []
-    assert progress_after["school_completed"] is False
+        # Verify storage was wiped clean
+        progress_after = storage.get_user_school_progress(account_id)
+        assert progress_after["completed_lessons"] == []
+        assert progress_after["school_completed"] is False
+    finally:
+        with storage.get_connection() as conn:
+            conn.cursor().execute("DELETE FROM users WHERE justmarkets_account_id = ?", (account_id,))
+            conn.commit()
 
 
 # =============================================================================

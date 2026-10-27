@@ -8,6 +8,8 @@ interface AccountsClientDeskProps {
   isInitiallyLinked: boolean;
   isOwner: boolean;
   userEmail: string;
+  isInitiallyFunded?: boolean;
+  initialEnvironment?: 'DEMO' | 'LIVE' | string;
 }
 
 export default function AccountsClientDesk({
@@ -15,10 +17,13 @@ export default function AccountsClientDesk({
   isInitiallyLinked,
   isOwner,
   userEmail,
+  isInitiallyFunded,
+  initialEnvironment,
 }: AccountsClientDeskProps) {
+  const isGraduated = Boolean(isInitiallyFunded || initialEnvironment === 'LIVE');
   const [accountId, setAccountId] = useState(currentAccountId ? currentAccountId.replace(/\D/g, '') : '');
-  const [server, setServer] = useState('JustMarkets-Demo3');
-  const [environment, setEnvironment] = useState<'DEMO' | 'LIVE'>('DEMO');
+  const [server, setServer] = useState(isGraduated ? 'JustMarkets-Live' : 'JustMarkets-Demo3');
+  const [environment, setEnvironment] = useState<'DEMO' | 'LIVE'>(isGraduated ? 'LIVE' : 'DEMO');
   const [investorPassword, setInvestorPassword] = useState('');
   const [isLinked, setIsLinked] = useState(isInitiallyLinked);
   const [loading, setLoading] = useState(false);
@@ -295,7 +300,7 @@ export default function AccountsClientDesk({
               </label>
               <input
                 type="text"
-                placeholder="e.g. 1200533810"
+                placeholder="e.g. 15295453"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value.replace(/\D/g, ''))}
                 required

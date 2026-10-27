@@ -21,6 +21,7 @@ export default async function AccountsPage() {
   let profileMt5Id: string | null = null;
   let isApproved = false;
   let isAdmin = false;
+  let isFunded = false;
 
   try {
     const supabase = await createClient();
@@ -29,13 +30,14 @@ export default async function AccountsPage() {
       supabaseUser = data.user;
       const { data: profile } = await supabase
         .from('profiles')
-        .select('status, is_admin, mt5_account_id')
+        .select('status, is_admin, mt5_account_id, is_funded')
         .eq('id', data.user.id)
         .maybeSingle();
 
       profileMt5Id = profile?.mt5_account_id || null;
       isApproved = profile?.status === 'approved' || Boolean(profile?.is_admin);
       isAdmin = Boolean(profile?.is_admin);
+      isFunded = Boolean(profile?.is_funded) || isAdmin;
     }
   } catch {
     // Supabase fallback
@@ -70,8 +72,8 @@ export default async function AccountsPage() {
     <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
       <MemberNav
         accountId={accountId || 'UNLINKED'}
-        environment="DEMO"
-        automationStatus={session?.tradingActivated ? 'ACTIVE_DEMO' : 'OFF'}
+        environment={isFunded ? 'LIVE' : 'DEMO'}
+        automationStatus={session?.tradingActivated ? (isFunded ? 'ACTIVE_LIVE' : 'ACTIVE_DEMO') : 'OFF'}
       />
 
       <main style={{ maxWidth: '1080px', margin: '0 auto', padding: '32px 24px 64px' }}>
@@ -93,6 +95,8 @@ export default async function AccountsPage() {
           isInitiallyLinked={isLinked}
           isOwner={isOwner}
           userEmail={supabaseUser?.email || session?.email || (isOwner ? 'coordinator@velarion.internal' : '')}
+          isInitiallyFunded={isFunded}
+          initialEnvironment={isFunded ? 'LIVE' : 'DEMO'}
         />
       </main>
     </div>

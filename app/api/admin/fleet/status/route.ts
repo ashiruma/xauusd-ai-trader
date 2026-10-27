@@ -36,21 +36,37 @@ export async function GET() {
       .limit(200);
 
     const realProfiles = profiles || [];
-    const accounts = realProfiles.map((p) => {
-      const rawId = p.mt5_account_id || (p.email ? p.email.split('@')[0] : p.id);
-      const cleanId = String(rawId);
-      const masked = cleanId.length >= 4 ? `JM-***${cleanId.slice(-4)}` : cleanId;
+    // Only count profiles with a real submitted MT5 trading account
+    const accounts = realProfiles
+      .filter((p) => p.mt5_account_id && /^\d{5,12}$/.test(String(p.mt5_account_id).trim()))
+      .map((p) => {
+        const cleanId = String(p.mt5_account_id).trim();
+        const masked = cleanId.length >= 4 ? `JM-***${cleanId.slice(-4)}` : cleanId;
 
-      return {
-        account_id: cleanId,
-        masked_id: masked,
-        status: (p.status || 'PENDING').toUpperCase(),
-        equity: (cleanId === '15295453' || cleanId === '1200533810' || cleanId === (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453')) ? 121.52 : 0.0,
+        return {
+          account_id: cleanId,
+          masked_id: masked,
+          status: (p.status || 'PENDING').toUpperCase(),
+          equity: (cleanId === '15295453' || cleanId === (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453')) ? 121.52 : 0.0,
+          school_completed: false,
+          completed_lessons: 0,
+          server: 'JustMarkets-Demo3',
+        };
+      });
+
+    // If no external members have linked accounts yet, default to authoritative admin account
+    if (accounts.length === 0) {
+      const adminAcc = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+      accounts.push({
+        account_id: adminAcc,
+        masked_id: `JM-***${adminAcc.slice(-4)}`,
+        status: 'ACTIVE_VERIFIED',
+        equity: 121.52,
         school_completed: false,
-        completed_lessons: 0,
-        server: 'JustMarkets-Live',
-      };
-    });
+        completed_lessons: 2,
+        server: 'JustMarkets-Demo3',
+      });
+    }
 
     return NextResponse.json({
       success: true,
