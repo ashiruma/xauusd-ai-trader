@@ -51,6 +51,19 @@ interface BackendTradingDashboardProps {
   isAdmin?: boolean;
 }
 
+const isDeadTunnelUrl = (url?: string | null): boolean => {
+  if (!url || typeof url !== 'string') return true;
+  const trimmed = url.trim().toLowerCase();
+  const deadFragments = [
+    'salvador-ecological-quarters-islamic',
+    'labs-per-mortgage-spa',
+    'jaxen-postaxial-latia',
+    'campus-strings-counted-assumed',
+    'frost-buses-virtual-how',
+  ];
+  return deadFragments.some(frag => trimmed.includes(frag));
+};
+
 export default function BackendTradingDashboard({ isAdmin = false }: BackendTradingDashboardProps) {
   const [status, setStatus] = useState<BackendStatus | null>(null);
   const [fleet, setFleet] = useState<FleetData | null>(null);
@@ -83,16 +96,11 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
     const t0 = performance.now();
     try {
       const storedUrl = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
-      const isDeadUrl = storedUrl && (
-        storedUrl.includes('salvador-ecological-quarters-islamic') ||
-        storedUrl.includes('labs-per-mortgage-spa') ||
-        storedUrl.includes('jaxen-postaxial-latia')
-      );
-      if (isDeadUrl && typeof window !== 'undefined') {
+      if (isDeadTunnelUrl(storedUrl) && typeof window !== 'undefined') {
         localStorage.removeItem('velarion_tunnel_url');
       }
       const reqHeaders: Record<string, string> = {};
-      if (storedUrl && !isDeadUrl) {
+      if (storedUrl && !isDeadTunnelUrl(storedUrl)) {
         reqHeaders['x-velarion-tunnel-url'] = storedUrl;
       }
 
@@ -114,6 +122,13 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
       if (heartbeatRes && heartbeatRes.ok) {
         const hb = await heartbeatRes.json();
         setHeartbeatData(hb);
+        if (hb.is_online && hb.heartbeat?.tunnel_url && !isDeadTunnelUrl(hb.heartbeat.tunnel_url)) {
+          const liveTunnel = hb.heartbeat.tunnel_url.trim().replace(/\/$/, '');
+          setTunnelUrl(liveTunnel);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('velarion_tunnel_url', liveTunnel);
+          }
+        }
       }
 
       if (statusData || quoteData) {
@@ -160,6 +175,12 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
   }, []);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('velarion_tunnel_url');
+      if (isDeadTunnelUrl(saved)) {
+        localStorage.removeItem('velarion_tunnel_url');
+      }
+    }
     if (!isAdmin) return;
     fetch('/api/bridge/register')
       .then((r) => {
@@ -167,7 +188,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
         return r.json();
       })
       .then((d) => {
-        if (d.activeUrl) {
+        if (d.activeUrl && !isDeadTunnelUrl(d.activeUrl)) {
           localStorage.setItem('velarion_tunnel_url', d.activeUrl);
           setTunnelUrl(d.activeUrl);
           setTunnelInput(d.activeUrl);
@@ -175,7 +196,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
       })
       .catch(() => {
         const saved = localStorage.getItem('velarion_tunnel_url');
-        if (saved && !saved.includes('salvador-') && !saved.includes('labs-') && !saved.includes('jaxen-')) {
+        if (saved && !isDeadTunnelUrl(saved)) {
           setTunnelUrl(saved);
           setTunnelInput(saved);
         }
@@ -393,13 +414,31 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
                 {isTestingResend ? "Dispatching..." : "Test Resend Email"}
               </button>
               {!isEditingTunnel ? (
-                <button
-                  onClick={() => setIsEditingTunnel(true)}
-                  className={styles.btnGhostMode}
-                  style={{ padding: "6px 12px", fontSize: "11px", fontWeight: 600 }}
-                >
-                  Change Gateway URL
-                </button>
+                <>
+                  <button
+                    onClick={() => setIsEditingTunnel(true)}
+                    className={styles.btnGhostMode}
+                    style={{ padding: "6px 12px", fontSize: "11px", fontWeight: 600 }}
+                  >
+                    Change Gateway URL
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (typeof window !== 'undefined') {
+                        localStorage.removeItem('velarion_tunnel_url');
+                      }
+                      setTunnelUrl('');
+                      setTunnelInput('https://api.velarion.co.ke');
+                      setActionNotice('Gateway cache cleared. Auto-detecting live VPS bridge...');
+                      syncTelemetry();
+                    }}
+                    className={styles.btnGhostMode}
+                    style={{ padding: "6px 10px", fontSize: "11px", color: "var(--text-muted)" }}
+                    title="Clear cached tunnel and resync with live VPS node"
+                  >
+                    Reset Cache
+                  </button>
+                </>
               ) : (
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                   <input

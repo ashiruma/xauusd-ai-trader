@@ -14,6 +14,7 @@ import random
 import re
 import secrets
 import time
+from pathlib import Path
 from typing import Dict, Any, Optional, List
 from fastapi import FastAPI, HTTPException, Body, WebSocket, WebSocketDisconnect, Request, Depends
 from fastapi.encoders import jsonable_encoder
@@ -35,6 +36,44 @@ logger = logging.getLogger(__name__)
 
 # Unique ephemeral nonce generated per engine launch to authenticate heartbeats and status
 BRIDGE_INSTANCE_NONCE = secrets.token_hex(32)
+
+_CURRENT_ACTIVE_TUNNEL: Optional[str] = None
+
+
+def get_current_tunnel_url() -> Optional[str]:
+    """Resolve active public tunnel URL from in-memory cache, env, or active_tunnel.txt."""
+    global _CURRENT_ACTIVE_TUNNEL
+    if _CURRENT_ACTIVE_TUNNEL and _CURRENT_ACTIVE_TUNNEL.strip():
+        return _CURRENT_ACTIVE_TUNNEL.strip().rstrip("/")
+    tunnel_val = os.environ.get("VELARION_TUNNEL_URL")
+    if tunnel_val and tunnel_val.strip():
+        _CURRENT_ACTIVE_TUNNEL = tunnel_val.strip().rstrip("/")
+        return _CURRENT_ACTIVE_TUNNEL
+    try:
+        data_dir = Path(__file__).resolve().parent.parent / "data"
+        tunnel_file = data_dir / "active_tunnel.txt"
+        if tunnel_file.exists():
+            content = tunnel_file.read_text(encoding="utf-8").strip()
+            if content.startswith("https://"):
+                _CURRENT_ACTIVE_TUNNEL = content.rstrip("/")
+                return _CURRENT_ACTIVE_TUNNEL
+    except Exception:
+        pass
+    return None
+
+
+def set_current_tunnel_url(url: str):
+    """Update active tunnel URL across in-memory cache, env var, and disk persistence."""
+    global _CURRENT_ACTIVE_TUNNEL
+    cleaned = url.strip().rstrip("/")
+    _CURRENT_ACTIVE_TUNNEL = cleaned
+    os.environ["VELARION_TUNNEL_URL"] = cleaned
+    try:
+        data_dir = Path(__file__).resolve().parent.parent / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        (data_dir / "active_tunnel.txt").write_text(cleaned, encoding="utf-8")
+    except Exception as e:
+        logger.debug(f"Failed to persist active_tunnel.txt: {e}")
 
 
 def verify_internal_api_key(request: Request):
@@ -132,7 +171,7 @@ async def _vps_remote_heartbeat_loop():
                         server_name = getattr(info, "server", server_name)
 
             uptime = int(time.time() - start_time)
-            tunnel_endpoint = os.environ.get("VELARION_TUNNEL_URL")
+            tunnel_endpoint = get_current_tunnel_url()
             payload_data = {
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "status": "ONLINE",
@@ -1609,7 +1648,7 @@ async def get_live_status():
             except Exception as e:
                 logger.debug(f"Account info fetch error: {e}")
 
-    tunnel_val = os.environ.get("VELARION_TUNNEL_URL")
+    tunnel_val = get_current_tunnel_url()
     return {
         "running": live_trader.is_running,
         "trading_mode": settings.trading_mode.value,
@@ -1620,6 +1659,18 @@ async def get_live_status():
         "bridge_nonce": BRIDGE_INSTANCE_NONCE,
         "tunnel_url": tunnel_val.strip().rstrip("/") if (tunnel_val and tunnel_val.strip()) else None,
     }
+
+
+class SetTunnelPayload(BaseModel):
+    tunnel_url: str
+
+
+@app.post("/api/admin/set-tunnel", dependencies=[Depends(verify_internal_api_key)])
+async def set_tunnel_endpoint(req: SetTunnelPayload):
+    if not req.tunnel_url or not req.tunnel_url.startswith("https://"):
+        raise HTTPException(status_code=400, detail="Valid HTTPS tunnel URL required")
+    set_current_tunnel_url(req.tunnel_url)
+    return {"success": True, "tunnel_url": req.tunnel_url.strip().rstrip("/")}
 
 
 @app.get("/api/algo-trading/status")

@@ -189,8 +189,6 @@ if (Test-Path $caddyExe) {
         $caddyProc = Get-Process -Name "caddy" -ErrorAction SilentlyContinue
         if ($caddyProc) {
             Write-Host " -> Caddy reverse proxy ACTIVE in background (PID: $($caddyProc.Id))." -ForegroundColor Green
-            # Once Caddy is verified running, cloudflared can be stopped
-            Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         } else {
             Start-Process $caddyExe -ArgumentList "run --config `"$caddyfilePath`"" -WorkingDirectory $root -WindowStyle Minimized
             Write-Host " -> Caddy reverse proxy started." -ForegroundColor Green
@@ -232,9 +230,11 @@ try {
     $response = Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $body -ContentType "application/json" -Headers $headers -TimeoutSec 10
     if ($response.success) {
         Write-Host "SUCCESS: velarion.co.ke registered https://api.velarion.co.ke as active gateway!" -ForegroundColor Green
+        # Once external verification succeeds, stop cloudflared
+        Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     }
 } catch {
-    Write-Host "Auto-register note: $_ (DNS record must be active for SSL verification)" -ForegroundColor Yellow
+    Write-Host "Auto-register note: $_ (DNS record & AWS Security Group must allow port 80/443 for verification)" -ForegroundColor Yellow
 }
 
 Write-Host "`n======================================================================" -ForegroundColor Cyan
@@ -242,16 +242,22 @@ Write-Host " VELARION PERMANENT GATEWAY SETUP COMPLETE" -ForegroundColor Cyan
 Write-Host "======================================================================" -ForegroundColor Cyan
 Write-Host " Detected VPS Public IPv4: $publicIp" -ForegroundColor Green
 Write-Host ""
-Write-Host " REQUIRED ACTION: ADD CLOUDOON DNS RECORD" -ForegroundColor Yellow
-Write-Host " 1. Open your Cloudoon cPanel or DNS Zone Editor for velarion.co.ke" -ForegroundColor White
-Write-Host " 2. Add an A Record:" -ForegroundColor White
+Write-Host " 1. CLOUDOON DNS RECORD:" -ForegroundColor Yellow
+Write-Host "    Open your Cloudoon cPanel or DNS Zone Editor for velarion.co.ke" -ForegroundColor White
+Write-Host "    Add an A Record:" -ForegroundColor White
 Write-Host "      Type:  A" -ForegroundColor Cyan
 Write-Host "      Name:  api" -ForegroundColor Cyan
 Write-Host "      Value: $publicIp" -ForegroundColor Cyan
 Write-Host "      TTL:   300 (or default)" -ForegroundColor Cyan
 Write-Host ""
-Write-Host " Once this record points to $publicIp, Caddy will automatically issue" -ForegroundColor White
-Write-Host " and maintain free Let's Encrypt SSL certificates for:" -ForegroundColor White
-Write-Host "   https://api.velarion.co.ke" -ForegroundColor Green
-Write-Host " The gateway address is now 100% permanent and will never change again!" -ForegroundColor Green
+Write-Host " 2. AWS EC2 SECURITY GROUP (CRITICAL IF HOSTED ON AWS EC2):" -ForegroundColor Yellow
+Write-Host "    AWS EC2 blocks all inbound web traffic (ports 80 & 443) by default." -ForegroundColor White
+Write-Host "    In AWS Console -> EC2 -> Instances -> Select VPS -> Security -> Security Group:" -ForegroundColor White
+Write-Host "    Click 'Edit inbound rules' -> Add Rule:" -ForegroundColor White
+Write-Host "      Rule 1: Type: HTTP  | Port: 80  | Source: Anywhere-IPv4 (0.0.0.0/0)" -ForegroundColor Cyan
+Write-Host "      Rule 2: Type: HTTPS | Port: 443 | Source: Anywhere-IPv4 (0.0.0.0/0)" -ForegroundColor Cyan
+Write-Host "    Click 'Save rules'." -ForegroundColor White
+Write-Host ""
+Write-Host " Once both are set, Caddy will automatically issue and renew free Let's Encrypt" -ForegroundColor White
+Write-Host " SSL certificates for https://api.velarion.co.ke permanently!" -ForegroundColor Green
 Write-Host "======================================================================" -ForegroundColor Cyan

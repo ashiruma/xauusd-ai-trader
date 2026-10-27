@@ -18,6 +18,7 @@ const STALE_TUNNEL_FRAGMENTS = [
   'salvador-ecological-quarters-islamic',
   'labs-per-mortgage-spa',
   'jaxen-postaxial-latia',
+  'campus-strings-counted-assumed',
 ];
 
 function isUsableTunnelUrl(candidate?: string | null): boolean {
@@ -55,7 +56,20 @@ export function updateActiveTunnelUrl(newUrl: string) {
 }
 
 export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any } | null): string {
-  // 1. Check incoming request header and cookie if passed
+  // 1. Authoritative: Live VPS heartbeat reporting an online tunnel takes highest precedence
+  const hbStatus = getVpsHeartbeatStatus();
+  if (hbStatus.is_online && hbStatus.heartbeat?.tunnel_url && isUsableTunnelUrl(hbStatus.heartbeat.tunnel_url)) {
+    const cleaned = hbStatus.heartbeat.tunnel_url.trim().replace(/\/$/, '');
+    globalThis.__velarion_active_tunnel_url = cleaned;
+    return cleaned;
+  }
+
+  // 2. Check dynamic runtime tunnel registered by bridge API (/api/bridge/register)
+  if (globalThis.__velarion_active_tunnel_url && isUsableTunnelUrl(globalThis.__velarion_active_tunnel_url)) {
+    return globalThis.__velarion_active_tunnel_url;
+  }
+
+  // 3. Check incoming request header and cookie if passed (fallback if VPS heartbeat not active in this worker instance)
   if (req) {
     let headerUrl: string | null = null;
     let cookieUrl: string | null = null;
@@ -88,22 +102,10 @@ export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any
     }
   }
 
-  // 2. Check dynamic runtime tunnel registered by bridge or live heartbeat
-  if (globalThis.__velarion_active_tunnel_url && isUsableTunnelUrl(globalThis.__velarion_active_tunnel_url)) {
-    return globalThis.__velarion_active_tunnel_url;
-  }
-
-  const hbStatus = getVpsHeartbeatStatus();
-  if (hbStatus.is_online && hbStatus.heartbeat?.tunnel_url && isUsableTunnelUrl(hbStatus.heartbeat.tunnel_url)) {
-    const cleaned = hbStatus.heartbeat.tunnel_url.trim().replace(/\/$/, '');
-    globalThis.__velarion_active_tunnel_url = cleaned;
-    return cleaned;
-  }
-
-  // 3. Check environment variables
+  // 4. Check environment variables
   let url = process.env.TRADING_API_URL || process.env.NEXT_PUBLIC_TRADING_API_URL;
 
-  // Filter out dead/stale test tunnels and fallback to active Cloudflare tunnel
+  // Filter out dead/stale test tunnels and fallback to active default
   if (!url || !isUsableTunnelUrl(url) || url.includes('ngrok-free.dev')) {
     url = ACTIVE_DEFAULT_TUNNEL_URL;
   }
