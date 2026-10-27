@@ -4,7 +4,7 @@
  */
 
 let dynamicTunnelUrl: string | null = null;
-const ACTIVE_DEFAULT_TUNNEL_URL = 'https://illustrated-outlined-jimmy-belly.trycloudflare.com';
+const ACTIVE_DEFAULT_TUNNEL_URL = 'https://frost-buses-virtual-how.trycloudflare.com';
 
 export function updateActiveTunnelUrl(newUrl: string) {
   if (newUrl && newUrl.startsWith('https://')) {

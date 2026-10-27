@@ -82,7 +82,7 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
-  const initialAccount = (!accountId || accountId === '1200533810') ? defaultAdmin : accountId;
+  const initialAccount = !accountId ? defaultAdmin : accountId;
   const [liveAccountNumber, setLiveAccountNumber] = useState<string>(initialAccount);
   const [brokerGatewayName, setBrokerGatewayName] = useState<string>('JustMarkets Ltd (Raw ECN)');
   const [brokerServer, setBrokerServer] = useState<string | null>(null);
@@ -102,7 +102,7 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
   const [isTogglingAuto, setIsTogglingAuto] = useState<boolean>(false);
   const [isMt5AlgoAllowed, setIsMt5AlgoAllowed] = useState<boolean>(true);
 
-  const displayAccount = (!liveAccountNumber || liveAccountNumber === '1200533810') ? defaultAdmin : liveAccountNumber;
+  const displayAccount = !liveAccountNumber ? defaultAdmin : liveAccountNumber;
   const totalTradesCount = closedTrades.length;
   const winCount = closedTrades.filter((t) => t.pnl > 0).length;
   const computedWinRate = totalTradesCount > 0 ? ((winCount / totalTradesCount) * 100).toFixed(1) : '0.0';
@@ -191,7 +191,7 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
         setIsBridgeConnected(connected);
 
         if (data.accountNumber) {
-          if (data.accountNumber && data.accountNumber !== '1200533810') {
+          if (data.accountNumber) {
             setLiveAccountNumber(data.accountNumber);
           } else {
             setLiveAccountNumber(defaultAdmin);

@@ -29,7 +29,7 @@ export function resolveMt5AccountDisplay(params: {
   const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
 
   const cleanMt5 = params.mt5Account?.trim().replace(/^[#]/, '') || '';
-  if (cleanMt5 && !isUuid(cleanMt5) && cleanMt5 !== 'UNLINKED' && cleanMt5 !== '1200533810') {
+  if (cleanMt5 && !isUuid(cleanMt5) && cleanMt5 !== 'UNLINKED') {
     return {
       display: `#${cleanMt5}`,
       accountNumber: cleanMt5,
@@ -38,7 +38,7 @@ export function resolveMt5AccountDisplay(params: {
   }
 
   const cleanAccount = params.accountId?.trim().replace(/^[#]/, '') || '';
-  if (cleanAccount && !isUuid(cleanAccount) && cleanAccount !== 'UNLINKED' && cleanAccount !== '1200533810') {
+  if (cleanAccount && !isUuid(cleanAccount) && cleanAccount !== 'UNLINKED') {
     return {
       display: `#${cleanAccount}`,
       accountNumber: cleanAccount,

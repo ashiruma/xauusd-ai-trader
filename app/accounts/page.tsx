@@ -67,7 +67,7 @@ export default async function AccountsPage() {
     session?.mt5Account ||
     session?.accountId ||
     (isOwner ? adminAccount : '');
-  const accountId = rawAccountId === '1200533810' ? adminAccount : rawAccountId;
+  const accountId = rawAccountId;
 
   const isLinked = Boolean(profileMt5Id || (session?.accountLinked && accountId));
 

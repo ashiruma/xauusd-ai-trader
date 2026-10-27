@@ -40,7 +40,7 @@ export async function GET(req: Request) {
 
   const rawMt5 = cookieStore.get('velarion_mt5_account')?.value || session?.mt5Account || session?.accountId || null;
   const cleanMt5Candidate = rawMt5 ? rawMt5.replace(/^[#]/, '').trim() : null;
-  let userMt5Account = (cleanMt5Candidate === '1200533810' || cleanMt5Candidate === 'UNLINKED') ? null : cleanMt5Candidate;
+  let userMt5Account = (cleanMt5Candidate === 'UNLINKED') ? null : cleanMt5Candidate;
   if (!userMt5Account && hasSupabaseAuth) {
     try {
       const { createClient } = await import('@/lib/supabase/server');
@@ -49,7 +49,7 @@ export async function GET(req: Request) {
       if (data?.user) {
         const { data: profile } = await supabase.from('profiles').select('mt5_account_id').eq('id', data.user.id).maybeSingle();
         const profId = profile?.mt5_account_id ? profile.mt5_account_id.replace(/^[#]/, '').trim() : null;
-        userMt5Account = (profId === '1200533810' || profId === 'UNLINKED') ? null : profId;
+        userMt5Account = (profId === 'UNLINKED') ? null : profId;
       }
     } catch {
       // Supabase lookup fallback
