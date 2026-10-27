@@ -911,7 +911,7 @@ async def get_current_user_profile(account_id: Optional[str] = None):
         "success": True,
         "user": user,
         "live_account": {
-            "login": acc.get("login", int(acc_id) if acc_id.isdigit() else 1200533810),
+            "login": acc.get("login", int(acc_id) if acc_id.isdigit() else 15295453),
             "balance": live_balance,
             "equity": live_equity,
             "margin_free": acc.get("margin_free", live_equity),
@@ -1260,6 +1260,47 @@ async def get_admin_fleet_status():
         "accounts": sanitized,
         "daily_profit_cap_wins": 5,
         "max_drawdown_limit_pct": 3.0,
+    }
+
+
+class EnrollFleetAccountRequest(BaseModel):
+    account_id: str
+    name: Optional[str] = None
+    equity: Optional[float] = 100.0
+    server: Optional[str] = "JustMarkets-Demo3"
+    email: Optional[str] = None
+
+
+@app.post("/api/admin/fleet/enroll")
+async def enroll_fleet_account(req: EnrollFleetAccountRequest):
+    """Enrolls or updates an onboarded trader account in the Multi-Account Fleet database."""
+    clean_id = req.account_id.strip()
+    if not clean_id or not clean_id.isdigit():
+        raise HTTPException(status_code=400, detail="Invalid account ID. Must be numeric digits.")
+
+    eq = float(req.equity or 100.0)
+    server = req.server or "JustMarkets-Demo3"
+    name = req.name or f"Trader #{clean_id}"
+
+    db.save_or_update_trader_credentials(
+        account_id=clean_id,
+        password="",
+        server=server,
+        equity=eq,
+        email=req.email,
+        full_name=name
+    )
+
+    from risk.multi_account_governor import multi_account_governor
+    multi_account_governor.get_or_register_account(clean_id, current_balance=eq)
+
+    return {
+        "success": True,
+        "message": f"Account #{clean_id} enrolled in autonomous fleet roster.",
+        "account_id": clean_id,
+        "name": name,
+        "equity": eq,
+        "server": server
     }
 
 

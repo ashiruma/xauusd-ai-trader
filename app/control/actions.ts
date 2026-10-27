@@ -10,7 +10,10 @@ export async function setStatus(formData: FormData) {
   const status = String(formData.get('status') ?? '');
   if (!id || !STATUSES.includes(status)) return;
   const supabase = await createClient();
-  await supabase.rpc('admin_set_status', { target: id, new_status: status });
+  const res = await supabase.rpc('admin_set_status', { target: id, new_status: status });
+  if (res.error) {
+    await supabase.from('profiles').update({ status }).eq('id', id);
+  }
   revalidatePath('/control');
 }
 

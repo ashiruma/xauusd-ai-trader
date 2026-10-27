@@ -4,7 +4,7 @@
  */
 
 let dynamicTunnelUrl: string | null = null;
-const ACTIVE_DEFAULT_TUNNEL_URL = 'https://salvador-ecological-quarters-islamic.trycloudflare.com';
+const ACTIVE_DEFAULT_TUNNEL_URL = 'https://illustrated-outlined-jimmy-belly.trycloudflare.com';
 
 export function updateActiveTunnelUrl(newUrl: string) {
   if (newUrl && newUrl.startsWith('https://')) {
@@ -26,7 +26,13 @@ export function getTradingApiBase(req?: Request | { headers?: any } | null): str
       // Ignore header access error
     }
 
-    if (headerUrl && headerUrl.startsWith('https://')) {
+    if (
+      headerUrl &&
+      headerUrl.startsWith('https://') &&
+      !headerUrl.includes('salvador-ecological-quarters-islamic') &&
+      !headerUrl.includes('labs-per-mortgage-spa') &&
+      !headerUrl.includes('jaxen-postaxial-latia')
+    ) {
       return headerUrl.trim().replace(/\/$/, '');
     }
   }
@@ -43,6 +49,7 @@ export function getTradingApiBase(req?: Request | { headers?: any } | null): str
   if (
     !url ||
     url.includes('labs-per-mortgage-spa') ||
+    url.includes('salvador-ecological-quarters-islamic') ||
     url.includes('jaxen-postaxial-latia') ||
     url.includes('ngrok-free.dev') ||
     url === 'http://localhost:8000'

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import SignOutButton from '@/components/SignOutButton';
+import OnboardingAccountForm from '@/components/onboarding/OnboardingAccountForm';
 import styles from './onboarding.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,8 @@ export default async function Onboarding() {
   let authenticated = false;
   let isVerified = false;
   let isAdmin = false;
+  let mt5AccountId: string | null = null;
+  let userEmail: string | null = null;
 
   try {
     const supabase = await createClient();
@@ -18,19 +21,21 @@ export default async function Onboarding() {
 
     if (user) {
       authenticated = true;
+      userEmail = user.email || null;
       const { data: profile } = await supabase
         .from('profiles')
         .select('status, is_admin, mt5_account_id')
         .eq('id', user.id)
         .maybeSingle();
 
+      mt5AccountId = profile?.mt5_account_id || null;
       const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
       const isStaffEmail = user.email ? ADMIN_EMAILS.includes(user.email.toLowerCase()) : false;
       isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
       isVerified = profile?.status === 'approved' || isAdmin;
 
-      // Verified members directly onboard to the Forex School (Academy)
-      if (isVerified) {
+      // Verified members with an account linked directly onboard to the Forex School
+      if (isVerified && mt5AccountId) {
         redirect('/academy');
       }
     }
@@ -41,25 +46,33 @@ export default async function Onboarding() {
     }
   }
 
-  // 1. Authenticated but awaiting admin verification
+  // 1. Authenticated user onboarding
   if (authenticated) {
     return (
       <main className={styles.page}>
         <div style={{ maxWidth: '640px', margin: '40px auto 0' }}>
-          <header className={styles.hero} style={{ textAlign: 'center', paddingBottom: '20px' }}>
+          <header className={styles.hero} style={{ textAlign: 'center', paddingBottom: '16px' }}>
             <div className={styles.eyebrow}>VELARION MARKETS</div>
             <div style={{ marginTop: '16px' }}>
               <span className={styles.badge} style={{ borderColor: 'var(--accent-gold)' }}>
                 <span aria-hidden="true" className={styles.statusDot} style={{ background: 'var(--accent-gold)' }} />
-                AWAITING VERIFICATION
+                {mt5AccountId ? 'ACCOUNT LINKED' : 'ONBOARDING PROTOCOL IN PROGRESS'}
               </span>
             </div>
-            <h1 style={{ fontSize: '32px', margin: '16px 0 10px' }}>Account Under Review</h1>
+            <h1 style={{ fontSize: '32px', margin: '16px 0 10px' }}>
+              {mt5AccountId ? 'Account Verified & Ready' : 'Complete Partner Onboarding'}
+            </h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '15px', lineHeight: 1.6 }}>
-              Your account has been created. An administrator will verify your JustMarkets partner attribution and activate your live trading terminal shortly.
+              {mt5AccountId
+                ? `Your JustMarkets MT5 account #${mt5AccountId} is linked and provisioned for autonomous execution.`
+                : 'Connect your JustMarkets MT5 trading account below to unlock real-time telemetry, quantitative signals, and our 30-lesson structured curriculum.'}
             </p>
           </header>
 
+          {/* Interactive Account Linking Form */}
+          <OnboardingAccountForm initialAccountId={mt5AccountId} userEmail={userEmail} />
+
+          {/* Partner Referral Details Card */}
           <div className={styles.card} style={{ marginTop: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
@@ -85,6 +98,9 @@ export default async function Onboarding() {
           <div style={{ marginTop: '32px', display: 'flex', justifyContent: 'center', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
             <Link href="/academy" className={styles.secondaryAction}>
               Explore Forex Academy &rarr;
+            </Link>
+            <Link href="/accounts" className={styles.secondaryAction}>
+              Account Linking Desk &rarr;
             </Link>
             {isAdmin && (
               <Link href="/control" className={styles.primaryAction} style={{ textDecoration: 'none' }}>

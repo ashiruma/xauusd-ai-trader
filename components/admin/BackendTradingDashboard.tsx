@@ -26,6 +26,7 @@ interface BackendStatus {
   ask?: number | null;
   spread?: string;
   source?: string;
+  master_account?: string;
 }
 
 interface FleetData {
@@ -59,14 +60,28 @@ export default function BackendTradingDashboard() {
   const [tunnelInput, setTunnelInput] = useState<string>('');
   const [isEditingTunnel, setIsEditingTunnel] = useState<boolean>(false);
   const [isSavingTunnel, setIsSavingTunnel] = useState<boolean>(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
+  const [newAccountId, setNewAccountId] = useState<string>('');
+  const [newAccountName, setNewAccountName] = useState<string>('');
+  const [newAccountEquity, setNewAccountEquity] = useState<string>('100.00');
+  const [newAccountServer, setNewAccountServer] = useState<string>('JustMarkets-Demo3');
+  const [isEnrolling, setIsEnrolling] = useState<boolean>(false);
 
   // Synchronize all backend status and telemetry
   const syncTelemetry = useCallback(async () => {
     const t0 = performance.now();
     try {
       const storedUrl = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+      const isDeadUrl = storedUrl && (
+        storedUrl.includes('salvador-ecological-quarters-islamic') ||
+        storedUrl.includes('labs-per-mortgage-spa') ||
+        storedUrl.includes('jaxen-postaxial-latia')
+      );
+      if (isDeadUrl && typeof window !== 'undefined') {
+        localStorage.removeItem('velarion_tunnel_url');
+      }
       const reqHeaders: Record<string, string> = {};
-      if (storedUrl) {
+      if (storedUrl && !isDeadUrl) {
         reqHeaders['x-velarion-tunnel-url'] = storedUrl;
       }
 
@@ -129,21 +144,22 @@ export default function BackendTradingDashboard() {
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem('velarion_tunnel_url');
-    if (saved) {
-      setTunnelUrl(saved);
-      setTunnelInput(saved);
-    } else {
-      fetch('/api/bridge/register')
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.activeUrl) {
-            setTunnelUrl(d.activeUrl);
-            setTunnelInput(d.activeUrl);
-          }
-        })
-        .catch(() => {});
-    }
+    fetch('/api/bridge/register')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.activeUrl) {
+          localStorage.setItem('velarion_tunnel_url', d.activeUrl);
+          setTunnelUrl(d.activeUrl);
+          setTunnelInput(d.activeUrl);
+        }
+      })
+      .catch(() => {
+        const saved = localStorage.getItem('velarion_tunnel_url');
+        if (saved && !saved.includes('salvador-') && !saved.includes('labs-') && !saved.includes('jaxen-')) {
+          setTunnelUrl(saved);
+          setTunnelInput(saved);
+        }
+      });
   }, []);
 
   useEffect(() => {
@@ -428,7 +444,9 @@ export default function BackendTradingDashboard() {
           </div>
           <div className={styles.metricRow}>
             <span className={styles.metricLabel}>Master Account:</span>
-            <span className={`${styles.metricValue} ${styles.metricMono}`}>#1200533810</span>
+            <span className={`${styles.metricValue} ${styles.metricMono}`}>
+              #{status?.master_account || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453'}
+            </span>
           </div>
           <div className={styles.metricRow}>
             <span className={styles.metricLabel}>Active Symbol:</span>

@@ -387,7 +387,7 @@ class TradingCoordinator:
 
         if self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
             acc_info = adapter.get_account_info()
-            primary_acc_id = str(acc_info.get("login") or "1200533810").strip()
+            primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "15295453").strip()
             equity = acc_info.get("equity") or 50.0
 
             # 5a. Primary connection execution
