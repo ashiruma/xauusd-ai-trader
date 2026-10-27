@@ -1,11 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { updateActiveTunnelUrl, getTradingApiBase } from '@/lib/tradingApi';
+import { createClient } from '@/lib/supabase/server';
+import { isStaffAdmin } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+const INTERNAL_API_KEY = process.env.VELARION_INTERNAL_API_KEY || process.env.TRADING_API_KEY || process.env.ADMIN_MASTER_SECRET;
+
+function safeTokenCompare(provided: string, expected?: string): boolean {
+  if (!expected || !provided) return false;
+  const providedBuf = Buffer.from(provided);
+  const expectedBuf = Buffer.from(expected);
+  if (providedBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+}
+
+async function isAuthorizedAdmin(req: NextRequest): Promise<boolean> {
+  const rawAuth = req.headers.get('authorization');
+  const bearerToken = rawAuth ? rawAuth.replace(/^Bearer\s+/i, '').trim() : null;
+  const keyHeader = (req.headers.get('x-velarion-key') || bearerToken)?.trim();
+
+  if (keyHeader && safeTokenCompare(keyHeader, INTERNAL_API_KEY)) {
+    return true;
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return false;
+
+    const { data: me } = await supabase.from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
+    return Boolean(me?.is_admin) || isStaffAdmin(user.email);
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
+    const authorized = await isAuthorizedAdmin(req);
+    if (!authorized) {
+      return NextResponse.json({ success: false, error: 'Unauthorized: Administrator access required.' }, { status: 403 });
+    }
+
     const body = await req.json();
     const { tunnelUrl } = body;
 
@@ -61,6 +100,11 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  const authorized = await isAuthorizedAdmin(req);
+  if (!authorized) {
+    return NextResponse.json({ success: false, error: 'Unauthorized: Administrator access required.' }, { status: 403 });
+  }
+
   return NextResponse.json({
     activeUrl: getTradingApiBase(req),
   });

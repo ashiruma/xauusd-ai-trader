@@ -37,7 +37,7 @@ export default async function AccountsPage() {
       profileMt5Id = profile?.mt5_account_id || null;
       isApproved = profile?.status === 'approved' || Boolean(profile?.is_admin);
       isAdmin = Boolean(profile?.is_admin);
-      isFunded = Boolean(profile?.is_funded) || isAdmin;
+      isFunded = Boolean(profile?.is_funded);
     }
   } catch {
     // Supabase fallback
@@ -46,7 +46,7 @@ export default async function AccountsPage() {
   // 2. Check Legacy / Admin Session
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
-  const adminSecret = process.env.ADMIN_MASTER_SECRET || '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
+  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const isOwner = Boolean(
     (adminSecret && adminToken === adminSecret) ||
@@ -57,6 +57,9 @@ export default async function AccountsPage() {
   if (!supabaseUser && !session && !isOwner) {
     redirect('/login?redirect=/accounts');
   }
+
+  const envCookie = cookieStore.get('velarion_account_env')?.value;
+  const activeEnvironment = envCookie ? (envCookie === 'LIVE' ? 'LIVE' : 'DEMO') : (isFunded ? 'LIVE' : 'DEMO');
 
   const adminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
   const rawAccountId =
@@ -72,8 +75,8 @@ export default async function AccountsPage() {
     <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
       <MemberNav
         accountId={accountId || 'UNLINKED'}
-        environment={isFunded ? 'LIVE' : 'DEMO'}
-        automationStatus={session?.tradingActivated ? (isFunded ? 'ACTIVE_LIVE' : 'ACTIVE_DEMO') : 'OFF'}
+        environment={activeEnvironment}
+        automationStatus={session?.tradingActivated ? (activeEnvironment === 'LIVE' ? 'ACTIVE_LIVE' : 'ACTIVE_DEMO') : 'OFF'}
       />
 
       <main style={{ maxWidth: '1080px', margin: '0 auto', padding: '32px 24px 64px' }}>
@@ -85,7 +88,7 @@ export default async function AccountsPage() {
             Account Linking Desk
           </h1>
           <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', maxWidth: '680px', marginTop: '6px', lineHeight: 1.6 }}>
-            Connect your JustMarkets MT5 account for real-time telemetry and execution. In accordance with strict non-custodial security, Velarion never requests or stores master trading passwords.
+            Connect your JustMarkets MT5 account for real-time telemetry and execution. In accordance with strict non-custodial security, Velarion never requests or stores master trading passwords. Compatible with both Demo and Live accounts from $10+ (including Standard Cent).
           </p>
         </div>
 
@@ -95,8 +98,8 @@ export default async function AccountsPage() {
           isInitiallyLinked={isLinked}
           isOwner={isOwner}
           userEmail={supabaseUser?.email || session?.email || (isOwner ? 'coordinator@velarion.internal' : '')}
-          isInitiallyFunded={isFunded}
-          initialEnvironment={isFunded ? 'LIVE' : 'DEMO'}
+          isInitiallyFunded={activeEnvironment === 'LIVE'}
+          initialEnvironment={activeEnvironment}
         />
       </main>
     </div>

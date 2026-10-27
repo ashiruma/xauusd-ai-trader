@@ -26,13 +26,23 @@ export default function TerminalAccountStatus() {
           headers['x-velarion-tunnel-url'] = storedTunnel;
         }
 
-        const response = await fetch('/api/live/status', { cache: 'no-store', headers });
-        if (!response.ok) throw new Error(`Gateway returned ${response.status}`);
-        const data = (await response.json()) as LiveStatusResponse & { status?: string };
-        if (active) {
-          const isConnected = data.mt5_connected === true || data.is_connected === true || data.status === 'CONNECTED';
-          setStatus(isConnected ? 'connected' : 'disconnected');
+        const [liveRes, heartbeatRes] = await Promise.all([
+          fetch('/api/live/status', { cache: 'no-store', headers }).catch(() => null),
+          fetch('/api/bridge/heartbeat', { cache: 'no-store' }).catch(() => null),
+        ]);
+
+        let isConnected = false;
+        if (liveRes && liveRes.ok) {
+          const data = (await liveRes.json()) as LiveStatusResponse & { status?: string };
+          isConnected = data.mt5_connected === true || data.is_connected === true || data.status === 'CONNECTED';
           if (data.symbol) setBrokerSymbol(data.symbol);
+        } else if (heartbeatRes && heartbeatRes.ok) {
+          const hb = await heartbeatRes.json();
+          isConnected = Boolean(hb.is_online && hb.heartbeat?.mt5_connected);
+        }
+
+        if (active) {
+          setStatus(isConnected ? 'connected' : 'disconnected');
         }
       } catch {
         if (active) setStatus('reconnecting');

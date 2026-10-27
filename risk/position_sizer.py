@@ -82,12 +82,15 @@ class PositionSizer:
         # Check against broker minimum volume
         if rounded_lot < min_lot:
             min_lot_loss = round(min_lot * total_loss_per_lot, 2)
-            if allow_min_lot_override and account_equity >= 20.0:
-                # If an explicit risk ceiling was provided, it is a hard ceiling: never exceed it
+            # Micro & Cent tier support: allow accounts down to $8.00 to execute 0.01 lot
+            if allow_min_lot_override and account_equity >= 8.0:
                 if risk_ceiling_pct is not None:
                     max_tolerated_risk = hard_risk_cap_usd
                 else:
-                    max_tolerated_risk = max(hard_risk_cap_usd, 5.00)
+                    if account_equity < 20.0:
+                        max_tolerated_risk = max(hard_risk_cap_usd, min(account_equity * 0.25, 2.50))
+                    else:
+                        max_tolerated_risk = max(hard_risk_cap_usd, 5.00)
 
                 if min_lot_loss > max_tolerated_risk or stop_distance_points > 600.0:
                     return 0.0, min_lot_loss, stop_distance_points
@@ -106,7 +109,13 @@ class PositionSizer:
         if risk_ceiling_pct is not None:
             max_allowed_loss = hard_risk_cap_usd
         else:
-            max_allowed_loss = max(hard_risk_cap_usd, 5.00) if (allow_min_lot_override and account_equity >= 20.0) else (hard_risk_cap_usd * 1.05)
+            if allow_min_lot_override and account_equity >= 8.0:
+                if account_equity < 20.0:
+                    max_allowed_loss = max(hard_risk_cap_usd, min(account_equity * 0.25, 2.50))
+                else:
+                    max_allowed_loss = max(hard_risk_cap_usd, 5.00)
+            else:
+                max_allowed_loss = hard_risk_cap_usd * 1.05
 
         if actual_worst_case_usd > (max_allowed_loss * 1.02):
             return 0.0, actual_worst_case_usd, stop_distance_points

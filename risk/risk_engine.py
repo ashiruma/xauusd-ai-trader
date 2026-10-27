@@ -181,8 +181,14 @@ class RiskEngine:
         daily_loss_pct = 0.0
         if self.daily_starting_equity and self.daily_starting_equity > 0:
             daily_loss_pct = max(0.0, -self.daily_pnl) / self.daily_starting_equity * 100.0
-        if daily_loss_pct >= settings.risk.max_daily_loss_pct:
-            return reject("REJECT_MAX_DAILY_LOSS", f"Daily loss limit reached ({daily_loss_pct:.2f}% >= {settings.risk.max_daily_loss_pct}%)")
+
+        effective_daily_loss_pct = (
+            max(settings.risk.max_daily_loss_pct, 20.0)
+            if (self.daily_starting_equity and self.daily_starting_equity < 50.0)
+            else settings.risk.max_daily_loss_pct
+        )
+        if daily_loss_pct >= effective_daily_loss_pct:
+            return reject("REJECT_MAX_DAILY_LOSS", f"Daily loss limit reached ({daily_loss_pct:.2f}% >= {effective_daily_loss_pct}%)")
         # Daily profit target lockout: scale dynamically by percentage for accounts < $400
         # (avoiding an inappropriate $20 implied target on a $10 micro account)
         daily_target_pct = getattr(settings.risk, "daily_profit_target_pct", 5.0)
@@ -278,6 +284,9 @@ class RiskEngine:
         comm_lot = getattr(symbol_specs, "commission_per_lot_usd", 0.0) if symbol_specs else 0.0
         slip_pts = getattr(symbol_specs, "slippage_allowance_points", 0.0) if symbol_specs else 0.0
         hard_cap = tier_params.get("hard_risk_cap_pct", settings.risk.max_micro_risk_pct)
+        # For micro accounts ($10 - $50), adapt risk ceiling to allow broker min lot (0.01)
+        if account_equity < 50.0:
+            hard_cap = max(hard_cap, 25.0)
 
         lot_size, risk_usd, stop_pts = PositionSizer.calculate_lot_size(
             account_equity=account_equity,

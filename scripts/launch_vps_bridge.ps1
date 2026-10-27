@@ -112,8 +112,21 @@ if ($tunnelUrl) {
     # Auto-register with velarion.co.ke
     Write-Host "`nRegistering tunnel URL with velarion.co.ke..." -ForegroundColor Yellow
     try {
+        $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
+            $env:VELARION_INTERNAL_API_KEY
+        } elseif ($env:ADMIN_MASTER_SECRET) {
+            $env:ADMIN_MASTER_SECRET
+        } else {
+            $null
+        }
+
+        $headers = @{}
+        if ($apiKey) {
+            $headers["x-velarion-key"] = $apiKey
+        }
+
         $body = @{ tunnelUrl = $tunnelUrl } | ConvertTo-Json
-        $response = Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $body -ContentType "application/json" -TimeoutSec 10
+        $response = Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $body -ContentType "application/json" -Headers $headers -TimeoutSec 10
         if ($response.success) {
             Write-Host "SUCCESS: velarion.co.ke is now live-linked to this VPS!" -ForegroundColor Green
         }

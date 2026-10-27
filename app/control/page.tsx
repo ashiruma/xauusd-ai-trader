@@ -157,7 +157,7 @@ export default async function Control({ searchParams }: { searchParams: Promise<
       {/* View 1: Trading Engine & Fleet Telemetry */}
       {activeTab === 'trading' && (
         <section style={{ marginBottom: '32px' }}>
-          <BackendTradingDashboard />
+          <BackendTradingDashboard isAdmin={isAdmin} />
         </section>
       )}
 

@@ -103,6 +103,58 @@ def _ws_broadcast_callback(data: Dict[str, Any]):
 coordinator.register_broadcast_listener(_ws_broadcast_callback)
 
 
+async def _vps_remote_heartbeat_loop():
+    """Background daemon broadcasting remote VPS telemetry & health to platform every 15s."""
+    import urllib.request
+    web_url = os.environ.get("VELARION_PLATFORM_URL", "https://www.velarion.co.ke").rstrip("/")
+    heartbeat_url = f"{web_url}/api/bridge/heartbeat"
+    start_time = time.time()
+
+    while True:
+        try:
+            mt5_conn = False
+            acc_id = "15295453"
+            server_name = "JustMarkets-Demo3"
+            if coordinator.mt5_adapter:
+                mt5_conn = coordinator.mt5_adapter.is_connected()
+                if hasattr(coordinator.mt5_adapter, "get_account_info"):
+                    info = coordinator.mt5_adapter.get_account_info()
+                    if info and getattr(info, "login", None):
+                        acc_id = str(info.login)
+                        server_name = getattr(info, "server", server_name)
+
+            uptime = int(time.time() - start_time)
+            payload = json.dumps({
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "status": "ONLINE",
+                "mt5_connected": mt5_conn,
+                "active_account": acc_id,
+                "server": server_name,
+                "trading_mode": settings.trading_mode.value if hasattr(settings.trading_mode, "value") else str(settings.trading_mode),
+                "uptime_seconds": uptime
+            }).encode("utf-8")
+
+            headers = {
+                "Content-Type": "application/json",
+                "User-Agent": "Velarion-VPS-Engine/1.0"
+            }
+            internal_key = os.environ.get("VELARION_INTERNAL_API_KEY") or os.environ.get("ADMIN_MASTER_SECRET")
+            if internal_key:
+                headers["x-velarion-key"] = internal_key.strip()
+
+            req = urllib.request.Request(
+                heartbeat_url,
+                data=payload,
+                headers=headers
+            )
+            loop = asyncio.get_running_loop()
+            await loop.run_in_executor(None, lambda: urllib.request.urlopen(req, timeout=5))
+        except Exception as e:
+            logger.debug(f"Heartbeat dispatch skipped: {e}")
+
+        await asyncio.sleep(15)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
@@ -116,7 +168,15 @@ async def lifespan(app: FastAPI):
             live_trader.start(background=True)
     if coordinator.latest_market_state is None:
         coordinator.prime_initial_state()
+
+    # Launch background VPS remote heartbeat task
+    heartbeat_task = asyncio.create_task(_vps_remote_heartbeat_loop())
     yield
+    heartbeat_task.cancel()
+    try:
+        await heartbeat_task
+    except asyncio.CancelledError:
+        pass
     if settings.trading_mode == TradingMode.LIVE:
         from execution.live_trader import live_trader
         if live_trader.is_running:
@@ -238,13 +298,13 @@ async def get_market_quote():
             logger.debug(f"Error reading live broker quote: {e}")
 
     # Fallback to feed only if in paper mode and tick was recorded
-    if not has_live_broker_tick and not is_live and coordinator.feed.current_quote:
-        feed_q = coordinator.feed.current_quote
-        if feed_q.bid > 0 and feed_q.ask > 0:
-            bid = round(feed_q.bid, 2)
-            ask = round(feed_q.ask, 2)
+    feed_tick = getattr(coordinator.feed, 'latest_tick', None)
+    if not has_live_broker_tick and not is_live and feed_tick:
+        if feed_tick.bid > 0 and feed_tick.ask > 0:
+            bid = round(feed_tick.bid, 2)
+            ask = round(feed_tick.ask, 2)
             current_price = round((bid + ask) / 2.0, 2)
-            spread_points = feed_q.spread_points
+            spread_points = getattr(feed_tick, 'spread_points', round((ask - bid) * 100, 1))
             spread_pips = round(spread_points / 10.0, 1)
             spread_usd = round(ask - bid, 2)
             has_live_broker_tick = True

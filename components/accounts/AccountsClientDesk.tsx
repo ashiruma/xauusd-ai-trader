@@ -322,11 +322,43 @@ export default function AccountsClientDesk({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
+                  Execution Environment *
+                </label>
+                <select
+                  value={environment}
+                  onChange={(e) => {
+                    const val = e.target.value as 'DEMO' | 'LIVE';
+                    setEnvironment(val);
+                    if (val === 'DEMO') setServer('JustMarkets-Demo3');
+                    if (val === 'LIVE' && server.includes('Demo')) setServer('JustMarkets-Live');
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '10px 14px',
+                    fontSize: '13px',
+                    backgroundColor: 'var(--bg-input)',
+                    border: '1px solid var(--border-default)',
+                    borderRadius: '6px',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <option value="DEMO">Demo Environment (Practice & Strategy Validation)</option>
+                  <option value="LIVE">Live Capital Execution (Real JustMarkets Account)</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
                   Broker Server *
                 </label>
                 <select
                   value={server}
-                  onChange={(e) => setServer(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setServer(val);
+                    if (val.includes('Demo')) setEnvironment('DEMO');
+                    else setEnvironment('LIVE');
+                  }}
                   style={{
                     width: '100%',
                     padding: '10px 14px',
@@ -338,31 +370,14 @@ export default function AccountsClientDesk({
                   }}
                 >
                   <option value="JustMarkets-Demo3">JustMarkets-Demo3 (Demo Practice Account)</option>
-                  <option value="JustMarkets-Live">JustMarkets-Live (Live Funded Account)</option>
+                  <option value="JustMarkets-Live">JustMarkets-Live (Standard / Pro / Raw / Cent Account)</option>
+                  <option value="JustMarkets-Live2">JustMarkets-Live2 (Secondary Live Cluster)</option>
                 </select>
               </div>
+            </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
-                  Execution Environment *
-                </label>
-                <select
-                  value={environment}
-                  onChange={(e) => setEnvironment(e.target.value as 'DEMO' | 'LIVE')}
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    fontSize: '13px',
-                    backgroundColor: 'var(--bg-input)',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '6px',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <option value="DEMO">Demo Environment (Virtual Capital)</option>
-                  <option value="LIVE">Live Account (Automated Trading & Real Execution)</option>
-                </select>
-              </div>
+            <div style={{ padding: '10px 14px', background: 'rgba(212, 175, 55, 0.08)', border: '1px solid rgba(212, 175, 55, 0.25)', borderRadius: '6px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+              <strong style={{ color: 'var(--bullion-gold, #D4AF37)' }}>Micro &amp; Cent Account Compatibility:</strong> Accounts from $10+ are fully supported. For deposits under $50, JustMarkets Standard Cent accounts (where $10 = 1,000 USC) or Standard accounts with 0.01 micro lot execution allow full compounding without margin risk.
             </div>
 
             {/* Investor Password (Optional) */}

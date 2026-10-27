@@ -47,7 +47,11 @@ interface PositionItem {
   pips: number;
 }
 
-export default function BackendTradingDashboard() {
+interface BackendTradingDashboardProps {
+  isAdmin?: boolean;
+}
+
+export default function BackendTradingDashboard({ isAdmin = false }: BackendTradingDashboardProps) {
   const [status, setStatus] = useState<BackendStatus | null>(null);
   const [fleet, setFleet] = useState<FleetData | null>(null);
   const [positions, setPositions] = useState<PositionItem[]>([]);
@@ -66,6 +70,13 @@ export default function BackendTradingDashboard() {
   const [newAccountEquity, setNewAccountEquity] = useState<string>('100.00');
   const [newAccountServer, setNewAccountServer] = useState<string>('JustMarkets-Demo3');
   const [isEnrolling, setIsEnrolling] = useState<boolean>(false);
+  const [isTestingResend, setIsTestingResend] = useState<boolean>(false);
+  const [heartbeatData, setHeartbeatData] = useState<{
+    is_online: boolean;
+    status: string;
+    seconds_since_last_seen: number;
+    heartbeat: any;
+  } | null>(null);
 
   // Synchronize all backend status and telemetry
   const syncTelemetry = useCallback(async () => {
@@ -85,11 +96,12 @@ export default function BackendTradingDashboard() {
         reqHeaders['x-velarion-tunnel-url'] = storedUrl;
       }
 
-      const [statusRes, quoteRes, fleetRes, posRes] = await Promise.all([
+      const [statusRes, quoteRes, fleetRes, posRes, heartbeatRes] = await Promise.all([
         fetch('/api/live/status', { cache: 'no-store', headers: reqHeaders }),
         fetch('/api/market/quote', { cache: 'no-store', headers: reqHeaders }),
         fetch('/api/admin/fleet/status', { cache: 'no-store', headers: reqHeaders }).catch(() => null),
         fetch('/api/positions', { cache: 'no-store', headers: reqHeaders }).catch(() => null),
+        fetch('/api/bridge/heartbeat', { cache: 'no-store' }).catch(() => null),
       ]);
 
       const roundTrip = Math.round(performance.now() - t0);
@@ -99,6 +111,10 @@ export default function BackendTradingDashboard() {
       const quoteData = quoteRes.ok ? await quoteRes.json() : null;
       const fleetData = fleetRes && fleetRes.ok ? await fleetRes.json() : null;
       const posData = posRes && posRes.ok ? await posRes.json() : null;
+      if (heartbeatRes && heartbeatRes.ok) {
+        const hb = await heartbeatRes.json();
+        setHeartbeatData(hb);
+      }
 
       if (statusData || quoteData) {
         setStatus({
@@ -144,8 +160,12 @@ export default function BackendTradingDashboard() {
   }, []);
 
   useEffect(() => {
+    if (!isAdmin) return;
     fetch('/api/bridge/register')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => {
         if (d.activeUrl) {
           localStorage.setItem('velarion_tunnel_url', d.activeUrl);
@@ -160,7 +180,7 @@ export default function BackendTradingDashboard() {
           setTunnelInput(saved);
         }
       });
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     syncTelemetry();
@@ -195,6 +215,27 @@ export default function BackendTradingDashboard() {
       setActionNotice('Connection failed: ' + (err?.message || 'Check VPS tunnel'));
     } finally {
       setIsSavingTunnel(false);
+    }
+  };
+
+  const handleTestResend = async () => {
+    setIsTestingResend(true);
+    setActionNotice('Dispatching test notification via Resend...');
+    try {
+      const res = await fetch('/api/admin/resend/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setActionNotice(data.message || 'Resend test email dispatched successfully.');
+      } else {
+        setActionNotice('Resend test failed: ' + (data.error || 'Check RESEND_API_KEY'));
+      }
+    } catch (err: any) {
+      setActionNotice('Resend test network error: ' + (err?.message || 'Network failure'));
+    } finally {
+      setIsTestingResend(false);
     }
   };
 
@@ -306,88 +347,106 @@ export default function BackendTradingDashboard() {
         </div>
       )}
 
-      {/* VPS Live Bridge Gateway Configuration Bar */}
-      <div className={styles.card} style={{ marginBottom: "20px", padding: "16px 20px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "14px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "11px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--bullion-gold)" }}>
-              VPS Live Bridge
-            </span>
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                padding: "3px 10px",
-                borderRadius: "4px",
-                fontSize: "11px",
-                fontWeight: 700,
-                letterSpacing: "0.04em",
-                background: isMt5Online ? "rgba(46, 213, 115, 0.12)" : "rgba(255, 71, 87, 0.12)",
-                color: isMt5Online ? "var(--accent-green)" : "var(--accent-red)",
-                border: isMt5Online ? "1px solid rgba(46, 213, 115, 0.3)" : "1px solid rgba(255, 71, 87, 0.3)",
-              }}
-            >
-              {isMt5Online ? "CONNECTED (MT5 ACTIVE)" : "GATEWAY OFFLINE / DISCONNECTED"}
-            </span>
-            <span style={{ fontSize: "12px", fontFamily: "monospace", color: "var(--text-muted)" }}>
-              {tunnelUrl ? `Tunnel: ${tunnelUrl}` : "Active Gateway Tunnel"}
-            </span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            {!isEditingTunnel ? (
+      {/* VPS Live Bridge Gateway Configuration Bar - Accessible to Admins Only */}
+      {isAdmin && (
+        <div className={styles.card} style={{ marginBottom: "20px", padding: "16px 20px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "14px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+              <span style={{ fontSize: "11px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--bullion-gold)" }}>
+                VPS Remote Node
+              </span>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "3px 10px",
+                  borderRadius: "4px",
+                  fontSize: "11px",
+                  fontWeight: 700,
+                  letterSpacing: "0.04em",
+                  background: (isMt5Online || heartbeatData?.is_online) ? "rgba(46, 213, 115, 0.12)" : "rgba(255, 71, 87, 0.12)",
+                  color: (isMt5Online || heartbeatData?.is_online) ? "var(--accent-green)" : "var(--accent-red)",
+                  border: (isMt5Online || heartbeatData?.is_online) ? "1px solid rgba(46, 213, 115, 0.3)" : "1px solid rgba(255, 71, 87, 0.3)",
+                }}
+              >
+                {(isMt5Online || heartbeatData?.is_online) ? "ONLINE (HEARTBEAT ACTIVE)" : "OFFLINE / DISCONNECTED"}
+              </span>
+              {heartbeatData && (
+                <span style={{ fontSize: "11px", fontFamily: "monospace", color: heartbeatData.is_online ? "var(--accent-green)" : "var(--accent-red)" }}>
+                  {heartbeatData.is_online
+                    ? `Last Heartbeat: ${heartbeatData.seconds_since_last_seen}s ago`
+                    : `Last Seen: ${Math.round(heartbeatData.seconds_since_last_seen / 60)}m ago`}
+                </span>
+              )}
+              <span style={{ fontSize: "12px", fontFamily: "monospace", color: "var(--text-muted)" }}>
+                {tunnelUrl ? `Tunnel: ${tunnelUrl}` : "Active Gateway Tunnel"}
+              </span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
               <button
-                onClick={() => setIsEditingTunnel(true)}
+                onClick={handleTestResend}
+                disabled={isTestingResend}
+                className={styles.btnGhostMode}
+                style={{ padding: "6px 12px", fontSize: "11px", fontWeight: 600, color: "var(--bullion-gold)", border: "1px solid rgba(212, 175, 55, 0.3)" }}
+                title="Test Resend Email Delivery"
+              >
+                {isTestingResend ? "Dispatching..." : "Test Resend Email"}
+              </button>
+              {!isEditingTunnel ? (
+                <button
+                  onClick={() => setIsEditingTunnel(true)}
+                  className={styles.btnGhostMode}
+                  style={{ padding: "6px 12px", fontSize: "11px", fontWeight: 600 }}
+                >
+                  Change Gateway URL
+                </button>
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <input
+                    type="text"
+                    value={tunnelInput}
+                    onChange={(e) => setTunnelInput(e.target.value)}
+                    placeholder="https://xxx.trycloudflare.com"
+                    style={{
+                      background: "var(--bg-primary)",
+                      border: "1px solid var(--border-gold)",
+                      color: "var(--text-primary)",
+                      padding: "6px 10px",
+                      borderRadius: "4px",
+                      fontSize: "12px",
+                      fontFamily: "monospace",
+                      minWidth: "260px",
+                    }}
+                  />
+                  <button
+                    onClick={handleSaveTunnel}
+                    disabled={isSavingTunnel}
+                    className={styles.btnPrimaryMode}
+                    style={{ padding: "6px 14px", fontSize: "11px", fontWeight: 700 }}
+                  >
+                    {isSavingTunnel ? "Testing..." : "Apply & Link"}
+                  </button>
+                  <button
+                    onClick={() => setIsEditingTunnel(false)}
+                    className={styles.btnGhostMode}
+                    style={{ padding: "6px 10px", fontSize: "11px" }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+              <button
+                onClick={() => syncTelemetry()}
                 className={styles.btnGhostMode}
                 style={{ padding: "6px 12px", fontSize: "11px", fontWeight: 600 }}
+                title="Ping Telemetry"
               >
-                Change Gateway URL
+                Ping ({lastPingMs}ms)
               </button>
-            ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                <input
-                  type="text"
-                  value={tunnelInput}
-                  onChange={(e) => setTunnelInput(e.target.value)}
-                  placeholder="https://xxx.trycloudflare.com"
-                  style={{
-                    background: "var(--bg-primary)",
-                    border: "1px solid var(--border-gold)",
-                    color: "var(--text-primary)",
-                    padding: "6px 10px",
-                    borderRadius: "4px",
-                    fontSize: "12px",
-                    fontFamily: "monospace",
-                    minWidth: "260px",
-                  }}
-                />
-                <button
-                  onClick={handleSaveTunnel}
-                  disabled={isSavingTunnel}
-                  className={styles.btnPrimaryMode}
-                  style={{ padding: "6px 14px", fontSize: "11px", fontWeight: 700 }}
-                >
-                  {isSavingTunnel ? "Testing..." : "Apply & Link"}
-                </button>
-                <button
-                  onClick={() => setIsEditingTunnel(false)}
-                  className={styles.btnGhostMode}
-                  style={{ padding: "6px 10px", fontSize: "11px" }}
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-            <button
-              onClick={() => syncTelemetry()}
-              className={styles.btnGhostMode}
-              style={{ padding: "6px 12px", fontSize: "11px", fontWeight: 600 }}
-              title="Ping Telemetry"
-            >
-              Ping ({lastPingMs}ms)
-            </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Primary Engine Controls (3 Columns) */}
       <div className={styles.grid3}>
