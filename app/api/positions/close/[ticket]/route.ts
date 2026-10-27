@@ -9,7 +9,7 @@ export async function POST(
   { params }: { params: Promise<{ ticket: string }> }
 ) {
   const { ticket } = await params;
-  const apiBase = getTradingApiBase();
+  const apiBase = getTradingApiBase(req);
 
   try {
     const res = await fetch(`${apiBase}/api/positions/close/${ticket}`, {

@@ -7,7 +7,9 @@ export const revalidate = 0;
 export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
   const customTarget = searchParams.get('target');
-  const apiBase = customTarget ? customTarget.replace(/\/$/, '') : getTradingApiBase();
+  const apiBase = customTarget && customTarget.startsWith('https://')
+    ? customTarget.replace(/\/$/, '')
+    : getTradingApiBase(req);
   const headers = getTradingApiHeaders();
   const startTime = Date.now();
 
@@ -23,7 +25,6 @@ export async function GET(req: NextRequest) {
     clearTimeout(timeoutId);
 
     const durationMs = Date.now() - startTime;
-    const isOk = res.ok;
     let data = null;
     try {
       data = await res.json();

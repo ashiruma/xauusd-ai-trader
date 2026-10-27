@@ -5,19 +5,32 @@ import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET() {
-  const apiBase = getTradingApiBase();
+export async function GET(req: Request) {
+  const apiBase = getTradingApiBase(req);
+  const apiHeaders = getTradingApiHeaders();
 
   // 1. Try fetching live fleet status from VPS engine
+  let liveAccountInfo: { login?: string | number; equity?: number; balance?: number; server?: string } | null = null;
   try {
-    const res = await fetch(`${apiBase}/api/admin/fleet/status`, {
-      cache: 'no-store',
-      headers: getTradingApiHeaders(),
-      signal: AbortSignal.timeout(3500),
-    });
+    const [fleetRes, accRes] = await Promise.all([
+      fetch(`${apiBase}/api/admin/fleet/status`, {
+        cache: 'no-store',
+        headers: apiHeaders,
+        signal: AbortSignal.timeout(3500),
+      }).catch(() => null),
+      fetch(`${apiBase}/api/account/info`, {
+        cache: 'no-store',
+        headers: apiHeaders,
+        signal: AbortSignal.timeout(3500),
+      }).catch(() => null),
+    ]);
 
-    if (res.ok) {
-      const data = await res.json();
+    if (accRes && accRes.ok) {
+      liveAccountInfo = await accRes.json().catch(() => null);
+    }
+
+    if (fleetRes && fleetRes.ok) {
+      const data = await fleetRes.json();
       if (data && data.success && Array.isArray(data.accounts)) {
         return NextResponse.json(data);
       }
@@ -31,40 +44,43 @@ export async function GET() {
     const supabase = await createClient();
     const { data: profiles } = await supabase
       .from('profiles')
-      .select('id, email, justmarkets_email, mt5_account_id, status, created_at')
+      .select('id, mt5_account_id, status, created_at')
       .order('created_at', { ascending: false })
       .limit(200);
 
+    const connectedLogin = liveAccountInfo?.login ? String(liveAccountInfo.login).trim() : null;
+    const connectedEquity = Number(liveAccountInfo?.equity ?? liveAccountInfo?.balance ?? 0);
+    const connectedServer = liveAccountInfo?.server || 'JustMarkets-Demo3';
+
     const realProfiles = profiles || [];
-    // Only count profiles with a real submitted MT5 trading account
     const accounts = realProfiles
       .filter((p) => p.mt5_account_id && /^\d{5,12}$/.test(String(p.mt5_account_id).trim()))
       .map((p) => {
         const cleanId = String(p.mt5_account_id).trim();
         const masked = cleanId.length >= 4 ? `JM-***${cleanId.slice(-4)}` : cleanId;
+        const isLiveMatch = Boolean(connectedLogin && cleanId === connectedLogin);
 
         return {
           account_id: cleanId,
           masked_id: masked,
           status: (p.status || 'PENDING').toUpperCase(),
-          equity: (cleanId === '15295453' || cleanId === (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453')) ? 121.52 : 0.0,
+          equity: isLiveMatch ? connectedEquity : 0.0,
           school_completed: false,
           completed_lessons: 0,
-          server: 'JustMarkets-Demo3',
+          server: isLiveMatch ? connectedServer : 'JustMarkets-Demo3',
         };
       });
 
-    // If no external members have linked accounts yet, default to authoritative admin account
     if (accounts.length === 0) {
-      const adminAcc = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+      const adminAcc = connectedLogin || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
       accounts.push({
         account_id: adminAcc,
         masked_id: `JM-***${adminAcc.slice(-4)}`,
         status: 'ACTIVE_VERIFIED',
-        equity: 121.52,
+        equity: connectedLogin ? connectedEquity : 0.0,
         school_completed: false,
         completed_lessons: 2,
-        server: 'JustMarkets-Demo3',
+        server: connectedServer,
       });
     }
 
@@ -91,7 +107,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const apiBase = getTradingApiBase();
+  const apiBase = getTradingApiBase(req);
   const body = await req.json().catch(() => ({}));
   const { accountId, name, equity, server, email } = body;
 
@@ -129,6 +145,10 @@ export async function POST(req: Request) {
   // 2. Authoritative Supabase fallback: update or approve user profile
   try {
     const supabase = await createClient();
+    const safeEmail = typeof email === 'string' && /^[^\s,()]+@[^\s,()]+$/.test(email.trim()) ? email.trim() : null;
+    const filterExpr = safeEmail
+      ? `mt5_account_id.eq.${cleanId},email.eq.${safeEmail}`
+      : `mt5_account_id.eq.${cleanId}`;
     await supabase
       .from('profiles')
       .update({
@@ -136,7 +156,7 @@ export async function POST(req: Request) {
         status: 'approved',
         is_funded: true,
       })
-      .or(`mt5_account_id.eq.${cleanId},email.eq.${email || ''}`);
+      .or(filterExpr);
   } catch {
     // Supabase fallback
   }

@@ -91,8 +91,13 @@ export async function GET(req: Request) {
     const isConnected = Boolean(accData?.is_connected || quoteData?.isConnected || quoteData?.is_connected || posData?.is_connected);
     const brokerSymbol = quoteData?.symbol || accData?.symbol || 'XAUUSD.m';
     const currentSpotPrice = quoteData?.current_price ?? null;
+    const connectedBrokerLogin = accData?.login ? String(accData.login).trim() : null;
+    const cleanUserAccount = userMt5Account ? String(userMt5Account).trim() : null;
+    const isMatchingConnectedAccount = Boolean(
+      connectedBrokerLogin && cleanUserAccount && connectedBrokerLogin === cleanUserAccount
+    );
     const isOwnerViewingMaster = Boolean(
-      hasAdmin && (!userMt5Account || String(userMt5Account).trim() === defaultAdminAccount)
+      hasAdmin || isMatchingConnectedAccount
     );
 
     // Connected JustMarkets MT5 session: map real broker positions
@@ -180,8 +185,11 @@ export async function GET(req: Request) {
     const monthlyProfit = Number(monthlyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
 
     const userPositions: LivePosition[] = isOwnerViewingMaster ? openPositions : [];
-    const balance = isOwnerViewingMaster ? Number(accData?.balance || 0) : 0;
-    const equity = isOwnerViewingMaster ? Number(accData?.equity || 0) : 0;
+    const balance = isOwnerViewingMaster ? Number(accData?.balance ?? 0) : 0;
+    const equity = isOwnerViewingMaster ? Number(accData?.equity ?? accData?.balance ?? 0) : 0;
+    const freeMargin = isOwnerViewingMaster && typeof accData?.margin_free === 'number'
+      ? Number(accData.margin_free)
+      : null;
     const openPnl = userPositions.length > 0 ? userPositions.reduce((acc, p) => acc + p.pnl, 0) : 0;
     const totalClosedProfit = Number(recentTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
     const winningTrades = recentTrades.filter(t => t.pnl > 0).length;
@@ -192,8 +200,8 @@ export async function GET(req: Request) {
       ? `${accData.company} (${accData.server || 'Raw ECN'})`
       : 'JustMarkets Ltd (Demo)';
     const liveAccountNum = isOwnerViewingMaster
-      ? (accData?.login ? String(accData.login) : (userMt5Account || (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453')))
-      : (userMt5Account || 'UNLINKED');
+      ? (connectedBrokerLogin || cleanUserAccount || (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453'))
+      : (cleanUserAccount || 'UNLINKED');
 
     if (!isConnected) {
       return NextResponse.json({
@@ -213,6 +221,7 @@ export async function GET(req: Request) {
           balance: balance,
           openPnl: 0,
           equity: equity,
+          freeMargin,
           totalProfit: totalClosedProfit,
           dailyProfit,
           weeklyProfit,
@@ -254,6 +263,7 @@ export async function GET(req: Request) {
         balance,
         openPnl,
         equity,
+        freeMargin,
         totalProfit: totalClosedProfit,
         dailyProfit,
         weeklyProfit,
@@ -316,6 +326,7 @@ export async function GET(req: Request) {
         balance: 0,
         openPnl: 0,
         equity: 0,
+        freeMargin: null,
         totalProfit: 0,
         dailyProfit: 0,
         weeklyProfit: 0,

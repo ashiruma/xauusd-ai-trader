@@ -59,7 +59,7 @@ export default function AcademyPage() {
         {/* Section 01: Hero Header */}
         <header style={{ marginBottom: '56px' }}>
           <div className="herbaria-plate-kicker">
-            <span>&sect; 01</span>
+            <span>SECTION 01</span>
             <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
             <span>EVIDENCE-BASED TRADING ACADEMY</span>
           </div>
@@ -88,7 +88,7 @@ export default function AcademyPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '24px', marginBottom: '24px' }}>
             <div>
               <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', letterSpacing: '0.25em', color: 'var(--hb-accent-citron)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                &sect; 02 / CURRICULUM PROGRESS TRACKER
+                SECTION 02 / CURRICULUM PROGRESS TRACKER
               </div>
               <h2 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '26px', color: 'var(--text-primary)', margin: '0 0 6px', fontWeight: 400 }}>
                 {passedCount} of {totalLessons} Units Certified ({progressPercent}%)
@@ -150,7 +150,7 @@ export default function AcademyPage() {
         {/* Section 03: Three-Tier Specimen Triptych (Plate III) */}
         <section style={{ marginBottom: '56px' }}>
           <div className="herbaria-plate-kicker">
-            <span>&sect; 03</span>
+            <span>SECTION 03</span>
             <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
             <span>THREE CURRICULUM TIERS</span>
           </div>
@@ -258,7 +258,7 @@ export default function AcademyPage() {
         <section style={{ marginBottom: '72px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px', borderBottom: '1px solid var(--hb-hairline-amber)', paddingBottom: '16px' }}>
             <div className="herbaria-plate-kicker" style={{ margin: 0 }}>
-              <span>&sect; 04</span>
+              <span>SECTION 04</span>
               <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
               <span>CURRICULUM SPECIMEN CATALOG ({filteredLessons.length} UNITS)</span>
             </div>
@@ -357,7 +357,7 @@ export default function AcademyPage() {
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', borderBottom: '1px dotted var(--hb-hairline-amber)', paddingBottom: '10px' }}>
                       <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--hb-accent-citron)', fontWeight: 700 }}>
-                        &sect; {lesson.globalNum < 10 ? `0${lesson.globalNum}` : lesson.globalNum}
+                        Lesson {lesson.globalNum < 10 ? `0${lesson.globalNum}` : lesson.globalNum}
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>
@@ -432,7 +432,7 @@ export default function AcademyPage() {
         }}>
           <div style={{ maxWidth: '640px' }}>
             <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', letterSpacing: '0.25em', color: 'var(--hb-accent-citron)', textTransform: 'uppercase', marginBottom: '8px' }}>
-              &sect; 05 / LIFETIME SPONSORED TRADING EDUCATION
+              SECTION 05 / LIFETIME SPONSORED TRADING EDUCATION
             </div>
             <h3 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '24px', color: 'var(--text-primary)', margin: '0 0 10px', fontWeight: 400 }}>
               Zero Subscription Fees &mdash; Subsidized by JustMarkets

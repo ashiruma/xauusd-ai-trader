@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { updateActiveTunnelUrl, getTradingApiBase } from '@/lib/tradingApi';
+import { recordVpsHeartbeat } from '@/lib/bridge-state';
 import { createClient } from '@/lib/supabase/server';
 import { isStaffAdmin } from '@/lib/admin';
 
@@ -8,6 +9,8 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const INTERNAL_API_KEY = process.env.VELARION_INTERNAL_API_KEY || process.env.TRADING_API_KEY || process.env.ADMIN_MASTER_SECRET;
+const CLOUDFLARE_TUNNEL_REGEX = /^https:\/\/[a-z0-9-]{4,80}\.trycloudflare\.com$/i;
+const NONCE_HEX_REGEX = /^[a-f0-9]{64}$/i;
 
 function safeTokenCompare(provided: string, expected?: string): boolean {
   if (!expected || !provided) return false;
@@ -26,6 +29,12 @@ async function isAuthorizedAdmin(req: NextRequest): Promise<boolean> {
     return true;
   }
 
+  const masterSecret = process.env.ADMIN_MASTER_SECRET;
+  const adminToken = req.cookies.get('velarion_admin_token')?.value;
+  if (masterSecret && adminToken && safeTokenCompare(adminToken, masterSecret)) {
+    return true;
+  }
+
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -38,54 +47,93 @@ async function isAuthorizedAdmin(req: NextRequest): Promise<boolean> {
   }
 }
 
+async function verifyBridgeNonce(cleanUrl: string, bridgeNonce?: unknown): Promise<{ verified: boolean; liveData?: any }> {
+  if (typeof bridgeNonce !== 'string' || !NONCE_HEX_REGEX.test(bridgeNonce.trim())) {
+    return { verified: false };
+  }
+  if (!CLOUDFLARE_TUNNEL_REGEX.test(cleanUrl)) {
+    return { verified: false };
+  }
+
+  try {
+    const pingRes = await fetch(`${cleanUrl}/api/live/status`, {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!pingRes.ok) {
+      return { verified: false };
+    }
+    const liveData = await pingRes.json();
+    const remoteNonce = typeof liveData?.bridge_nonce === 'string' ? liveData.bridge_nonce.trim() : '';
+    if (!NONCE_HEX_REGEX.test(remoteNonce)) {
+      return { verified: false };
+    }
+    const matched = safeTokenCompare(bridgeNonce.trim().toLowerCase(), remoteNonce.toLowerCase());
+    return { verified: matched, liveData: matched ? liveData : undefined };
+  } catch {
+    return { verified: false };
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const authorized = await isAuthorizedAdmin(req);
-    if (!authorized) {
-      return NextResponse.json({ success: false, error: 'Unauthorized: Administrator access required.' }, { status: 403 });
-    }
-
-    const body = await req.json();
-    const { tunnelUrl } = body;
+    const body = await req.json().catch(() => ({}));
+    const { tunnelUrl, bridgeNonce } = body;
 
     if (!tunnelUrl || typeof tunnelUrl !== 'string' || !tunnelUrl.startsWith('https://')) {
       return NextResponse.json({ success: false, error: 'A valid HTTPS tunnel URL is required.' }, { status: 400 });
     }
 
     const cleanUrl = tunnelUrl.trim().replace(/\/$/, '');
+    const adminAuthorized = await isAuthorizedAdmin(req);
+    let verifiedLiveStatus: any = null;
 
-    // Test pinging the supplied tunnel URL
-    try {
-      const pingRes = await fetch(`${cleanUrl}/api/live/status`, {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(4000),
-      });
-
-      if (pingRes.ok) {
-        updateActiveTunnelUrl(cleanUrl);
-        const res = NextResponse.json({
-          success: true,
-          message: 'Bridge connected successfully to VPS engine.',
-          activeUrl: cleanUrl,
-        });
-        res.cookies.set('velarion_tunnel_url', cleanUrl, {
-          path: '/',
-          maxAge: 60 * 60 * 24 * 30,
-          sameSite: 'lax',
-        });
-        return res;
+    if (!adminAuthorized) {
+      const nonceCheck = await verifyBridgeNonce(cleanUrl, bridgeNonce);
+      if (!nonceCheck.verified) {
+        return NextResponse.json({ success: false, error: 'Unauthorized: Administrator access or valid bridge nonce required.' }, { status: 403 });
       }
-    } catch (pingErr: any) {
-      return NextResponse.json({
-        success: false,
-        error: `Could not reach ${cleanUrl}: ${pingErr?.message || 'Connection timed out'}. Ensure cloudflared is running on VPS.`,
-      }, { status: 502 });
+      verifiedLiveStatus = nonceCheck.liveData;
+    }
+
+    if (!verifiedLiveStatus) {
+      // Admin-initiated registration: restrict outbound fetch strictly to HTTPS URLs without redirects
+      try {
+        const parsed = new URL(cleanUrl);
+        if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+          return NextResponse.json({ success: false, error: 'Invalid tunnel URL format.' }, { status: 400 });
+        }
+        const pingRes = await fetch(`${cleanUrl}/api/live/status`, {
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(4000),
+        });
+        if (pingRes.ok) {
+          verifiedLiveStatus = await pingRes.json().catch(() => ({}));
+        }
+      } catch (pingErr: any) {
+        return NextResponse.json({
+          success: false,
+          error: `Could not reach ${cleanUrl}: ${pingErr?.message || 'Connection timed out'}. Ensure cloudflared is running on VPS.`,
+        }, { status: 502 });
+      }
     }
 
     updateActiveTunnelUrl(cleanUrl);
+    if (verifiedLiveStatus) {
+      recordVpsHeartbeat({
+        mt5_connected: Boolean(verifiedLiveStatus.mt5_connected),
+        active_account: verifiedLiveStatus.account?.login ? String(verifiedLiveStatus.account.login) : undefined,
+        server: verifiedLiveStatus.account?.server || undefined,
+        trading_mode: verifiedLiveStatus.trading_mode || 'LIVE',
+        tunnel_url: cleanUrl,
+      });
+    }
+
     const res = NextResponse.json({
       success: true,
-      message: 'Tunnel URL registered.',
+      message: 'Bridge connected successfully to VPS engine.',
       activeUrl: cleanUrl,
     });
     res.cookies.set('velarion_tunnel_url', cleanUrl, {

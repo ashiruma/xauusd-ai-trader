@@ -33,7 +33,7 @@ export default function WhyGoldPage() {
         {/* Section 01: Hero Manifesto */}
         <header style={{ marginBottom: '64px' }}>
           <div className="herbaria-plate-kicker">
-            <span>&sect; 01</span>
+            <span>SECTION 01</span>
             <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
             <span>SOVEREIGN MONETARY THESIS</span>
           </div>
@@ -71,7 +71,7 @@ export default function WhyGoldPage() {
         {/* Section 02: Three-Column Specimen Triptych (Plate II) */}
         <section style={{ marginBottom: '72px' }}>
           <div className="herbaria-plate-kicker">
-            <span>&sect; 02</span>
+            <span>SECTION 02</span>
             <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
             <span>THREE SPECIMEN PILLARS OF SPOT GOLD ASYMMETRY</span>
           </div>
@@ -217,7 +217,7 @@ export default function WhyGoldPage() {
         {/* Section 03: Evidence Dossier & Comparative Ledger (Plate III) */}
         <section style={{ marginBottom: '72px', border: '1px solid var(--hb-hairline-amber)', padding: '36px 32px', backgroundColor: 'var(--hb-bg-dark-card)' }}>
           <div className="herbaria-plate-kicker">
-            <span>&sect; 03</span>
+            <span>SECTION 03</span>
             <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
             <span>SYSTEM COMPARATIVE LEDGER: SPOT GOLD VS MULTI-PAIR FX</span>
           </div>
@@ -283,7 +283,7 @@ export default function WhyGoldPage() {
         }}>
           <div style={{ maxWidth: '640px' }}>
             <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', letterSpacing: '0.25em', color: 'var(--hb-accent-citron)', textTransform: 'uppercase', marginBottom: '8px' }}>
-              &sect; 04 / NON-CUSTODIAL EXECUTION DEPLOYMENT
+              SECTION 04 / NON-CUSTODIAL EXECUTION DEPLOYMENT
             </div>
             <h3 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '26px', color: 'var(--text-primary)', margin: '0 0 10px', fontWeight: 400, lineHeight: 1.2 }}>
               Execute Systematic Gold Strategies on JustMarkets MT5

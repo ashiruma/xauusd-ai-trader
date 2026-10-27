@@ -1,11 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { recordVpsHeartbeat, getVpsHeartbeatStatus } from '@/lib/bridge-state';
+import { updateActiveTunnelUrl } from '@/lib/tradingApi';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const INTERNAL_KEY = process.env.VELARION_INTERNAL_API_KEY || process.env.TRADING_API_KEY || process.env.ADMIN_MASTER_SECRET;
+const CLOUDFLARE_TUNNEL_REGEX = /^https:\/\/[a-z0-9-]{4,80}\.trycloudflare\.com$/i;
+const NONCE_HEX_REGEX = /^[a-f0-9]{64}$/i;
+
+function safeTokenCompare(provided: string, expected?: string): boolean {
+  if (!expected || !provided) return false;
+  const providedBuf = Buffer.from(provided);
+  const expectedBuf = Buffer.from(expected);
+  if (providedBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+}
 
 function isAuthorizedInternal(req: NextRequest): boolean {
   if (!INTERNAL_KEY) return false;
@@ -13,19 +24,51 @@ function isAuthorizedInternal(req: NextRequest): boolean {
   const bearerToken = rawAuth ? rawAuth.replace(/^Bearer\s+/i, '').trim() : null;
   const keyHeader = (req.headers.get('x-velarion-key') || bearerToken)?.trim();
   if (!keyHeader) return false;
+  return safeTokenCompare(keyHeader, INTERNAL_KEY);
+}
 
-  const providedBuf = Buffer.from(keyHeader);
-  const expectedBuf = Buffer.from(INTERNAL_KEY);
-  if (providedBuf.length !== expectedBuf.length) return false;
-  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+let cachedVerifiedTunnel: { url: string; nonce: string; verifiedAt: number } | null = null;
+
+async function isAuthorizedViaTunnelNonce(tunnelUrl?: unknown, bridgeNonce?: unknown): Promise<boolean> {
+  if (typeof tunnelUrl !== 'string' || typeof bridgeNonce !== 'string') return false;
+  const cleanUrl = tunnelUrl.trim().replace(/\/$/, '');
+  const cleanNonce = bridgeNonce.trim().toLowerCase();
+  if (!CLOUDFLARE_TUNNEL_REGEX.test(cleanUrl) || !NONCE_HEX_REGEX.test(cleanNonce)) {
+    return false;
+  }
+
+  const now = Date.now();
+  if (
+    cachedVerifiedTunnel &&
+    cachedVerifiedTunnel.url === cleanUrl &&
+    safeTokenCompare(cleanNonce, cachedVerifiedTunnel.nonce) &&
+    now - cachedVerifiedTunnel.verifiedAt < 60_000
+  ) {
+    return true;
+  }
+
+  try {
+    const res = await fetch(`${cleanUrl}/api/live/status`, {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    const remoteNonce = typeof data?.bridge_nonce === 'string' ? data.bridge_nonce.trim().toLowerCase() : '';
+    if (!NONCE_HEX_REGEX.test(remoteNonce)) return false;
+    if (safeTokenCompare(cleanNonce, remoteNonce)) {
+      cachedVerifiedTunnel = { url: cleanUrl, nonce: remoteNonce, verifiedAt: now };
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 export async function POST(req: NextRequest) {
   try {
-    if (!isAuthorizedInternal(req)) {
-      return NextResponse.json({ success: false, error: 'Unauthorized: Internal API key required.' }, { status: 401 });
-    }
-
     const body = await req.json().catch(() => ({}));
     const {
       timestamp,
@@ -36,7 +79,22 @@ export async function POST(req: NextRequest) {
       uptime_seconds,
       ping_ms,
       tunnel_url,
+      bridge_nonce,
     } = body;
+
+    const internalOk = isAuthorizedInternal(req);
+    const nonceOk = internalOk ? true : await isAuthorizedViaTunnelNonce(tunnel_url, bridge_nonce);
+    if (!internalOk && !nonceOk) {
+      return NextResponse.json({ success: false, error: 'Unauthorized: Internal API key or verified bridge nonce required.' }, { status: 401 });
+    }
+
+    const cleanTunnel = typeof tunnel_url === 'string' && CLOUDFLARE_TUNNEL_REGEX.test(tunnel_url.trim().replace(/\/$/, ''))
+      ? tunnel_url.trim().replace(/\/$/, '')
+      : undefined;
+
+    if (cleanTunnel) {
+      updateActiveTunnelUrl(cleanTunnel);
+    }
 
     const recorded = recordVpsHeartbeat({
       timestamp,
@@ -46,7 +104,7 @@ export async function POST(req: NextRequest) {
       trading_mode,
       uptime_seconds,
       ping_ms,
-      tunnel_url,
+      tunnel_url: cleanTunnel,
     });
 
     return NextResponse.json({

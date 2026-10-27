@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
   const timeframe = searchParams.get('timeframe') || 'M15';
   const count = searchParams.get('count') || '300';
-  const apiBase = getTradingApiBase();
+  const apiBase = getTradingApiBase(req);
 
   try {
     const res = await fetch(

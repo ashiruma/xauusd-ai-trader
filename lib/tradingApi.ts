@@ -3,57 +3,107 @@
  * Resolves the backend base URL and attaches authentication headers.
  */
 
-let dynamicTunnelUrl: string | null = null;
+import { getVpsHeartbeatStatus } from '@/lib/bridge-state';
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __velarion_active_tunnel_url: string | undefined;
+}
+
 const ACTIVE_DEFAULT_TUNNEL_URL = 'https://frost-buses-virtual-how.trycloudflare.com';
 
+const STALE_TUNNEL_FRAGMENTS = [
+  'salvador-ecological-quarters-islamic',
+  'labs-per-mortgage-spa',
+  'jaxen-postaxial-latia',
+];
+
+function isUsableTunnelUrl(candidate?: string | null): boolean {
+  if (!candidate || typeof candidate !== 'string') return false;
+  const trimmed = candidate.trim();
+  const isHttps = trimmed.startsWith('https://');
+  const isLocalDev = trimmed.startsWith('http://127.0.0.1:') || trimmed.startsWith('http://localhost:');
+  if (!isHttps && !isLocalDev) return false;
+  if (trimmed === 'http://localhost:8000') return false;
+  return !STALE_TUNNEL_FRAGMENTS.some((frag) => trimmed.includes(frag));
+}
+
+function readCookieFromHeader(cookieHeader: string | null, name: string): string | null {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    if (key === name) {
+      const rawVal = part.slice(eqIdx + 1).trim();
+      try {
+        return decodeURIComponent(rawVal);
+      } catch {
+        return rawVal;
+      }
+    }
+  }
+  return null;
+}
+
 export function updateActiveTunnelUrl(newUrl: string) {
-  if (newUrl && newUrl.startsWith('https://')) {
-    dynamicTunnelUrl = newUrl.trim().replace(/\/$/, '');
+  if (isUsableTunnelUrl(newUrl)) {
+    globalThis.__velarion_active_tunnel_url = newUrl.trim().replace(/\/$/, '');
   }
 }
 
-export function getTradingApiBase(req?: Request | { headers?: any } | null): string {
-  // 1. Check incoming request header if passed
+export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any } | null): string {
+  // 1. Check incoming request header and cookie if passed
   if (req) {
     let headerUrl: string | null = null;
+    let cookieUrl: string | null = null;
     try {
-      if (typeof (req as any).headers?.get === 'function') {
-        headerUrl = (req as any).headers.get('x-velarion-tunnel-url');
-      } else if ((req as any).headers && typeof (req as any).headers === 'object') {
-        headerUrl = (req as any).headers['x-velarion-tunnel-url'];
+      const anyReq = req as any;
+      if (typeof anyReq.headers?.get === 'function') {
+        headerUrl = anyReq.headers.get('x-velarion-tunnel-url');
+        cookieUrl = readCookieFromHeader(anyReq.headers.get('cookie'), 'velarion_tunnel_url');
+      } else if (anyReq.headers && typeof anyReq.headers === 'object') {
+        headerUrl = anyReq.headers['x-velarion-tunnel-url'] || null;
+        cookieUrl = readCookieFromHeader(anyReq.headers['cookie'] || null, 'velarion_tunnel_url');
+      }
+      if (!cookieUrl && typeof anyReq.cookies?.get === 'function') {
+        cookieUrl = anyReq.cookies.get('velarion_tunnel_url')?.value || null;
       }
     } catch {
-      // Ignore header access error
+      // Ignore header/cookie access error
     }
 
-    if (
-      headerUrl &&
-      headerUrl.startsWith('https://') &&
-      !headerUrl.includes('salvador-ecological-quarters-islamic') &&
-      !headerUrl.includes('labs-per-mortgage-spa') &&
-      !headerUrl.includes('jaxen-postaxial-latia')
-    ) {
-      return headerUrl.trim().replace(/\/$/, '');
+    if (headerUrl && isUsableTunnelUrl(headerUrl)) {
+      const cleaned = headerUrl.trim().replace(/\/$/, '');
+      globalThis.__velarion_active_tunnel_url = cleaned;
+      return cleaned;
+    }
+
+    if (cookieUrl && isUsableTunnelUrl(cookieUrl)) {
+      const cleaned = cookieUrl.trim().replace(/\/$/, '');
+      globalThis.__velarion_active_tunnel_url = cleaned;
+      return cleaned;
     }
   }
 
-  // 2. Check dynamic runtime tunnel registered by bridge
-  if (dynamicTunnelUrl) {
-    return dynamicTunnelUrl;
+  // 2. Check dynamic runtime tunnel registered by bridge or live heartbeat
+  if (globalThis.__velarion_active_tunnel_url && isUsableTunnelUrl(globalThis.__velarion_active_tunnel_url)) {
+    return globalThis.__velarion_active_tunnel_url;
+  }
+
+  const hbStatus = getVpsHeartbeatStatus();
+  if (hbStatus.is_online && hbStatus.heartbeat?.tunnel_url && isUsableTunnelUrl(hbStatus.heartbeat.tunnel_url)) {
+    const cleaned = hbStatus.heartbeat.tunnel_url.trim().replace(/\/$/, '');
+    globalThis.__velarion_active_tunnel_url = cleaned;
+    return cleaned;
   }
 
   // 3. Check environment variables
   let url = process.env.TRADING_API_URL || process.env.NEXT_PUBLIC_TRADING_API_URL;
 
   // Filter out dead/stale test tunnels and fallback to active Cloudflare tunnel
-  if (
-    !url ||
-    url.includes('labs-per-mortgage-spa') ||
-    url.includes('salvador-ecological-quarters-islamic') ||
-    url.includes('jaxen-postaxial-latia') ||
-    url.includes('ngrok-free.dev') ||
-    url === 'http://localhost:8000'
-  ) {
+  if (!url || !isUsableTunnelUrl(url) || url.includes('ngrok-free.dev')) {
     url = ACTIVE_DEFAULT_TUNNEL_URL;
   }
 

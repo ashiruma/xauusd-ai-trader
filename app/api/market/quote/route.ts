@@ -23,6 +23,7 @@ export interface LiveQuote {
 }
 
 let cachedQuote: LiveQuote | null = null;
+let cachedApiBase: string | null = null;
 let lastFetchTime = 0;
 
 /**
@@ -82,19 +83,18 @@ async function fetchTradingViewLiveQuote(): Promise<LiveQuote | null> {
   return null;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const now = Date.now();
+  const { getTradingApiBase, getTradingApiHeaders } = await import('@/lib/tradingApi');
+  const apiBase = getTradingApiBase(req);
 
-  // Return cached quote if less than 800ms old
-  if (cachedQuote && (now - lastFetchTime < 800)) {
+  // Return cached quote if less than 800ms old for the same resolved API base
+  if (cachedQuote && cachedApiBase === apiBase && (now - lastFetchTime < 800)) {
     return NextResponse.json(cachedQuote);
   }
 
   // 1. Check if MetaTrader 5 VPS has a live verified broker tick (JustMarkets Live)
   try {
-    const { getTradingApiBase, getTradingApiHeaders } = await import('@/lib/tradingApi');
-    const apiBase = getTradingApiBase();
-
     const res = await fetch(`${apiBase}/api/market/quote`, {
       cache: 'no-store',
       headers: getTradingApiHeaders(),
@@ -125,6 +125,7 @@ export async function GET() {
         };
 
         cachedQuote = quote;
+        cachedApiBase = apiBase;
         lastFetchTime = now;
         return NextResponse.json(quote);
       }
@@ -137,6 +138,7 @@ export async function GET() {
   const tvQuote = await fetchTradingViewLiveQuote();
   if (tvQuote) {
     cachedQuote = tvQuote;
+    cachedApiBase = apiBase;
     lastFetchTime = now;
     return NextResponse.json(tvQuote);
   }
@@ -160,6 +162,7 @@ export async function GET() {
   };
 
   cachedQuote = disconnectedQuote;
+  cachedApiBase = apiBase;
   lastFetchTime = now;
 
   return NextResponse.json(disconnectedQuote);

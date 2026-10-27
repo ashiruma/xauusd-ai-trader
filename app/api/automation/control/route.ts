@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function POST(req: NextRequest) {
-  const apiBase = getTradingApiBase();
+  const apiBase = getTradingApiBase(req);
   const body = await req.json().catch(() => ({}));
   const action = body.action === 'stop' ? 'stop' : 'start';
 
