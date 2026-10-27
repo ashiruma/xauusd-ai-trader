@@ -91,11 +91,16 @@ if (Test-Path (Join-Path $root ".venv\Scripts\python.exe")) {
     $pythonExe = Join-Path $root ".venv\Scripts\python.exe"
 }
 
-# 5. Determine available port (default 8001 if 8000 is occupied)
+# 5. Ensure Port 8000 is clean for Uvicorn
 $enginePort = 8000
-$port8000Check = Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue
+$port8000Check = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
 if ($port8000Check) {
-    $enginePort = 8001
+    foreach ($conn in $port8000Check) {
+        if ($conn.OwningProcess -gt 4) {
+            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Start-Sleep -Seconds 1
 }
 
 # 6. Start Uvicorn backend in background with auto-LIVE enabled
@@ -131,33 +136,61 @@ if ($liveStatus) {
     Write-Host " -> Engine Verified: Account #$acctLogin | Balance: $acctBal | Execution: $runLabel" -ForegroundColor Green
 }
 
-# 7. Ensure cloudflared.exe exists
-Write-Host "`n[3/4] Ensuring Cloudflare Tunnel client is ready..." -ForegroundColor Yellow
-$cloudflaredPath = Join-Path $root "cloudflared.exe"
-if (-not (Test-Path $cloudflaredPath)) {
-    Write-Host " -> Downloading cloudflared.exe..." -ForegroundColor Cyan
-    Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $cloudflaredPath -UseBasicParsing
+# 7. Gateway Resolution: Check if permanent Caddy gateway is available
+$caddyExe = Join-Path $root "caddy.exe"
+$caddyfilePath = Join-Path $root "Caddyfile"
+$hasCaddy = (Test-Path $caddyExe) -and (Test-Path $caddyfilePath)
+$tunnelUrl = $null
+
+if ($hasCaddy) {
+    Write-Host "`n[3/4] Permanent Caddy Gateway detected..." -ForegroundColor Yellow
+    $caddyRunning = Get-Process -Name "caddy" -ErrorAction SilentlyContinue
+    if (-not $caddyRunning) {
+        Write-Host " -> Starting Caddy reverse proxy on ports 80/443..." -ForegroundColor Cyan
+        Start-Process $caddyExe -ArgumentList "start --config `"$caddyfilePath`"" -WorkingDirectory $root -WindowStyle Minimized
+        Start-Sleep -Seconds 2
+        $caddyRunning = Get-Process -Name "caddy" -ErrorAction SilentlyContinue
+    }
+    if ($caddyRunning) {
+        # Ephemeral cloudflared is not needed when Caddy is active
+        Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        $tunnelUrl = "https://api.velarion.co.ke"
+        [Environment]::SetEnvironmentVariable("VELARION_TUNNEL_URL", $tunnelUrl, "Process")
+        Write-Host " -> Dedicated Permanent Gateway Active: $tunnelUrl" -ForegroundColor Green
+    } else {
+        Write-Host " -> Caddy failed to start on ports 80/443. Falling back to Cloudflare Tunnel..." -ForegroundColor Yellow
+        $hasCaddy = $false
+    }
 }
 
-# 8. Start cloudflared and capture the tunnel URL
-Write-Host "`n[4/4] Starting Cloudflare Encrypted Tunnel..." -ForegroundColor Yellow
-Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Start-Sleep -Milliseconds 500
-$tunnelLog = Join-Path $root "data\tunnel.log"
-if (-not (Test-Path (Join-Path $root "data"))) { New-Item -ItemType Directory -Path (Join-Path $root "data") -Force | Out-Null }
-if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force -ErrorAction SilentlyContinue }
+if (-not $hasCaddy) {
+    Write-Host "`n[3/4] Ensuring Cloudflare Tunnel client is ready (ephemeral fallback)..." -ForegroundColor Yellow
+    $cloudflaredPath = Join-Path $root "cloudflared.exe"
+    if (-not (Test-Path $cloudflaredPath)) {
+        Write-Host " -> Downloading cloudflared.exe..." -ForegroundColor Cyan
+        Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $cloudflaredPath -UseBasicParsing
+    }
 
-$tunnelProcess = Start-Process $cloudflaredPath -ArgumentList "tunnel --url http://127.0.0.1:$enginePort" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
-Write-Host " -> Cloudflared tunnel launched (PID: $($tunnelProcess.Id)). Waiting for URL..." -ForegroundColor Cyan
+    # 8. Start cloudflared and capture the tunnel URL
+    Write-Host "`n[4/4] Starting Cloudflare Encrypted Tunnel..." -ForegroundColor Yellow
+    Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
+    $tunnelLog = Join-Path $root "data\tunnel.log"
+    if (-not (Test-Path (Join-Path $root "data"))) { New-Item -ItemType Directory -Path (Join-Path $root "data") -Force | Out-Null }
+    if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force -ErrorAction SilentlyContinue }
 
-$tunnelUrl = $null
-for ($i = 0; $i -lt 30; $i++) {
-    Start-Sleep -Seconds 1
-    if (Test-Path $tunnelLog) {
-        $content = Get-Content $tunnelLog -Raw
-        if ($content -match '(https://[a-zA-Z0-9-]+\.trycloudflare\.com)') {
-            $tunnelUrl = $matches[1]
-            break
+    $tunnelProcess = Start-Process $cloudflaredPath -ArgumentList "tunnel --url http://127.0.0.1:$enginePort" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
+    Write-Host " -> Cloudflared tunnel launched (PID: $($tunnelProcess.Id)). Waiting for URL..." -ForegroundColor Cyan
+
+    for ($i = 0; $i -lt 30; $i++) {
+        Start-Sleep -Seconds 1
+        if (Test-Path $tunnelLog) {
+            $content = Get-Content $tunnelLog -Raw
+            if ($content -match '(https://[a-zA-Z0-9-]+\.trycloudflare\.com)') {
+                $tunnelUrl = $matches[1]
+                [Environment]::SetEnvironmentVariable("VELARION_TUNNEL_URL", $tunnelUrl, "Process")
+                break
+            }
         }
     }
 }
@@ -165,11 +198,11 @@ for ($i = 0; $i -lt 30; $i++) {
 if ($tunnelUrl) {
     Write-Host "`n======================================================================" -ForegroundColor Green
     Write-Host " LIVE BRIDGE CONNECTED!" -ForegroundColor Green
-    Write-Host " Tunnel URL: $tunnelUrl" -ForegroundColor Cyan
+    Write-Host " Gateway URL: $tunnelUrl" -ForegroundColor Cyan
     Write-Host "======================================================================" -ForegroundColor Green
 
     # Auto-register with velarion.co.ke
-    Write-Host "`nRegistering tunnel URL with velarion.co.ke..." -ForegroundColor Yellow
+    Write-Host "`nRegistering gateway URL with velarion.co.ke..." -ForegroundColor Yellow
     try {
         $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
             $env:VELARION_INTERNAL_API_KEY
@@ -184,7 +217,12 @@ if ($tunnelUrl) {
             $headers["x-velarion-key"] = $apiKey
         }
 
-        $body = @{ tunnelUrl = $tunnelUrl } | ConvertTo-Json
+        $nonce = if ($liveStatus -and $liveStatus.bridge_nonce) { $liveStatus.bridge_nonce } else { $null }
+        $bodyObj = @{ tunnelUrl = $tunnelUrl }
+        if ($nonce) {
+            $bodyObj["bridgeNonce"] = $nonce
+        }
+        $body = $bodyObj | ConvertTo-Json
         $response = Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $body -ContentType "application/json" -Headers $headers -TimeoutSec 10
         if ($response.success) {
             Write-Host "SUCCESS: velarion.co.ke is now live-linked to this VPS!" -ForegroundColor Green
@@ -194,7 +232,7 @@ if ($tunnelUrl) {
         Write-Host "You can also paste $tunnelUrl into velarion.co.ke/control" -ForegroundColor Cyan
     }
 } else {
-    Write-Host "Could not automatically parse tunnel URL. Check data\tunnel.log" -ForegroundColor Red
+    Write-Host "Could not automatically resolve gateway URL. Check data\tunnel.log" -ForegroundColor Red
 }
 
 Write-Host "`n======================================================================" -ForegroundColor Yellow

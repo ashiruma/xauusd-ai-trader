@@ -9,15 +9,15 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const INTERNAL_API_KEY = process.env.VELARION_INTERNAL_API_KEY || process.env.TRADING_API_KEY || process.env.ADMIN_MASTER_SECRET;
-const CLOUDFLARE_TUNNEL_REGEX = /^https:\/\/[a-z0-9-]{4,80}\.trycloudflare\.com$/i;
+const ALLOWED_GATEWAY_REGEX = /^https:\/\/(api\.velarion\.co\.ke|[a-z0-9-]{4,80}\.trycloudflare\.com)$/i;
+const CLOUDFLARE_TUNNEL_REGEX = ALLOWED_GATEWAY_REGEX;
 const NONCE_HEX_REGEX = /^[a-f0-9]{64}$/i;
 
 function safeTokenCompare(provided: string, expected?: string): boolean {
   if (!expected || !provided) return false;
-  const providedBuf = Buffer.from(provided);
-  const expectedBuf = Buffer.from(expected);
-  if (providedBuf.length !== expectedBuf.length) return false;
-  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+  const pBuf = crypto.createHash('sha256').update(provided).digest();
+  const eBuf = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(pBuf, eBuf);
 }
 
 async function isAuthorizedAdmin(req: NextRequest): Promise<boolean> {
@@ -86,6 +86,9 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanUrl = tunnelUrl.trim().replace(/\/$/, '');
+    if (!ALLOWED_GATEWAY_REGEX.test(cleanUrl)) {
+      return NextResponse.json({ success: false, error: 'Tunnel URL must match api.velarion.co.ke or *.trycloudflare.com' }, { status: 400 });
+    }
     const adminAuthorized = await isAuthorizedAdmin(req);
     let verifiedLiveStatus: any = null;
 
@@ -115,7 +118,7 @@ export async function POST(req: NextRequest) {
       } catch (pingErr: any) {
         return NextResponse.json({
           success: false,
-          error: `Could not reach ${cleanUrl}: ${pingErr?.message || 'Connection timed out'}. Ensure cloudflared is running on VPS.`,
+          error: `Could not reach ${cleanUrl}: ${pingErr?.message || 'Connection timed out'}. Ensure Caddy or cloudflared is running on VPS.`,
         }, { status: 502 });
       }
     }

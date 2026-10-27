@@ -190,7 +190,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
 
   const handleSaveTunnel = async () => {
     if (!tunnelInput || !tunnelInput.startsWith('https://')) {
-      setActionNotice('Please enter a valid HTTPS tunnel URL (e.g. https://...trycloudflare.com)');
+      setActionNotice('Please enter a valid HTTPS gateway URL (e.g. https://api.velarion.co.ke)');
       return;
     }
     setIsSavingTunnel(true);
@@ -406,7 +406,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
                     type="text"
                     value={tunnelInput}
                     onChange={(e) => setTunnelInput(e.target.value)}
-                    placeholder="https://xxx.trycloudflare.com"
+                    placeholder="https://api.velarion.co.ke"
                     style={{
                       background: "var(--bg-primary)",
                       border: "1px solid var(--border-gold)",

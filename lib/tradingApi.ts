@@ -10,9 +10,11 @@ declare global {
   var __velarion_active_tunnel_url: string | undefined;
 }
 
-const ACTIVE_DEFAULT_TUNNEL_URL = 'https://frost-buses-virtual-how.trycloudflare.com';
+const ACTIVE_DEFAULT_TUNNEL_URL = 'https://api.velarion.co.ke';
+const ALLOWED_GATEWAY_REGEX = /^https:\/\/(api\.velarion\.co\.ke|[a-z0-9-]{4,80}\.trycloudflare\.com)$/i;
 
 const STALE_TUNNEL_FRAGMENTS = [
+  'frost-buses-virtual-how',
   'salvador-ecological-quarters-islamic',
   'labs-per-mortgage-spa',
   'jaxen-postaxial-latia',
@@ -20,11 +22,10 @@ const STALE_TUNNEL_FRAGMENTS = [
 
 function isUsableTunnelUrl(candidate?: string | null): boolean {
   if (!candidate || typeof candidate !== 'string') return false;
-  const trimmed = candidate.trim();
-  const isHttps = trimmed.startsWith('https://');
+  const trimmed = candidate.trim().replace(/\/$/, '');
   const isLocalDev = trimmed.startsWith('http://127.0.0.1:') || trimmed.startsWith('http://localhost:');
-  if (!isHttps && !isLocalDev) return false;
-  if (trimmed === 'http://localhost:8000') return false;
+  if (isLocalDev && trimmed !== 'http://localhost:8000') return true;
+  if (!ALLOWED_GATEWAY_REGEX.test(trimmed)) return false;
   return !STALE_TUNNEL_FRAGMENTS.some((frag) => trimmed.includes(frag));
 }
 

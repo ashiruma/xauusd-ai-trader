@@ -12,6 +12,7 @@ import logging
 import os
 import random
 import re
+import secrets
 import time
 from typing import Dict, Any, Optional, List
 from fastapi import FastAPI, HTTPException, Body, WebSocket, WebSocketDisconnect, Request, Depends
@@ -32,6 +33,9 @@ from performance.trade_journal import TradeJournal
 
 logger = logging.getLogger(__name__)
 
+# Unique ephemeral nonce generated per engine launch to authenticate heartbeats and status
+BRIDGE_INSTANCE_NONCE = secrets.token_hex(32)
+
 
 def verify_internal_api_key(request: Request):
     """Optional security check: if VELARION_INTERNAL_API_KEY is configured in env, require it."""
@@ -43,7 +47,7 @@ def verify_internal_api_key(request: Request):
         auth_header = request.headers.get("authorization", "")
         if auth_header.startswith("Bearer "):
             provided_key = auth_header[7:].strip()
-    if provided_key != expected_key:
+    if not provided_key or not secrets.compare_digest(provided_key, expected_key):
         raise HTTPException(status_code=401, detail="Unauthorized: Invalid internal API key")
     return True
 
@@ -128,15 +132,20 @@ async def _vps_remote_heartbeat_loop():
                         server_name = getattr(info, "server", server_name)
 
             uptime = int(time.time() - start_time)
-            payload = json.dumps({
+            tunnel_endpoint = os.environ.get("VELARION_TUNNEL_URL")
+            payload_data = {
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "status": "ONLINE",
                 "mt5_connected": mt5_conn,
                 "active_account": acc_id,
                 "server": server_name,
                 "trading_mode": settings.trading_mode.value if hasattr(settings.trading_mode, "value") else str(settings.trading_mode),
-                "uptime_seconds": uptime
-            }).encode("utf-8")
+                "uptime_seconds": uptime,
+                "bridge_nonce": BRIDGE_INSTANCE_NONCE,
+            }
+            if tunnel_endpoint and tunnel_endpoint.strip():
+                payload_data["tunnel_url"] = tunnel_endpoint.strip().rstrip("/")
+            payload = json.dumps(payload_data).encode("utf-8")
 
             headers = {
                 "Content-Type": "application/json",
@@ -1577,12 +1586,39 @@ async def set_emergency_stop(req: EmergencyStopRequest):
 @app.get("/api/live/status")
 async def get_live_status():
     from execution.live_trader import live_trader
+    mt5_conn = False
+    trade_allowed = False
+    symbol_str = "XAUUSD"
+    acc_info = {}
+    if coordinator.mt5_adapter:
+        mt5_conn = coordinator.mt5_adapter.is_connected()
+        trade_allowed = coordinator.mt5_adapter.is_trade_allowed()
+        symbol_str = getattr(coordinator.mt5_adapter, "_symbol", "XAUUSD")
+        if hasattr(coordinator.mt5_adapter, "get_account_info"):
+            try:
+                raw_info = coordinator.mt5_adapter.get_account_info()
+                if isinstance(raw_info, dict):
+                    acc_info = raw_info
+                elif raw_info:
+                    acc_info = {
+                        "login": getattr(raw_info, "login", None),
+                        "server": getattr(raw_info, "server", None),
+                        "balance": getattr(raw_info, "balance", 0.0),
+                        "equity": getattr(raw_info, "equity", 0.0),
+                    }
+            except Exception as e:
+                logger.debug(f"Account info fetch error: {e}")
+
+    tunnel_val = os.environ.get("VELARION_TUNNEL_URL")
     return {
         "running": live_trader.is_running,
         "trading_mode": settings.trading_mode.value,
-        "mt5_connected": coordinator.mt5_adapter.is_connected(),
-        "algo_trading_allowed": coordinator.mt5_adapter.is_trade_allowed(),
-        "symbol": coordinator.mt5_adapter._symbol
+        "mt5_connected": mt5_conn,
+        "algo_trading_allowed": trade_allowed,
+        "symbol": symbol_str,
+        "account": acc_info,
+        "bridge_nonce": BRIDGE_INSTANCE_NONCE,
+        "tunnel_url": tunnel_val.strip().rstrip("/") if (tunnel_val and tunnel_val.strip()) else None,
     }
 
 
