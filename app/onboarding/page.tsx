@@ -8,6 +8,12 @@ import styles from './onboarding.module.css';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
+const journey = [
+  { number: '01', title: 'Create your workspace', copy: 'Use your own email and a separate Velarion password. Your broker password is never requested.' },
+  { number: '02', title: 'Connect a demo account', copy: 'Add an MT5 account ID when you are ready. This is for account-scoped telemetry, not custody.' },
+  { number: '03', title: 'Learn before you act', copy: 'Explore the School, review the risk gates, and understand the system before any future execution decision.' },
+];
+
 export default async function Onboarding() {
   let authenticated = false;
   let isVerified = false;
@@ -34,151 +40,103 @@ export default async function Onboarding() {
       isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
       isVerified = profile?.status === 'approved' || isAdmin;
 
-      // Verified members with an account linked directly onboard to the Forex School
-      if (isVerified && mt5AccountId) {
-        redirect('/academy');
-      }
+      if (isVerified && mt5AccountId) redirect('/academy');
     }
   } catch (err) {
-    // If redirect throws Next.js NEXT_REDIRECT, rethrow
-    if (err && typeof err === 'object' && 'digest' in err) {
-      throw err;
-    }
+    if (err && typeof err === 'object' && 'digest' in err) throw err;
   }
 
-  // 1. Authenticated user onboarding
   if (authenticated) {
     return (
       <main className={styles.page}>
-        <div style={{ maxWidth: '640px', margin: '40px auto 0' }}>
-          <header className={styles.hero} style={{ textAlign: 'center', paddingBottom: '16px' }}>
-            <div className={styles.eyebrow}>VELARION MARKETS</div>
-            <div style={{ marginTop: '16px' }}>
-              <span className={styles.badge} style={{ borderColor: 'var(--accent-gold)' }}>
-                <span aria-hidden="true" className={styles.statusDot} style={{ background: 'var(--accent-gold)' }} />
-                {mt5AccountId ? 'ACCOUNT LINKED' : 'ONBOARDING PROTOCOL IN PROGRESS'}
-              </span>
-            </div>
-            <h1 style={{ fontSize: '32px', margin: '16px 0 10px' }}>
-              {mt5AccountId ? 'Account Verified & Ready' : 'Complete Partner Onboarding'}
-            </h1>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '15px', lineHeight: 1.6 }}>
+        <div className={styles.shell}>
+          <section className={styles.story} aria-labelledby="onboarding-title">
+            <div className={styles.eyebrow}>VELARION / MEMBER SETUP</div>
+            <div className={styles.signal}><span /> {mt5AccountId ? 'Workspace connected' : 'Setup checkpoint'}</div>
+            <h1 id="onboarding-title">A clear starting point for your market workspace.</h1>
+            <p className={styles.lede}>
               {mt5AccountId
-                ? `Your JustMarkets MT5 account #${mt5AccountId} is linked and provisioned for autonomous execution.`
-                : 'Connect your JustMarkets MT5 trading account below to unlock real-time telemetry, quantitative signals, and our 30-lesson structured curriculum.'}
+                ? `Your MT5 account #${mt5AccountId} is connected for account-scoped telemetry.`
+                : 'Connect an account only when you are ready. You can explore the workspace and learning path first.'}
             </p>
-          </header>
-
-          {/* Interactive Account Linking Form */}
-          <OnboardingAccountForm initialAccountId={mt5AccountId} userEmail={userEmail} />
-
-          {/* Partner Referral Details Card */}
-          <div className={styles.card} style={{ marginTop: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-              <div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Broker Partner Attribution
-                </div>
-                <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginTop: '4px' }}>
-                  JustMarkets Partner Code: <code>tohstb0d83</code>
-                </div>
+            <Journey />
+          </section>
+          <section className={styles.setupCard} aria-labelledby="setup-card-title">
+            <div className={styles.cardKicker}>NEXT STEP</div>
+            <h2 id="setup-card-title">{mt5AccountId ? 'Your account is connected' : 'Connect your workspace'}</h2>
+            <p className={styles.cardIntro}>
+              {mt5AccountId
+                ? 'Review the member areas below, or continue to the Academy.'
+                : 'Enter an MT5 account ID when you want account-scoped telemetry. Never enter a broker password here.'}
+            </p>
+            {!mt5AccountId && <OnboardingAccountForm initialAccountId={mt5AccountId} userEmail={userEmail} />}
+            {mt5AccountId && (
+              <div className={styles.connectedState} role="status">
+                <span className={styles.connectedDot} />
+                <div><strong>Account linked</strong><span>Ready for the next review step.</span></div>
               </div>
-              <a
-                href="https://one.justmarkets.link/a/tohstb0d83"
-                target="_blank"
-                rel="noopener noreferrer sponsored"
-                className={styles.secondaryAction}
-                style={{ fontSize: '13px' }}
-              >
-                JustMarkets Link &rarr;
-              </a>
-            </div>
-          </div>
-
-          <div style={{ marginTop: '32px', display: 'flex', justifyContent: 'center', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Link href="/academy" className={styles.secondaryAction}>
-              Explore Forex Academy &rarr;
-            </Link>
-            <Link href="/accounts" className={styles.secondaryAction}>
-              Account Linking Desk &rarr;
-            </Link>
-            {isAdmin && (
-              <Link href="/control" className={styles.primaryAction} style={{ textDecoration: 'none' }}>
-                Admin Dashboard &rarr;
-              </Link>
             )}
-            <SignOutButton />
-          </div>
+            <div className={styles.cardLinks}>
+              <Link href="/academy" className={styles.primaryAction}>Open the Academy <span aria-hidden="true">↗</span></Link>
+              <Link href="/accounts" className={styles.secondaryAction}>Account linking desk <span aria-hidden="true">→</span></Link>
+            </div>
+            <div className={styles.partnerCard}>
+              <span className={styles.miniLabel}>BROKER CONNECTION</span>
+              <strong>JustMarkets partner route</strong>
+              <p>Use the official partner link for broker registration. Velarion access and broker activity remain separate.</p>
+              <a href="https://one.justmarkets.link/a/tohstb0d83" target="_blank" rel="noopener noreferrer sponsored">Open broker link <span aria-hidden="true">↗</span></a>
+            </div>
+            <div className={styles.accountActions}>
+              {isAdmin && <Link href="/control" className={styles.secondaryAction}>Admin dashboard <span aria-hidden="true">→</span></Link>}
+              <SignOutButton />
+            </div>
+          </section>
         </div>
       </main>
     );
   }
 
-  // 2. Unauthenticated visitor: Simple 2-step onboarding
   return (
     <main className={styles.page}>
-      <div style={{ maxWidth: '640px', margin: '40px auto 0' }}>
-        <header className={styles.hero} style={{ textAlign: 'center', paddingBottom: '20px' }}>
-          <div className={styles.eyebrow}>VELARION MARKETS</div>
-          <h1 style={{ fontSize: '34px', margin: '18px 0 10px' }}>Get Started with Velarion</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '16px', lineHeight: 1.6 }}>
-            Access institutional-grade XAUUSD trading models, real-time execution blotters, and our 30-lesson structured academy.
-          </p>
-        </header>
-
-        <div className={styles.card} style={{ marginTop: '24px', display: 'grid', gap: '22px' }}>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-gold)', letterSpacing: '1px' }}>
-              STEP 1
-            </div>
-            <h3 style={{ fontSize: '16px', margin: '4px 0 6px' }}>Register Your JustMarkets Account</h3>
-            <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              Register via our official partner link with code <code>tohstb0d83</code> to qualify for 100% free lifetime platform access.
-            </p>
-            <div style={{ marginTop: '14px' }}>
-              <a
-                href="https://one.justmarkets.link/a/tohstb0d83"
-                target="_blank"
-                rel="noopener noreferrer sponsored"
-                className={styles.primaryAction}
-                style={{ textDecoration: 'none' }}
-              >
-                Register on JustMarkets &rarr;
-              </a>
-            </div>
+      <div className={styles.shell}>
+        <section className={styles.story} aria-labelledby="onboarding-title">
+          <div className={styles.eyebrow}>VELARION / START HERE</div>
+          <div className={styles.signal}><span /> Education first · Demo-ready by design</div>
+          <h1 id="onboarding-title">Meet the gold market with more perspective.</h1>
+          <p className={styles.lede}>A calm, structured workspace for learning XAUUSD, reviewing rules, and deciding what deserves your attention next.</p>
+          <Journey />
+          <div className={styles.storyNote}><strong>Built around clarity.</strong><span>No custody. No broker passwords. No promises of returns.</span></div>
+        </section>
+        <section className={styles.setupCard} aria-labelledby="setup-card-title">
+          <div className={styles.cardKicker}>FIRST VISIT</div>
+          <h2 id="setup-card-title">Start with your workspace</h2>
+          <p className={styles.cardIntro}>Create your Velarion login, then return whenever you are ready to connect a demo MT5 account.</p>
+          <div className={styles.actionStack}>
+            <Link href="/login?mode=signup" className={styles.primaryAction}>Create your account <span aria-hidden="true">↗</span></Link>
+            <Link href="/login" className={styles.secondaryAction}>I already have an account <span aria-hidden="true">→</span></Link>
           </div>
-
-          <div style={{ borderTop: '1px solid var(--border-default)', paddingTop: '20px' }}>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-gold)', letterSpacing: '1px' }}>
-              STEP 2
-            </div>
-            <h3 style={{ fontSize: '16px', margin: '4px 0 6px' }}>Sign In to Your Workspace</h3>
-            <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              Log in with your email to access your trading terminal, performance telemetry, and curriculum.
-            </p>
-            <div style={{ marginTop: '14px' }}>
-              <Link
-                href="/login"
-                className={styles.primaryAction}
-                style={{
-                  textDecoration: 'none',
-                  background: 'var(--bg-surface-2)',
-                  color: 'var(--text-primary)',
-                  borderColor: 'var(--border-default)',
-                }}
-              >
-                Sign In to Velarion &rarr;
-              </Link>
-            </div>
+          <div className={styles.partnerCard}>
+            <span className={styles.miniLabel}>OPTIONAL BROKER STEP</span>
+            <strong>Need an MT5 demo account?</strong>
+            <p>Register through the official partner route, keep your account ID, and never share your broker password.</p>
+            <a href="https://one.justmarkets.link/a/tohstb0d83" target="_blank" rel="noopener noreferrer sponsored">Open JustMarkets <span aria-hidden="true">↗</span></a>
           </div>
-        </div>
-
-        <div style={{ marginTop: '28px', textAlign: 'center' }}>
-          <Link href="/academy" className={styles.secondaryAction} style={{ fontSize: '13px' }}>
-            Preview 30-Lesson Forex Curriculum &rarr;
-          </Link>
-        </div>
+          <div className={styles.cardFooter}><Link href="/academy">Preview the learning path <span aria-hidden="true">→</span></Link><span>Free to explore</span></div>
+        </section>
       </div>
     </main>
+  );
+}
+
+function Journey() {
+  return (
+    <ol className={styles.journey} aria-label="Onboarding steps">
+      {journey.map((step) => (
+        <li key={step.number}>
+          <span className={styles.stepNumber}>{step.number}</span>
+          <div><h3>{step.title}</h3><p>{step.copy}</p></div>
+        </li>
+      ))}
+    </ol>
   );
 }

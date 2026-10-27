@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 import { createClient } from '@/lib/supabase/client';
@@ -11,6 +11,13 @@ export default function Page() {
   const [showPassword, setShowPassword] = useState(false);
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+
+  useEffect(() => {
+    const requestedMode = new URLSearchParams(window.location.search).get('mode');
+    if (requestedMode === 'signup' || requestedMode === 'reset') {
+      setMode(requestedMode);
+    }
+  }, []);
 
   function friendly(message: string) {
     const m = message.toLowerCase();

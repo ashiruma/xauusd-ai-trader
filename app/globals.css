@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   /* Velarion Corporate Finance Palette (Eye-Comfortable Ivory / Banknote Sage / Deep Emerald) */
   --bg-base: #f8f8f0;
   --bg-surface-1: #f1f4eb;
@@ -2540,3 +2540,47 @@ html[data-theme="dark"] .footer .btn-primary:hover {
   line-height: 1.5;
   margin-bottom: 16px;
 }
+
+/* Member shell and overview status cards */
+.member-shell {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--bg-base) 94%, transparent);
+  border-bottom: 1px solid var(--border-default);
+  backdrop-filter: blur(14px);
+}
+.member-shell__inner { max-width: 1440px; min-height: 74px; margin: 0 auto; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.member-shell__brand-group, .member-shell__brand, .member-shell__tools, .desktop-member-links { display: flex; align-items: center; }
+.member-shell__brand-group { min-width: 0; gap: 24px; }
+.member-shell__brand { min-width: 0; gap: 10px; }
+.member-shell__brand img { width: auto; height: 28px; }
+.member-shell__portal-label, .member-shell__environment, .member-shell__account-badge { font-family: var(--font-mono, monospace); font-size: 10px; font-weight: 700; letter-spacing: .09em; white-space: nowrap; }
+.member-shell__portal-label { padding: 3px 8px; border: 1px solid var(--border-default); border-radius: 3px; color: var(--accent-gold); background: var(--accent-gold-subtle); }
+.desktop-member-links { gap: 4px; }
+.member-shell__link { padding: 9px 11px; border-bottom: 2px solid transparent; color: var(--text-secondary); font-size: 12px; font-weight: 500; transition: color .15s ease, border-color .15s ease; }
+.member-shell__link:hover, .member-shell__link--active { color: var(--text-primary); }
+.member-shell__link--active { border-bottom-color: var(--accent-gold); font-weight: 700; }
+.member-shell__tools { justify-content: flex-end; gap: 10px; }
+.member-shell__environment { color: var(--accent-green); }
+.member-shell__environment--demo { color: var(--accent-gold); }
+.member-shell__account-badge { padding: 5px 9px; border: 1px solid var(--border-default); border-radius: 4px; color: var(--text-secondary); background: var(--bg-surface-1); }
+.member-shell__account-badge--unlinked { border-color: var(--border-accent); color: var(--text-gold); background: var(--accent-gold-subtle); }
+.member-shell__terminal-action { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 4px; background: var(--text-primary); color: var(--bg-base); font-size: 12px; font-weight: 700; }
+.member-shell__icon-button, .member-shell__menu-button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-default); background: var(--bg-surface-1); color: var(--text-secondary); cursor: pointer; }
+.member-shell__icon-button { width: 32px; height: 32px; border-radius: 3px; }
+.member-shell__signout { padding: 7px 10px; border: 1px solid var(--border-default); border-radius: 3px; background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 600; cursor: pointer; }
+.member-shell__menu-button, .member-mobile-menu { display: none; }
+.overview-status-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.overview-status-card { min-width: 0; padding: 16px; border: 1px solid var(--border-default); border-radius: 9px; background: var(--bg-card); box-shadow: 0 6px 22px rgba(15, 45, 30, .04); }
+.overview-status-card__label { color: var(--text-muted); font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.overview-status-card__value { margin-top: 9px; color: var(--text-primary); font-size: 17px; font-weight: 750; line-height: 1.2; }
+.overview-status-card__detail { margin-top: 5px; color: var(--text-muted); font-size: 12px; line-height: 1.45; }
+.overview-status-card--ready { border-top: 2px solid var(--accent-green); }
+.overview-status-card--warning { border-top: 2px solid var(--accent-gold); }
+.overview-status-card--locked { border-top: 2px solid var(--accent-red); }
+@media (max-width: 1100px) { .member-shell__inner { padding-inline: 22px; } .member-shell__portal-label, .member-shell__environment { display: none; } .member-shell__brand-group { gap: 12px; } .overview-status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .member-shell__inner { min-height: 64px; padding-inline: 16px; } .desktop-member-links, .member-shell__terminal-action, .member-shell__signout { display: none; } .member-shell__tools { gap: 8px; } .member-shell__menu-button { display: inline-flex; width: 34px; height: 34px; border-radius: 4px; font-size: 18px; line-height: 1; } .member-mobile-menu { display: grid; padding: 8px 16px 14px; border-top: 1px solid var(--border-subtle); background: var(--bg-base); } .member-mobile-menu__link { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 10px 4px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 13px; } .member-mobile-menu__link--active { color: var(--text-primary); font-weight: 700; } .overview-status-grid { gap: 10px; } }
+@media (max-width: 460px) { .member-shell__brand img { height: 23px; } .member-shell__account-badge { max-width: 112px; overflow: hidden; text-overflow: ellipsis; } .overview-status-grid { grid-template-columns: 1fr 1fr; } .overview-status-card { padding: 13px; } .overview-status-card__value { font-size: 15px; } }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

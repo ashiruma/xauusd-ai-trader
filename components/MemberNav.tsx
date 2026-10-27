@@ -24,17 +24,15 @@ export default function MemberNav({
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [isAdmin, setIsAdmin] = useState<boolean>(Boolean(propIsAdmin));
   const [resolvedAccount, setResolvedAccount] = useState<string>(accountId);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem('velarion_theme') as 'light' | 'dark' | null;
       if (saved) {
         setTheme(saved);
-        if (saved === 'dark') {
-          document.documentElement.setAttribute('data-theme', 'dark');
-        } else {
-          document.documentElement.removeAttribute('data-theme');
-        }
+        if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        else document.documentElement.removeAttribute('data-theme');
       }
     } catch {
       // ignore
@@ -47,12 +45,14 @@ export default function MemberNav({
       .then((data) => {
         const u = data.user || data.session;
         if (u?.isAdmin) setIsAdmin(true);
-        if (u?.mt5Account || u?.accountId) {
-          setResolvedAccount(u.mt5Account || u.accountId);
-        }
+        if (u?.mt5Account || u?.accountId) setResolvedAccount(u.mt5Account || u.accountId);
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
 
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
@@ -62,18 +62,11 @@ export default function MemberNav({
     } catch {
       // ignore
     }
-    if (next === 'dark') {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
+    if (next === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
   };
 
-  const mt5Info = resolveMt5AccountDisplay({
-    mt5Account: resolvedAccount || accountId,
-    isAdmin,
-  });
-
+  const mt5Info = resolveMt5AccountDisplay({ mt5Account: resolvedAccount || accountId, isAdmin });
   const navItems = [
     { href: '/overview', label: 'Dashboard' },
     { href: '/school', label: 'School' },
@@ -92,189 +85,54 @@ export default function MemberNav({
   };
 
   return (
-    <header
-      style={{
-        backgroundColor: 'var(--bg-base)',
-        borderBottom: '1px solid var(--border-default)',
-        position: 'sticky',
-        top: 0,
-        zIndex: 50,
-      }}
-    >
-      <div
-        style={{
-          maxWidth: '1440px',
-          margin: '0 auto',
-          padding: '0 40px',
-          height: '78px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '16px',
-        }}
-      >
-        {/* Brand & Left Navigation */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-          <Link href="/overview" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <img
-              src={theme === 'dark' ? '/velarion_brand_dark.png' : '/velarion_brand_navy.png'}
-              alt="Velarion Markets"
-              style={{ height: '28px', width: 'auto' }}
-            />
-            <span
-              style={{
-                fontSize: '10px',
-                fontFamily: 'var(--font-mono, monospace)',
-                color: 'var(--accent-gold)',
-                fontWeight: 600,
-                letterSpacing: '0.12em',
-                padding: '2px 8px',
-                borderRadius: '2px',
-                background: 'var(--accent-gold-subtle)',
-                border: '1px solid var(--border-default)',
-              }}
-            >
-              MEMBER PORTAL
-            </span>
+    <header className="member-shell">
+      <div className="member-shell__inner">
+        <div className="member-shell__brand-group">
+          <Link href="/overview" className="member-shell__brand">
+            <img src={theme === 'dark' ? '/velarion_brand_dark.png' : '/velarion_brand_navy.png'} alt="Velarion Markets" />
+            <span className="member-shell__portal-label">MEMBER PORTAL</span>
           </Link>
-
-          {/* Desktop Nav Items */}
-          <nav style={{ display: 'flex', alignItems: 'center', gap: '6px' }} className="desktop-member-links">
+          <nav className="desktop-member-links" aria-label="Member navigation">
             {navItems.map((item) => {
               const isActive = pathname === item.href || (item.href !== '/overview' && pathname.startsWith(item.href));
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  style={{
-                    padding: '8px 12px',
-                    fontSize: '12px',
-                    fontWeight: isActive ? 700 : 500,
-                    color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    borderRadius: '2px',
-                    borderBottom: isActive ? '2px solid var(--accent-gold)' : '2px solid transparent',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  {item.label}
-                </Link>
-              );
+              return <Link key={item.href} href={item.href} className={isActive ? 'member-shell__link member-shell__link--active' : 'member-shell__link'}>{item.label}</Link>;
             })}
           </nav>
         </div>
 
-        {/* Right Status Indicators & Tools */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {/* MT5 Status Badge */}
+        <div className="member-shell__tools">
+          <span className={`member-shell__environment member-shell__environment--${environment.toLowerCase()}`}>
+            {environment} <span aria-hidden="true">·</span> {automationStatus === 'OFF' ? 'STANDBY' : 'ACTIVE'}
+          </span>
           {mt5Info.isLinked ? (
-            <span
-              style={{
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono, monospace)',
-                color: 'var(--text-secondary)',
-                padding: '4px 10px',
-                borderRadius: '5px',
-                border: '1px solid var(--border-default)',
-                background: 'var(--bg-surface-1)',
-                fontWeight: 600,
-              }}
-              title="Linked JustMarkets MT5 Account"
-            >
-              MT5: {mt5Info.display}
-            </span>
+            <span className="member-shell__account-badge" title="Linked JustMarkets MT5 Account">MT5: {mt5Info.display}</span>
           ) : (
-            <Link
-              href="/accounts"
-              style={{
-                fontSize: '11px',
-                fontFamily: 'var(--font-mono, monospace)',
-                color: 'var(--accent-gold, #D4AF37)',
-                padding: '4px 10px',
-                borderRadius: '5px',
-                border: '1px solid rgba(212, 175, 55, 0.4)',
-                background: 'rgba(212, 175, 55, 0.08)',
-                fontWeight: 600,
-                textDecoration: 'none',
-              }}
-              title="Click to link your JustMarkets MT5 Account"
-            >
-              MT5: UNLINKED
-            </Link>
+            <Link href="/accounts" className="member-shell__account-badge member-shell__account-badge--unlinked" title="Click to link your JustMarkets MT5 Account">MT5: UNLINKED</Link>
           )}
-
-          {/* Live Terminal Quick Action */}
-          <Link
-            href="/terminal"
-            className="btn btn-secondary"
-            style={{
-              padding: '7px 14px',
-              fontSize: '12px',
-              background: 'var(--text-primary)',
-              color: 'var(--bg-base)',
-              border: 'none',
-              fontWeight: 600,
-            }}
-          >
-            Open Terminal &rarr;
-          </Link>
-
-          {/* Theme Toggle Button */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '2px',
-              border: '1px solid var(--border-default)',
-              backgroundColor: 'var(--bg-surface-1)',
-              color: 'var(--text-secondary)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-            title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} theme`}
-            aria-label="Toggle visual theme"
-          >
+          <Link href="/terminal" className="member-shell__terminal-action">Open Terminal <span aria-hidden="true">↗</span></Link>
+          <button type="button" onClick={toggleTheme} className="member-shell__icon-button" title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} theme`} aria-label="Toggle visual theme">
             {theme === 'light' ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-              </svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
             ) : (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="5" />
-                <line x1="12" y1="1" x2="12" y2="3" />
-                <line x1="12" y1="21" x2="12" y2="23" />
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                <line x1="1" y1="12" x2="3" y2="12" />
-                <line x1="21" y1="12" x2="23" y2="12" />
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-              </svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /></svg>
             )}
           </button>
-
-          {/* Logout Button */}
-          <button
-            type="button"
-            onClick={handleLogout}
-            style={{
-              padding: '6px 12px',
-              fontSize: '11px',
-              fontWeight: 600,
-              backgroundColor: 'transparent',
-              color: 'var(--text-muted)',
-              border: '1px solid var(--border-default)',
-              borderRadius: '2px',
-              cursor: 'pointer',
-            }}
-          >
-            Sign Out
+          <button type="button" onClick={handleLogout} className="member-shell__signout">Sign Out</button>
+          <button type="button" className="member-shell__menu-button" aria-expanded={menuOpen} aria-controls="member-mobile-menu" onClick={() => setMenuOpen((open) => !open)}>
+            <span className="sr-only">{menuOpen ? 'Close' : 'Open'} member menu</span>
+            <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
           </button>
         </div>
       </div>
+      {menuOpen && (
+        <nav id="member-mobile-menu" className="member-mobile-menu" aria-label="Mobile member navigation">
+          {navItems.map((item) => {
+            const isActive = pathname === item.href || (item.href !== '/overview' && pathname.startsWith(item.href));
+            return <Link key={item.href} href={item.href} className={isActive ? 'member-mobile-menu__link member-mobile-menu__link--active' : 'member-mobile-menu__link'}>{item.label}<span aria-hidden="true">→</span></Link>;
+          })}
+          <Link href="/terminal" className="member-mobile-menu__link">Open Terminal <span aria-hidden="true">↗</span></Link>
+        </nav>
+      )}
     </header>
   );
 }

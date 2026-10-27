@@ -134,6 +134,33 @@ export default async function OverviewPage() {
     };
   }
 
+  const statusCards = [
+    {
+      label: 'Account',
+      value: isAccountLinked ? 'MT5 connected' : 'Not linked',
+      detail: isAccountLinked ? `Account ${accountId}` : 'Link an account to view scoped telemetry',
+      tone: isAccountLinked ? 'ready' : 'warning',
+    },
+    {
+      label: 'Environment',
+      value: 'Demo mode',
+      detail: 'Live trading remains gated',
+      tone: 'warning',
+    },
+    {
+      label: 'Automation',
+      value: isTradingActivated ? 'Active demo' : 'Inactive',
+      detail: isTradingActivated ? 'Monitoring under demo controls' : 'No orders are running',
+      tone: isTradingActivated ? 'ready' : 'warning',
+    },
+    {
+      label: 'Risk guard',
+      value: 'Protected',
+      detail: 'Daily lockout and single-ticket rules apply',
+      tone: 'ready',
+    },
+  ] as const;
+
   return (
     <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
       {/* Shared Member Shell Navigation */}
@@ -144,6 +171,15 @@ export default async function OverviewPage() {
       />
 
       <main style={{ maxWidth: '1720px', margin: '0 auto', padding: '20px 24px 64px' }}>
+        <section className="overview-status-grid" aria-label="Workspace status">
+          {statusCards.map((card) => (
+            <article key={card.label} className={`overview-status-card overview-status-card--${card.tone}`}>
+              <div className="overview-status-card__label">{card.label}</div>
+              <div className="overview-status-card__value">{card.value}</div>
+              <div className="overview-status-card__detail">{card.detail}</div>
+            </article>
+          ))}
+        </section>
         
         {/* Next Action Guided Funnel Card */}
         <div
