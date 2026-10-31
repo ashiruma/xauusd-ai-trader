@@ -29,7 +29,7 @@ export default async function SettingsPage() {
     redirect('/login?redirect=/settings');
   }
 
-  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453') : 'UNLINKED');
+  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810') : 'UNLINKED');
   const userEmail = session?.email || (isOwner ? 'coordinator@velarion.internal' : 'trader@velarion.internal');
   const isVerified = isOwner || Boolean(session?.verified);
 

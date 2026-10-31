@@ -190,7 +190,7 @@ export default function OnboardingAccountForm({
             pattern="[0-9]*"
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
-            placeholder="e.g. 15295453"
+            placeholder="e.g. 1200533810"
             style={{
               width: '100%',
               padding: '10px 14px',

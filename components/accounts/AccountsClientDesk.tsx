@@ -300,7 +300,7 @@ export default function AccountsClientDesk({
               </label>
               <input
                 type="text"
-                placeholder="e.g. 15295453"
+                placeholder="e.g. 1200533810"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value.replace(/\D/g, ''))}
                 required
