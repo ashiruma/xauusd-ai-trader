@@ -36,9 +36,13 @@ export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAcc
 
     const checkConnection = async () => {
       try {
-        const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
-        const headers: Record<string, string> = {};
-        if (storedTunnel) headers['x-velarion-tunnel-url'] = storedTunnel;
+        const activeTunnelDefault = 'https://tech-let-theology-bolt.trycloudflare.com';
+        const storedTunnel = typeof window !== 'undefined'
+          ? (localStorage.getItem('velarion_tunnel_url') || activeTunnelDefault)
+          : activeTunnelDefault;
+        const headers: Record<string, string> = {
+          'x-velarion-tunnel-url': storedTunnel,
+        };
 
         const [liveRes, heartbeatRes] = await Promise.all([
           fetch('/api/live/status', { cache: 'no-store', headers }).catch(() => null),

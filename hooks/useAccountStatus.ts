@@ -68,9 +68,11 @@ export default function useAccountStatus(enabled = true): UseAccountStatusResult
     controllerRef.current = controller;
 
     try {
-      const storedTunnel = localStorage.getItem('velarion_tunnel_url');
-      const headers: Record<string, string> = {};
-      if (storedTunnel) headers['x-velarion-tunnel-url'] = storedTunnel;
+      const activeTunnelDefault = 'https://tech-let-theology-bolt.trycloudflare.com';
+      const storedTunnel = (typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null) || activeTunnelDefault;
+      const headers: Record<string, string> = {
+        'x-velarion-tunnel-url': storedTunnel,
+      };
 
       if (mountedRef.current) {
         setIsLoading((previous) => previous && !accountRef.current);

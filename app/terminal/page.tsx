@@ -66,7 +66,7 @@ export default async function TerminalPage() {
 
   const isTerminalUnlocked = isOwner || isFunded || isApproved || Boolean(mt5AccountFromProfile);
 
-  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
   const rawCookieAcc = cookieStore.get('velarion_mt5_account')?.value;
   const mt5AccCandidate = rawCookieAcc;
   const resolved = resolveMt5AccountDisplay({

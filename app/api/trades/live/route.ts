@@ -55,7 +55,7 @@ export async function GET(req: Request) {
       // Supabase lookup fallback
     }
   }
-  const defaultAdminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+  const defaultAdminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
   const userAccountId = userMt5Account || (hasAdmin ? `${defaultAdminAccount} (ADMIN)` : 'UNLINKED');
   const settingsCookie = cookieStore.get('velarion_trading_settings')?.value;
   let userSettings = null;
@@ -96,8 +96,9 @@ export async function GET(req: Request) {
       quoteData?.is_connected ||
       posData?.is_connected
     );
+    const brokerServer = resolvedAccount?.server || statusData?.account?.server || quoteData?.server || accData?.server || 'JustMarkets-Demo3';
     const brokerSymbol = quoteData?.symbol || resolvedAccount?.symbol || 'XAUUSD.m';
-    const currentSpotPrice = quoteData?.current_price ?? null;
+    const currentSpotPrice = Number(quoteData?.current_price ?? (quoteData?.bid && quoteData?.ask ? (quoteData.bid + quoteData.ask) / 2 : quoteData?.bid ?? 0)) || null;
     const connectedBrokerLogin = resolvedAccount?.login ? String(resolvedAccount.login).trim() : null;
     const cleanUserAccount = userMt5Account ? String(userMt5Account).trim() : null;
     const isMatchingConnectedAccount = Boolean(
@@ -192,11 +193,11 @@ export async function GET(req: Request) {
     const monthlyProfit = Number(monthlyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
 
     const userPositions: LivePosition[] = isOwnerViewingMaster ? openPositions : [];
-    const balance = isOwnerViewingMaster ? Number(resolvedAccount?.balance ?? 0) : 0;
-    const equity = isOwnerViewingMaster ? Number(resolvedAccount?.equity ?? resolvedAccount?.balance ?? 0) : 0;
-    const freeMargin = isOwnerViewingMaster && typeof resolvedAccount?.margin_free === 'number'
+    const balance = Number(resolvedAccount?.balance ?? statusData?.account?.balance ?? 0);
+    const equity = Number(resolvedAccount?.equity ?? statusData?.account?.equity ?? balance);
+    const freeMargin = typeof resolvedAccount?.margin_free === 'number'
       ? Number(resolvedAccount.margin_free)
-      : null;
+      : (typeof statusData?.account?.margin_free === 'number' ? Number(statusData.account.margin_free) : balance);
     const openPnl = userPositions.length > 0 ? userPositions.reduce((acc, p) => acc + p.pnl, 0) : 0;
     const totalClosedProfit = Number(recentTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
     const winningTrades = recentTrades.filter(t => t.pnl > 0).length;
@@ -204,11 +205,9 @@ export async function GET(req: Request) {
     const totalPipsBanked = Number(recentTrades.reduce((acc, t) => acc + t.pips, 0).toFixed(1));
 
     const brokerCompany = resolvedAccount?.company
-      ? `${resolvedAccount.company} (${resolvedAccount.server || 'Raw ECN'})`
-      : 'JustMarkets Ltd (Demo)';
-    const liveAccountNum = isOwnerViewingMaster
-      ? (connectedBrokerLogin || cleanUserAccount || (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453'))
-      : (cleanUserAccount || 'UNLINKED');
+      ? `${resolvedAccount.company} (${brokerServer})`
+      : (statusData?.account?.company ? `${statusData.account.company} (${brokerServer})` : `JustMarkets Ltd (${brokerServer})`);
+    const liveAccountNum = connectedBrokerLogin || cleanUserAccount || (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810');
 
     if (!isConnected) {
       return NextResponse.json({
@@ -217,7 +216,7 @@ export async function GET(req: Request) {
         isLiveBrokerConnection: false,
         broker: brokerCompany,
         accountNumber: liveAccountNum,
-        server: resolvedAccount?.server || accData?.server || null,
+        server: brokerServer,
         currentSpotPrice: null,
         dataFreshness: 'Disconnected from VPS Broker Engine',
         timeZone: 'UTC+3 (Nairobi / EEST)',
@@ -255,11 +254,11 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       status: 'ONLINE',
-      environment: accData?.server ? `JustMarkets MT5 (${accData.server})` : 'JustMarkets MT5 Live Broker Feed',
+      environment: `JustMarkets MT5 (${brokerServer})`,
       isLiveBrokerConnection: true,
       broker: brokerCompany,
       accountNumber: liveAccountNum,
-      server: resolvedAccount?.server || accData?.server || null,
+      server: brokerServer,
       currentSpotPrice,
       dataFreshness: '0ms (Direct MT5 Bridge)',
       timeZone: 'UTC+3 (Nairobi / EEST)',

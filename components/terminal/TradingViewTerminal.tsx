@@ -70,7 +70,7 @@ function getSignedColorClass(value: number): string {
   return '';
 }
 
-export default function TradingViewTerminal({ accountId = '15295453' }: { accountId?: string }) {
+export default function TradingViewTerminal({ accountId = '1200533810' }: { accountId?: string }) {
   const [activeTab, setActiveTab] = useState<'positions' | 'history' | 'signals' | 'governor'>('positions');
   const [activeSymbol, setActiveSymbol] = useState<string>('OANDA:XAUUSD');
   const [activeInterval, setActiveInterval] = useState<string>('15');
@@ -95,7 +95,7 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
   const [closedTrades, setClosedTrades] = useState<ClosedTradeItem[]>([]);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
-  const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+  const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
   const initialAccount = !accountId ? defaultAdmin : accountId;
   const [liveAccountNumber, setLiveAccountNumber] = useState<string>(initialAccount);
   const [brokerGatewayName, setBrokerGatewayName] = useState<string>('JustMarkets Ltd (Raw ECN)');
@@ -198,10 +198,15 @@ export default function TradingViewTerminal({ accountId = '15295453' }: { accoun
   // Synchronize Live Broker State & AI Quant Intelligence
   const syncLiveState = useCallback(async () => {
     try {
-      const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
-      const headers: Record<string, string> = {};
-      if (storedTunnel) {
-        headers['x-velarion-tunnel-url'] = storedTunnel;
+      const activeTunnelDefault = 'https://tech-let-theology-bolt.trycloudflare.com';
+      const storedTunnel = typeof window !== 'undefined'
+        ? (localStorage.getItem('velarion_tunnel_url') || activeTunnelDefault)
+        : activeTunnelDefault;
+      const headers: Record<string, string> = {
+        'x-velarion-tunnel-url': storedTunnel,
+      };
+      if (typeof document !== 'undefined' && !document.cookie.includes('velarion_tunnel_url')) {
+        document.cookie = `velarion_tunnel_url=${encodeURIComponent(storedTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
       }
       const res = await fetch('/api/trades/live', { cache: 'no-store', headers });
       if (res.ok) {

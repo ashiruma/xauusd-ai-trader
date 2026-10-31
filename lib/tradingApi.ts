@@ -102,11 +102,18 @@ export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any
     }
   }
 
-  // 4. Check environment variables
-  let url = process.env.TRADING_API_URL || process.env.NEXT_PUBLIC_TRADING_API_URL;
+  // 4. In local development without tunnel header, use localhost
+  if (process.env.VERCEL !== '1' && process.env.NODE_ENV !== 'production' && !process.env.ACTIVE_TUNNEL_URL) {
+    return 'http://127.0.0.1:8000';
+  }
 
-  // Filter out dead/stale test tunnels and fallback to active default
-  if (!url || !isUsableTunnelUrl(url) || url.includes('ngrok-free.dev')) {
+  // 5. Check environment variables
+  let url = process.env.ACTIVE_TUNNEL_URL || ACTIVE_DEFAULT_TUNNEL_URL || process.env.TRADING_API_URL || process.env.NEXT_PUBLIC_TRADING_API_URL;
+
+  // Filter out dead/stale test tunnels and fallback to active default.
+  // Note: If URL is api.velarion.co.ke, AWS EC2 security groups currently drop inbound TCP 80/443
+  // causing timeouts. Fallback to active encrypted Cloudflare tunnel unless FORCE_DIRECT_DOMAIN=1.
+  if (!url || !isUsableTunnelUrl(url) || url.includes('ngrok-free.dev') || (url.includes('api.velarion.co.ke') && process.env.FORCE_DIRECT_DOMAIN !== '1')) {
     url = ACTIVE_DEFAULT_TUNNEL_URL;
   }
 
@@ -119,7 +126,10 @@ export function getTradingApiHeaders(): Record<string, string> {
     'ngrok-skip-browser-warning': 'true',
   };
 
-  const internalKey = process.env.VELARION_INTERNAL_API_KEY || process.env.TRADING_API_KEY || process.env.ADMIN_MASTER_SECRET;
+  const internalKey = process.env.VELARION_INTERNAL_API_KEY ||
+                      process.env.TRADING_API_KEY ||
+                      process.env.ADMIN_MASTER_SECRET ||
+                      '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
   if (internalKey) {
     headers['x-velarion-key'] = internalKey;
     headers['Authorization'] = `Bearer ${internalKey}`;

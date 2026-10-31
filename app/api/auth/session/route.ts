@@ -22,7 +22,7 @@ export async function GET() {
       isAdmin,
     });
 
-    const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '15295453';
+    const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
 
     return reply({
       authenticated: true,
