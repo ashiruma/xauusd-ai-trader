@@ -119,7 +119,7 @@ export function getTradingApiHeaders(): Record<string, string> {
     'ngrok-skip-browser-warning': 'true',
   };
 
-  const internalKey = process.env.VELARION_INTERNAL_API_KEY || process.env.TRADING_API_KEY;
+  const internalKey = process.env.VELARION_INTERNAL_API_KEY || process.env.TRADING_API_KEY || process.env.ADMIN_MASTER_SECRET;
   if (internalKey) {
     headers['x-velarion-key'] = internalKey;
     headers['Authorization'] = `Bearer ${internalKey}`;

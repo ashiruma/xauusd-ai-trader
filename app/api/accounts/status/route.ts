@@ -107,31 +107,40 @@ export async function GET(req: NextRequest) {
 
   try {
     const apiBase = getTradingApiBase(req);
-    const response = await fetch(`${apiBase}/api/live/status`, {
-      cache: 'no-store',
-      headers: getTradingApiHeaders(),
-      signal: AbortSignal.timeout(5000),
-    });
-
     let data: BridgeStatusPayload = {};
-    if (response.ok) {
-      data = await response.json() as BridgeStatusPayload;
-    } else {
-      // Fallback probe to /api/status if live/status was unavailable
-      const statusRes = await fetch(`${apiBase}/api/status`, {
+
+    try {
+      const response = await fetch(`${apiBase}/api/live/status`, {
         cache: 'no-store',
         headers: getTradingApiHeaders(),
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(3000),
       });
-      if (statusRes.ok) {
-        const sData = await statusRes.json();
-        data = {
-          mt5_connected: Boolean(sData.broker_connected || sData.is_connected),
-          is_connected: Boolean(sData.broker_connected || sData.is_connected),
-          trading_mode: sData.trading_mode,
-          symbol: sData.symbol || 'XAUUSD',
-          account: sData.account,
-        };
+      if (response.ok) {
+        data = await response.json() as BridgeStatusPayload;
+      }
+    } catch {
+      // Fall through to /api/status probe
+    }
+
+    if (!data.mt5_connected && !data.is_connected) {
+      try {
+        const statusRes = await fetch(`${apiBase}/api/status`, {
+          cache: 'no-store',
+          headers: getTradingApiHeaders(),
+          signal: AbortSignal.timeout(3000),
+        });
+        if (statusRes.ok) {
+          const sData = await statusRes.json();
+          data = {
+            mt5_connected: Boolean(sData.broker_connected || sData.is_connected),
+            is_connected: Boolean(sData.broker_connected || sData.is_connected),
+            trading_mode: sData.trading_mode,
+            symbol: sData.symbol || 'XAUUSD',
+            account: sData.account,
+          };
+        }
+      } catch {
+        // Status probe failed
       }
     }
 
