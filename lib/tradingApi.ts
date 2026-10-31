@@ -26,6 +26,11 @@ function isUsableTunnelUrl(candidate?: string | null): boolean {
   const trimmed = candidate.trim().replace(/\/$/, '');
   const isLocalDev = process.env.VERCEL !== '1' && (trimmed.startsWith('http://127.0.0.1:') || trimmed.startsWith('http://localhost:'));
   if (isLocalDev) return true;
+  // If api.velarion.co.ke is passed, AWS EC2 security groups currently drop inbound TCP 80/443.
+  // Treat as unusable to prevent hanging requests, falling back to active Cloudflare tunnel.
+  if (trimmed.includes('api.velarion.co.ke') && process.env.FORCE_DIRECT_DOMAIN !== '1') {
+    return false;
+  }
   if (!ALLOWED_GATEWAY_REGEX.test(trimmed)) return false;
   return !STALE_TUNNEL_FRAGMENTS.some((frag) => trimmed.includes(frag));
 }
