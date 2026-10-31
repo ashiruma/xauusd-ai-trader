@@ -272,6 +272,7 @@ app = FastAPI(
 PUBLIC_GET_PATHS = {
     "/",
     "/api/status",
+    "/api/live/status",
     "/api/market/state",
     "/api/market/quote",
     "/api/market/ticks",

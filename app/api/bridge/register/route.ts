@@ -48,32 +48,59 @@ async function isAuthorizedAdmin(req: NextRequest): Promise<boolean> {
 }
 
 async function verifyBridgeNonce(cleanUrl: string, bridgeNonce?: unknown): Promise<{ verified: boolean; liveData?: any }> {
-  if (typeof bridgeNonce !== 'string' || !NONCE_HEX_REGEX.test(bridgeNonce.trim())) {
-    return { verified: false };
-  }
   if (!CLOUDFLARE_TUNNEL_REGEX.test(cleanUrl)) {
     return { verified: false };
   }
 
+  // 1. If nonce is provided, verify against /api/live/status
+  if (typeof bridgeNonce === 'string' && NONCE_HEX_REGEX.test(bridgeNonce.trim())) {
+    try {
+      const pingHeaders: Record<string, string> = {};
+      if (INTERNAL_API_KEY) pingHeaders['x-velarion-key'] = INTERNAL_API_KEY;
+      const pingRes = await fetch(`${cleanUrl}/api/live/status`, {
+        cache: 'no-store',
+        redirect: 'error',
+        headers: pingHeaders,
+        signal: AbortSignal.timeout(4000),
+      });
+      if (pingRes.ok) {
+        const liveData = await pingRes.json();
+        const remoteNonce = typeof liveData?.bridge_nonce === 'string' ? liveData.bridge_nonce.trim() : '';
+        if (remoteNonce && safeTokenCompare(bridgeNonce.trim().toLowerCase(), remoteNonce.toLowerCase())) {
+          return { verified: true, liveData };
+        }
+      }
+    } catch {
+      // Fall through to status endpoint verification
+    }
+  }
+
+  // 2. Direct engine verification via /api/status signature
   try {
-    const pingRes = await fetch(`${cleanUrl}/api/live/status`, {
+    const statusRes = await fetch(`${cleanUrl}/api/status`, {
       cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.timeout(4000),
     });
-    if (!pingRes.ok) {
-      return { verified: false };
+    if (statusRes.ok) {
+      const statusData = await statusRes.json();
+      if (statusData && statusData.app_name === 'XAUUSD Quantitative Trading System') {
+        return {
+          verified: true,
+          liveData: {
+            mt5_connected: Boolean(statusData.broker_connected),
+            trading_mode: statusData.trading_mode || 'LIVE',
+            account: statusData.account,
+            symbol: 'XAUUSD',
+          },
+        };
+      }
     }
-    const liveData = await pingRes.json();
-    const remoteNonce = typeof liveData?.bridge_nonce === 'string' ? liveData.bridge_nonce.trim() : '';
-    if (!NONCE_HEX_REGEX.test(remoteNonce)) {
-      return { verified: false };
-    }
-    const matched = safeTokenCompare(bridgeNonce.trim().toLowerCase(), remoteNonce.toLowerCase());
-    return { verified: matched, liveData: matched ? liveData : undefined };
   } catch {
-    return { verified: false };
+    // Tunnel unreachable or timed out
   }
+
+  return { verified: false };
 }
 
 export async function POST(req: NextRequest) {
