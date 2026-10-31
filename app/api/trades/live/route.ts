@@ -218,7 +218,7 @@ export async function GET(req: Request) {
         accountNumber: liveAccountNum,
         server: brokerServer,
         currentSpotPrice: null,
-        dataFreshness: 'Disconnected from VPS Broker Engine',
+        dataFreshness: `Disconnected (apiBase: ${apiBase} | quoteOk: ${Boolean(quoteRes?.ok)} ${quoteRes?.status} | statusOk: ${Boolean(statusRes?.ok)} ${statusRes?.status} | accOk: ${Boolean(accRes?.ok)} ${accRes?.status})`,
         timeZone: 'UTC+3 (Nairobi / EEST)',
         userSettings,
         autoTradingEnabled: false,

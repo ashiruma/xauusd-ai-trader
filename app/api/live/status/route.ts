@@ -32,37 +32,57 @@ export async function GET(req: Request) {
       });
     }
 
-    // Fallback: check /api/status if /api/live/status is unavailable
-    const fallbackRes = await fetch(`${apiBase}/api/status`, {
-      cache: 'no-store',
-      headers: getTradingApiHeaders(),
-      signal: AbortSignal.timeout(4000),
-    });
+    let fallbackError: string | null = null;
+    let fallbackStatus: number | null = null;
+    let fallbackBody: string | null = null;
 
-    if (fallbackRes.ok) {
-      const fbData = await fallbackRes.json();
-      const isOnline = Boolean(fbData.broker_connected || fbData.is_connected || fbData.mt5_connected);
-      return NextResponse.json({
-        running: true,
-        trading_mode: fbData.trading_mode || 'LIVE',
-        mt5_connected: isOnline,
-        is_connected: isOnline,
-        status: isOnline ? 'CONNECTED' : 'DISCONNECTED',
-        symbol: fbData.symbol || 'XAUUSD.m',
-        account: fbData.account || {},
-        algo_trading_allowed: Boolean(fbData.mt5_algo_trading_allowed),
+    try {
+      const fallbackRes = await fetch(`${apiBase}/api/status`, {
+        cache: 'no-store',
+        headers: getTradingApiHeaders(),
+        signal: AbortSignal.timeout(4000),
       });
-    }
-  } catch {
-    // Gateway bridge unreachable
-  }
+      fallbackStatus = fallbackRes.status;
 
-  return NextResponse.json({
-    running: false,
-    trading_mode: 'LIVE',
-    mt5_connected: false,
-    is_connected: false,
-    status: 'DISCONNECTED',
-    message: 'MT5 gateway bridge offline. Live execution data unavailable.',
-  });
+      if (fallbackRes.ok) {
+        const fbData = await fallbackRes.json();
+        const isOnline = Boolean(fbData.broker_connected || fbData.is_connected || fbData.mt5_connected);
+        return NextResponse.json({
+          running: true,
+          trading_mode: fbData.trading_mode || 'LIVE',
+          mt5_connected: isOnline,
+          is_connected: isOnline,
+          status: isOnline ? 'CONNECTED' : 'DISCONNECTED',
+          symbol: fbData.symbol || 'XAUUSD.m',
+          account: fbData.account || {},
+          algo_trading_allowed: Boolean(fbData.mt5_algo_trading_allowed),
+          apiBase,
+        });
+      } else {
+        fallbackBody = await fallbackRes.text().catch(() => '');
+      }
+    } catch (fbErr: any) {
+      fallbackError = fbErr?.message || String(fbErr);
+    }
+
+    return NextResponse.json({
+      running: false,
+      trading_mode: 'LIVE',
+      mt5_connected: false,
+      is_connected: false,
+      status: 'DISCONNECTED',
+      message: `apiBase: ${apiBase} | liveStatus: ${res.status} | fbStatus: ${fallbackStatus} | fbErr: ${fallbackError} | fbBody: ${fallbackBody?.slice(0, 100)}`,
+      apiBase,
+    });
+  } catch (err: any) {
+    return NextResponse.json({
+      running: false,
+      trading_mode: 'LIVE',
+      mt5_connected: false,
+      is_connected: false,
+      status: 'DISCONNECTED',
+      message: `TopLevelErr: ${err?.message || String(err)} | apiBase: ${apiBase}`,
+      apiBase,
+    });
+  }
 }
