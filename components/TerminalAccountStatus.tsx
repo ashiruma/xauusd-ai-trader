@@ -1,8 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import useAccountStatus, {
+  type AccountStatusResponse,
+  type ConnectionStatus,
+} from '@/hooks/useAccountStatus';
 
-type ConnectionStatus = 'connected' | 'disconnected' | 'reconnecting';
+type DisplayVariant = 'badge' | 'card';
+
 type LiveStatusResponse = {
   mt5_connected?: boolean;
   is_connected?: boolean;
@@ -10,11 +15,22 @@ type LiveStatusResponse = {
   trading_mode?: string;
 };
 
-export default function TerminalAccountStatus() {
-  const [status, setStatus] = useState<ConnectionStatus>('reconnecting');
+interface TerminalAccountStatusProps {
+  accountId?: string;
+  variant?: DisplayVariant;
+}
+
+export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAccountStatusProps) {
+  const {
+    account,
+    status: accountStatus,
+  } = useAccountStatus(variant === 'card');
+  const [badgeStatus, setBadgeStatus] = useState<ConnectionStatus>('reconnecting');
   const [brokerSymbol, setBrokerSymbol] = useState<string>('XAUUSD.m');
 
   useEffect(() => {
+    if (variant === 'card') return;
+
     let active = true;
     let timeout: number | undefined;
 
@@ -22,9 +38,7 @@ export default function TerminalAccountStatus() {
       try {
         const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
         const headers: Record<string, string> = {};
-        if (storedTunnel) {
-          headers['x-velarion-tunnel-url'] = storedTunnel;
-        }
+        if (storedTunnel) headers['x-velarion-tunnel-url'] = storedTunnel;
 
         const [liveRes, heartbeatRes] = await Promise.all([
           fetch('/api/live/status', { cache: 'no-store', headers }).catch(() => null),
@@ -37,15 +51,13 @@ export default function TerminalAccountStatus() {
           isConnected = data.mt5_connected === true || data.is_connected === true || data.status === 'CONNECTED';
           if (data.symbol) setBrokerSymbol(data.symbol);
         } else if (heartbeatRes && heartbeatRes.ok) {
-          const hb = await heartbeatRes.json();
-          isConnected = Boolean(hb.is_online && hb.heartbeat?.mt5_connected);
+          const data = await heartbeatRes.json();
+          isConnected = Boolean(data.is_online && data.heartbeat?.mt5_connected);
         }
 
-        if (active) {
-          setStatus(isConnected ? 'connected' : 'disconnected');
-        }
+        if (active) setBadgeStatus(isConnected ? 'connected' : 'disconnected');
       } catch {
-        if (active) setStatus('reconnecting');
+        if (active) setBadgeStatus('reconnecting');
       } finally {
         if (active) timeout = window.setTimeout(checkConnection, 8000);
       }
@@ -56,83 +68,40 @@ export default function TerminalAccountStatus() {
       active = false;
       if (timeout !== undefined) window.clearTimeout(timeout);
     };
-  }, []);
+  }, [variant]);
+
+  const status = variant === 'card' ? accountStatus : badgeStatus;
+  const statusAccount: AccountStatusResponse = account || {};
 
   const config = {
-    connected: {
-      dotColor: '#18C784',
-      textColor: '#18C784',
-      label: 'Gateway Online',
-      shortMeta: brokerSymbol,
-      detail: `Connected to JustMarkets MT5 (${brokerSymbol})`,
-      bg: 'rgba(24, 199, 132, 0.10)',
-      border: 'rgba(24, 199, 132, 0.28)',
-    },
-    reconnecting: {
-      dotColor: '#E9B85D',
-      textColor: '#E9B85D',
-      label: 'Reconnecting',
-      shortMeta: null,
-      detail: 'Establishing secure JustMarkets MT5 bridge',
-      bg: 'rgba(233, 184, 93, 0.10)',
-      border: 'rgba(233, 184, 93, 0.28)',
-    },
-    disconnected: {
-      dotColor: '#F06B70',
-      textColor: '#F06B70',
-      label: 'Gateway Offline',
-      shortMeta: null,
-      detail: 'MT5 broker bridge is currently offline',
-      bg: 'rgba(240, 107, 112, 0.10)',
-      border: 'rgba(240, 107, 112, 0.28)',
-    },
+    connected: { dotColor: '#18C784', textColor: '#18C784', label: 'Connected', detail: 'MT5 account and VPS bridge are responding', bg: 'rgba(24, 199, 132, 0.10)', border: 'rgba(24, 199, 132, 0.28)' },
+    stale: { dotColor: '#E9B85D', textColor: '#9b762c', label: 'Stale heartbeat', detail: 'Bridge is online, but the latest account signal is old', bg: 'rgba(233, 184, 93, 0.12)', border: 'rgba(233, 184, 93, 0.35)' },
+    reconnecting: { dotColor: '#E9B85D', textColor: '#9b762c', label: 'Reconnecting', detail: 'Trying to reach the VPS MT5 bridge', bg: 'rgba(233, 184, 93, 0.10)', border: 'rgba(233, 184, 93, 0.28)' },
+    disconnected: { dotColor: '#F06B70', textColor: '#b91c1c', label: 'Disconnected', detail: statusAccount.reason || 'MT5 broker gateway is offline', bg: 'rgba(240, 107, 112, 0.10)', border: 'rgba(240, 107, 112, 0.28)' },
+    not_linked: { dotColor: '#E9B85D', textColor: '#9b762c', label: 'Not linked', detail: 'Link an MT5 account to view account-scoped telemetry', bg: 'rgba(233, 184, 93, 0.10)', border: 'rgba(233, 184, 93, 0.28)' },
+    unavailable: { dotColor: '#F06B70', textColor: '#b91c1c', label: 'Bridge unavailable', detail: 'The VPS MT5 bridge could not be reached', bg: 'rgba(240, 107, 112, 0.10)', border: 'rgba(240, 107, 112, 0.28)' },
   }[status];
 
+  if (variant === 'card') {
+    const age = statusAccount.secondsSinceHeartbeat;
+    return (
+      <article className={`overview-status-card overview-status-card--${status === 'connected' ? 'ready' : status === 'disconnected' || status === 'unavailable' ? 'locked' : 'warning'}`} aria-live="polite">
+        <div className="overview-status-card__label">Account</div>
+        <div className="overview-account-card__status">
+          <span aria-hidden="true" style={{ width: '7px', height: '7px', borderRadius: '50%', background: config.dotColor, flexShrink: 0 }} />
+          <span>{config.label}</span>
+        </div>
+        <div className="overview-status-card__detail">{statusAccount.accountId ? `${statusAccount.broker || 'JustMarkets'} · ${statusAccount.environment || 'DEMO'}` : config.detail}</div>
+        {statusAccount.accountId && <div className="overview-account-card__meta">#{statusAccount.accountId}{statusAccount.server ? ` · ${statusAccount.server}` : ''}{age !== null && age !== undefined ? ` · ${age}s ago` : ''}</div>}
+      </article>
+    );
+  }
+
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      title={config.detail}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '8px',
-        height: '34px',
-        padding: '0 12px',
-        borderRadius: '6px',
-        background: config.bg,
-        border: `1px solid ${config.border}`,
-        fontSize: '12.5px',
-        fontFamily: 'var(--font-sans)',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      <span
-        aria-hidden="true"
-        style={{
-          width: '7px',
-          height: '7px',
-          borderRadius: '50%',
-          backgroundColor: config.dotColor,
-          flexShrink: 0,
-        }}
-      />
-      <span style={{ fontWeight: 600, color: config.textColor }}>
-        {config.label}
-      </span>
-      {config.shortMeta && (
-        <span
-          style={{
-            fontSize: '11.5px',
-            fontFamily: 'var(--font-mono, monospace)',
-            color: 'var(--text-secondary)',
-            paddingLeft: '6px',
-            borderLeft: '1px solid var(--border-default)',
-          }}
-        >
-          {config.shortMeta}
-        </span>
-      )}
+    <div role="status" aria-live="polite" title={config.detail} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', height: '34px', padding: '0 12px', borderRadius: '6px', background: config.bg, border: `1px solid ${config.border}`, fontSize: '12.5px', fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap' }}>
+      <span aria-hidden="true" style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: config.dotColor, flexShrink: 0 }} />
+      <span style={{ fontWeight: 600, color: config.textColor }}>{status === 'connected' ? 'Gateway Online' : config.label}</span>
+      {status === 'connected' && <span style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-secondary)', paddingLeft: '6px', borderLeft: '1px solid var(--border-default)' }}>{brokerSymbol}</span>}
     </div>
   );
 }

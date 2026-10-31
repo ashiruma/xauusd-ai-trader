@@ -14,6 +14,28 @@ _test_db_file = tempfile.NamedTemporaryFile(dir=_test_db_dir, suffix="_test_isol
 _test_db_file.close()
 os.environ["DB_PATH"] = _test_db_file.name
 
+# The engine API fails closed without an internal key (SEC-03). The Next.js
+# server always attaches this key, so the default test client mirrors that
+# trusted caller. Negative tests in test_engine_api_auth.py use clients
+# without the key to prove the gate rejects them.
+PYTEST_INTERNAL_KEY = "pytest-internal-key-not-a-secret"
+os.environ["VELARION_INTERNAL_API_KEY"] = PYTEST_INTERNAL_KEY
+os.environ.pop("VELARION_ALLOW_UNAUTHENTICATED_LOCAL", None)
+
+import starlette.testclient as _stc
+
+_orig_tc_init = _stc.TestClient.__init__
+
+
+def _tc_init_with_internal_key(self, *args, headers=None, **kwargs):
+    merged = {"x-velarion-key": PYTEST_INTERNAL_KEY}
+    if headers is not None:
+        merged = dict(headers)
+    _orig_tc_init(self, *args, headers=merged, **kwargs)
+
+
+_stc.TestClient.__init__ = _tc_init_with_internal_key
+
 from config.settings import settings
 import data.storage
 

@@ -5,18 +5,36 @@
 # This exposes http://127.0.0.1:8000 as a secure HTTPS endpoint (e.g. https://gateway.velarionmarkets.com)
 # with zero open firewall ports.
 #
-# Usage:
-#   powershell -ExecutionPolicy Bypass -File deploy\vps\setup_cloudflare_tunnel.ps1 -TunnelToken "YOUR_CLOUDFLARE_TUNNEL_TOKEN"
+# Usage (run from elevated PowerShell on the VPS):
+#   powershell -ExecutionPolicy Bypass -File deploy\vps\setup_cloudflare_tunnel.ps1
+# The script prompts for the token without displaying it.
 # ==============================================================================
 
-param(
-    [string]$TunnelToken = ""
-)
+[CmdletBinding()]
+param()
 
 Write-Host "======================================================================" -ForegroundColor Cyan
 Write-Host "  VELARION MARKETS - CLOUDFLARE TUNNEL VPS SERVICE SETUP" -ForegroundColor Cyan
 Write-Host "======================================================================" -ForegroundColor Cyan
+$TunnelToken = ""
 
+# Installing the Windows service and optional MSI requires elevation.
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+    Write-Host "[ERROR] Run this script from an elevated PowerShell window on the VPS." -ForegroundColor Red
+    exit 1
+}
+
+# Never replace or stop a pre-existing connector implicitly.
+$existingService = Get-Service -Name "cloudflared" -ErrorAction SilentlyContinue
+$existingProcess = Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue
+if ($existingService -or $existingProcess) {
+    $serviceState = if ($existingService) { $existingService.Status } else { "not installed" }
+    $processState = if ($existingProcess) { "running" } else { "not running" }
+    Write-Host "[STOP] A Cloudflare connector already exists (service: $serviceState; process: $processState)." -ForegroundColor Yellow
+    Write-Host "Inspect its current tunnel in Cloudflare before changing it. No connector was stopped or replaced." -ForegroundColor Yellow
+    exit 2
+}
 # 1. Check if cloudflared is installed
 $cloudflaredCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
 $cloudflaredPath = "C:\Program Files (x86)\cloudflared\cloudflared.exe"
@@ -44,34 +62,49 @@ if (Test-Path $cloudflaredPath) {
 $cfVersion = & $cloudflaredBin --version 2>&1
 Write-Host "[OK] Detected: $cfVersion" -ForegroundColor Green
 
-# 2. Configure Service with Token
+# 2. Configure the service with a remotely-managed tunnel token.
 if (-not $TunnelToken) {
-    Write-Host ""
-    Write-Host "No Tunnel Token provided." -ForegroundColor Yellow
-    Write-Host "To obtain a persistent Cloudflare Tunnel token:" -ForegroundColor White
-    Write-Host "1. Go to https://one.dash.cloudflare.com/ -> Networks -> Tunnels" -ForegroundColor Gray
-    Write-Host "2. Click 'Create a tunnel', name it 'velarion-trading-daemon'." -ForegroundColor Gray
-    Write-Host "3. Choose Windows environment and copy the tunnel token." -ForegroundColor Gray
-    Write-Host "4. Point the public hostname to: http://localhost:8000" -ForegroundColor Gray
-    Write-Host ""
-    Write-Host "Then run:" -ForegroundColor White
-    Write-Host "  powershell -ExecutionPolicy Bypass -File deploy\vps\setup_cloudflare_tunnel.ps1 -TunnelToken `"YOUR_TOKEN`"" -ForegroundColor Cyan
-    exit 0
+    Write-Host "In Cloudflare, create a remotely-managed tunnel and copy its Windows connector token." -ForegroundColor Gray
+    Write-Host "The token is a credential. Enter it only here on the VPS; do not paste it into chat or commit it." -ForegroundColor Yellow
+    $secureTunnelToken = Read-Host "Cloudflare tunnel token" -AsSecureString
+    if ($secureTunnelToken.Length -eq 0) {
+        Write-Host "[ERROR] No tunnel token was entered." -ForegroundColor Red
+        exit 1
+    }
+    $tokenPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureTunnelToken)
+    try {
+        $TunnelToken = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($tokenPointer)
+    } finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($tokenPointer)
+        $secureTunnelToken.Dispose()
+    }
 }
 
-Write-Host "Uninstalling any existing cloudflared Windows service..." -ForegroundColor Cyan
-& $cloudflaredBin service uninstall 2>&1 | Out-Null
-Start-Sleep -Seconds 2
+try {
+    Write-Host "Installing cloudflared as a Windows Service..." -ForegroundColor Cyan
+    $installOutput = & $cloudflaredBin service install $TunnelToken 2>&1
+    $installExitCode = $LASTEXITCODE
+    foreach ($line in $installOutput) {
+        $safeLine = ([string]$line) -replace [regex]::Escape($TunnelToken), "[REDACTED]"
+        Write-Host $safeLine
+    }
+    if ($installExitCode -ne 0) {
+        Write-Host "[ERROR] Cloudflare service installation failed with exit code $installExitCode." -ForegroundColor Red
+        exit 1
+    }
 
-Write-Host "Installing cloudflared as a Windows Service with provided token..." -ForegroundColor Cyan
-& $cloudflaredBin service install $TunnelToken
-
-if ($LASTEXITCODE -eq 0) {
-    Start-Sleep -Seconds 1
-    Start-Service -Name "cloudflared" -ErrorAction SilentlyContinue
-    Write-Host "[OK] Cloudflare Tunnel installed and running as a persistent Windows Service!" -ForegroundColor Green
-    Write-Host "Traffic on your Cloudflare public hostname is now securely routed to http://127.0.0.1:8000" -ForegroundColor Green
-} else {
-    Write-Host "[WARNING] Service install exited with code $LASTEXITCODE. Attempting to start service..." -ForegroundColor Yellow
-    Start-Service -Name "cloudflared" -ErrorAction SilentlyContinue
+    Start-Service -Name "cloudflared" -ErrorAction Stop
+    $service = Get-Service -Name "cloudflared" -ErrorAction Stop
+    if ($service.Status -ne "Running") {
+        Write-Host "[ERROR] Cloudflare service did not reach Running state." -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "[OK] Cloudflare Tunnel is installed as a Windows service and is running." -ForegroundColor Green
+    Write-Host "Add a Cloudflare published-application route to http://127.0.0.1:8000 for the chosen hostname." -ForegroundColor Green
+} catch {
+    $safeError = ([string]$_) -replace [regex]::Escape($TunnelToken), "[REDACTED]"
+    Write-Host "[ERROR] Could not install or start the Cloudflare service: $safeError" -ForegroundColor Red
+    exit 1
+} finally {
+    $TunnelToken = $null
 }

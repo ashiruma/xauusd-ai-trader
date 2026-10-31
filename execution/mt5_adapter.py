@@ -43,9 +43,20 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             self._connected = False
             return False
 
+        import os
+        target_path = settings.mt5.path
+        if not target_path:
+            for candidate in [
+                r"C:\Program Files\MetaTrader 5\terminal64.exe",
+                r"C:\Program Files\JustMarkets MT5\terminal64.exe"
+            ]:
+                if os.path.exists(candidate):
+                    target_path = candidate
+                    break
+
         init_kwargs = {}
-        if settings.mt5.path:
-            init_kwargs["path"] = settings.mt5.path
+        if target_path:
+            init_kwargs["path"] = target_path
         if settings.mt5.login:
             init_kwargs["login"] = settings.mt5.login
         if settings.mt5.password:
@@ -56,7 +67,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         try:
             initialized = False
             # 1. First: attach directly to any already running MT5 terminal session
-            initialized = mt5.initialize(path=settings.mt5.path) if settings.mt5.path else mt5.initialize()
+            initialized = mt5.initialize(path=target_path) if target_path else mt5.initialize()
 
             # 2. If attach failed and explicit credentials provided, attempt explicit connection
             if not initialized and init_kwargs:

@@ -119,6 +119,8 @@ xauusd_ai_trader/
 
 ## Getting Started
 
+For the full, staged Windows VPS walkthrough—paper mode, MT5 demo pilot, permanent HTTPS gateway, and the current unattended-start gates—see [Start-to-Trading Operator Guide](docs/START_TO_TRADING.md).
+
 ### 1. Prerequisites
 - Python 3.10+ (Tested on Python 3.13 on Windows)
 - Dependencies: `fastapi`, `uvicorn`, `pydantic`, `pydantic-settings`, `httpx`, `pytest`, `MetaTrader5`

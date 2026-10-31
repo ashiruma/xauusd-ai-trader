@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
+import { verifyAdminOrInternalAuth } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function POST(req: NextRequest) {
+  const isAuthorized = await verifyAdminOrInternalAuth(req);
+  if (!isAuthorized) {
+    return NextResponse.json({ success: false, error: 'Unauthorized: Admin or internal authorization required.' }, { status: 401 });
+  }
+
   const apiBase = getTradingApiBase(req);
   const body = await req.json().catch(() => ({}));
   const action = body.action === 'stop' ? 'stop' : 'start';

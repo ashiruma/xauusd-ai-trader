@@ -16,6 +16,7 @@ import secrets
 import time
 from pathlib import Path
 from typing import Dict, Any, Optional, List
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Body, WebSocket, WebSocketDisconnect, Request, Depends
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,6 +24,11 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import StreamingResponse
 from pydantic import BaseModel
+
+# The API key gate below reads from os.environ, while Pydantic settings reads
+# .env without populating os.environ. Load the project env file first so both
+# paths see the same configured key; real process environment values win.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 
 from config.settings import settings, TradingMode, DataMode
 from service import coordinator
@@ -78,9 +84,12 @@ def set_current_tunnel_url(url: str):
 
 def verify_internal_api_key(request: Request):
     """Optional security check: if VELARION_INTERNAL_API_KEY is configured in env, require it."""
-    expected_key = os.getenv("VELARION_INTERNAL_API_KEY") or os.getenv("TRADING_API_KEY")
+    expected_key = os.getenv("VELARION_INTERNAL_API_KEY") or os.getenv("TRADING_API_KEY") or os.getenv("ADMIN_MASTER_SECRET")
     if not expected_key:
-        return True
+        # Fail closed (SEC-03). Explicit opt-in required for unauthenticated local dev.
+        if os.getenv("VELARION_ALLOW_UNAUTHENTICATED_LOCAL") == "1":
+            return True
+        raise HTTPException(status_code=401, detail="Unauthorized: internal API key not configured")
     provided_key = request.headers.get("x-velarion-key")
     if not provided_key:
         auth_header = request.headers.get("authorization", "")
@@ -253,12 +262,65 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for local dashboards
+# ---------------------------------------------------------------------------
+# Internal API key gate (security audit SEC-03).
+# The engine is reachable from the public internet through the HTTPS gateway,
+# so every route that is not explicitly public market data requires the
+# shared internal key. When no key is configured the gate FAILS CLOSED unless
+# VELARION_ALLOW_UNAUTHENTICATED_LOCAL=1 is set for local development.
+# ---------------------------------------------------------------------------
+PUBLIC_GET_PATHS = {
+    "/",
+    "/api/status",
+    "/api/market/state",
+    "/api/market/quote",
+    "/api/market/ticks",
+    "/api/market/stream",
+    "/api/candles/history",
+}
+
+
+def _configured_internal_key() -> Optional[str]:
+    return os.getenv("VELARION_INTERNAL_API_KEY") or os.getenv("TRADING_API_KEY") or os.getenv("ADMIN_MASTER_SECRET")
+
+
+def _request_key_is_valid(headers) -> bool:
+    expected_key = _configured_internal_key()
+    if not expected_key:
+        return os.getenv("VELARION_ALLOW_UNAUTHENTICATED_LOCAL") == "1"
+    provided_key = headers.get("x-velarion-key")
+    if not provided_key:
+        auth_header = headers.get("authorization", "")
+        if auth_header.startswith("Bearer "):
+            provided_key = auth_header[7:].strip()
+    return bool(provided_key) and secrets.compare_digest(provided_key, expected_key)
+
+
+@app.middleware("http")
+async def internal_key_gate(request: Request, call_next):
+    path = request.url.path.rstrip("/") or "/"
+    if request.method == "OPTIONS":
+        return await call_next(request)
+    if request.method in ("GET", "HEAD") and (path in PUBLIC_GET_PATHS or path.startswith("/static")):
+        return await call_next(request)
+    if not _request_key_is_valid(request.headers):
+        from starlette.responses import JSONResponse
+        logger.warning("Rejected unauthenticated engine request: %s %s", request.method, path)
+        return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+    return await call_next(request)
+
+
+_cors_origins = [
+    o.strip() for o in os.getenv(
+        "VELARION_CORS_ORIGINS",
+        "https://velarion.co.ke,https://www.velarion.co.ke,http://localhost:3000",
+    ).split(",") if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=_cors_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 # Enable GZip compression for responses > 500 bytes (reduces wire transfer by ~80%)

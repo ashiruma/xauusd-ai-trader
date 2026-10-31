@@ -7,6 +7,7 @@ import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
 import { resolveMt5AccountDisplay } from '@/lib/account-utils';
 import MemberNav from '@/components/MemberNav';
 import TradingViewTerminal from '@/components/terminal/TradingViewTerminal';
+import TerminalAccountStatus from '@/components/TerminalAccountStatus';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
@@ -136,12 +137,6 @@ export default async function OverviewPage() {
 
   const statusCards = [
     {
-      label: 'Account',
-      value: isAccountLinked ? 'MT5 connected' : 'Not linked',
-      detail: isAccountLinked ? `Account ${accountId}` : 'Link an account to view scoped telemetry',
-      tone: isAccountLinked ? 'ready' : 'warning',
-    },
-    {
       label: 'Environment',
       value: 'Demo mode',
       detail: 'Live trading remains gated',
@@ -172,6 +167,7 @@ export default async function OverviewPage() {
 
       <main style={{ maxWidth: '1720px', margin: '0 auto', padding: '20px 24px 64px' }}>
         <section className="overview-status-grid" aria-label="Workspace status">
+          <TerminalAccountStatus accountId={profileMt5Id || undefined} variant="card" />
           {statusCards.map((card) => (
             <article key={card.label} className={`overview-status-card overview-status-card--${card.tone}`}>
               <div className="overview-status-card__label">{card.label}</div>

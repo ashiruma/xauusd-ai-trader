@@ -2584,3 +2584,6 @@ html[data-theme="dark"] .footer .btn-primary:hover {
 @media (max-width: 460px) { .member-shell__brand img { height: 23px; } .member-shell__account-badge { max-width: 112px; overflow: hidden; text-overflow: ellipsis; } .overview-status-grid { grid-template-columns: 1fr 1fr; } .overview-status-card { padding: 13px; } .overview-status-card__value { font-size: 15px; } }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+.overview-account-card__status { display: flex; align-items: center; gap: 7px; margin-top: 9px; color: var(--text-primary); font-size: 15px; font-weight: 750; line-height: 1.2; }
+.overview-account-card__meta { margin-top: 7px; color: var(--text-muted); font-family: var(--font-mono); font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }

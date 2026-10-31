@@ -140,24 +140,22 @@ class LiveTrader:
             print("ERROR: MetaTrader5 Python package not available.")
             return False
 
-        # Connect adapter
-        if not coordinator.mt5_adapter.connect():
-            print(f"ERROR: Failed to connect to MetaTrader 5 terminal: {coordinator.mt5_adapter._last_error}")
-            return False
-
-        # Refresh symbol and bind coordinator to LIVE MT5 execution adapter
-        self._symbol = coordinator.mt5_adapter._symbol
-        settings.trading_mode = TradingMode.LIVE
-        settings.data_mode = DataMode.LIVE_MT5
-        coordinator.execution_adapter = coordinator.mt5_adapter
-        coordinator.sync_broker_closed_deals(bootstrap=True)
-        print(f"[LIVE TRADER] Connected to MT5 in LIVE mode. Active Symbol: '{self._symbol}'")
-
-        # Check Algo Trading status
-        self.check_algo_trading_status()
-
-        # Warm up feed with real candles
-        self.warm_up_feed()
+        # Attempt initial connection
+        connected = coordinator.mt5_adapter.connect()
+        if connected:
+            self._symbol = coordinator.mt5_adapter._symbol
+            settings.trading_mode = TradingMode.LIVE
+            settings.data_mode = DataMode.LIVE_MT5
+            coordinator.execution_adapter = coordinator.mt5_adapter
+            coordinator.sync_broker_closed_deals(bootstrap=True)
+            print(f"[LIVE TRADER] Connected to MT5 in LIVE mode. Active Symbol: '{self._symbol}'")
+            self.check_algo_trading_status()
+            self.warm_up_feed()
+        else:
+            print(f"[LIVE TRADER] MT5 initial connection note: {coordinator.mt5_adapter._last_error}")
+            if not background:
+                return False
+            print("[LIVE TRADER] Background watchdog active. Will attempt MT5 connection every 5s.")
 
         self.is_running = True
 
@@ -182,6 +180,7 @@ class LiveTrader:
         last_logged_time = 0.0
         last_heartbeat_time = time.time()
         last_candle_sync_time = time.time()
+        last_connect_attempt = 0.0
         last_bid = 0.0
         last_ask = 0.0
 
@@ -193,8 +192,25 @@ class LiveTrader:
 
         try:
             while self.is_running:
-                # 1. Periodically check terminal trade allowed
                 now_sec = time.time()
+
+                # 0. Ensure MT5 adapter is connected; retry automatically if offline
+                if not coordinator.mt5_adapter.is_connected():
+                    if now_sec - last_connect_attempt >= 5.0:
+                        last_connect_attempt = now_sec
+                        if coordinator.mt5_adapter.connect():
+                            self._symbol = coordinator.mt5_adapter._symbol
+                            settings.trading_mode = TradingMode.LIVE
+                            settings.data_mode = DataMode.LIVE_MT5
+                            coordinator.execution_adapter = coordinator.mt5_adapter
+                            coordinator.sync_broker_closed_deals(bootstrap=True)
+                            self.check_algo_trading_status()
+                            self.warm_up_feed()
+                            print(f"[LIVE TRADER] MT5 connected successfully. Active Symbol: '{self._symbol}'")
+                    time.sleep(self.poll_interval)
+                    continue
+
+                # 1. Periodically check terminal trade allowed
                 if now_sec - last_heartbeat_time >= 5.0:
                     self.check_algo_trading_status()
                     last_heartbeat_time = now_sec
