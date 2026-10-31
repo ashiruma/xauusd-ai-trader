@@ -134,13 +134,31 @@ export async function POST(req: NextRequest) {
         if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
           return NextResponse.json({ success: false, error: 'Invalid tunnel URL format.' }, { status: 400 });
         }
+        const pingHeaders: Record<string, string> = {};
+        if (INTERNAL_API_KEY) pingHeaders['x-velarion-key'] = INTERNAL_API_KEY;
         const pingRes = await fetch(`${cleanUrl}/api/live/status`, {
           cache: 'no-store',
           redirect: 'error',
+          headers: pingHeaders,
           signal: AbortSignal.timeout(4000),
         });
         if (pingRes.ok) {
           verifiedLiveStatus = await pingRes.json().catch(() => ({}));
+        } else {
+          const statusPing = await fetch(`${cleanUrl}/api/status`, {
+            cache: 'no-store',
+            redirect: 'error',
+            headers: pingHeaders,
+            signal: AbortSignal.timeout(4000),
+          });
+          if (statusPing.ok) {
+            const sData = await statusPing.json().catch(() => ({}));
+            verifiedLiveStatus = {
+              mt5_connected: Boolean(sData?.broker_connected),
+              account: sData?.account,
+              trading_mode: sData?.trading_mode || 'LIVE',
+            };
+          }
         }
       } catch (pingErr: any) {
         return NextResponse.json({
