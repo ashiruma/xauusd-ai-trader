@@ -39,13 +39,16 @@ export async function GET(req: Request) {
 
     if (fallbackRes.ok) {
       const fbData = await fallbackRes.json();
+      const isOnline = Boolean(fbData.broker_connected || fbData.is_connected || fbData.mt5_connected);
       return NextResponse.json({
         running: true,
-        trading_mode: 'LIVE',
-        mt5_connected: Boolean(fbData.is_connected || fbData.mt5_connected),
-        is_connected: Boolean(fbData.is_connected || fbData.mt5_connected),
-        status: fbData.is_connected ? 'CONNECTED' : 'ONLINE_IDLE',
+        trading_mode: fbData.trading_mode || 'LIVE',
+        mt5_connected: isOnline,
+        is_connected: isOnline,
+        status: isOnline ? 'CONNECTED' : 'DISCONNECTED',
         symbol: fbData.symbol || 'XAUUSD.m',
+        account: fbData.account || {},
+        algo_trading_allowed: Boolean(fbData.mt5_algo_trading_allowed),
       });
     }
   } catch {

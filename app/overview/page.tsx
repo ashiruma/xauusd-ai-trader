@@ -167,7 +167,7 @@ export default async function OverviewPage() {
 
       <main style={{ maxWidth: '1720px', margin: '0 auto', padding: '20px 24px 64px' }}>
         <section className="overview-status-grid" aria-label="Workspace status">
-          <TerminalAccountStatus accountId={profileMt5Id || undefined} variant="card" />
+          <TerminalAccountStatus accountId={accountId !== 'UNLINKED' ? accountId : (profileMt5Id || undefined)} variant="card" />
           {statusCards.map((card) => (
             <article key={card.label} className={`overview-status-card overview-status-card--${card.tone}`}>
               <div className="overview-status-card__label">{card.label}</div>

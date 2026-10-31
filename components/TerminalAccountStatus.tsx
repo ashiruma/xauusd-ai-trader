@@ -50,7 +50,8 @@ export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAcc
           const data = (await liveRes.json()) as LiveStatusResponse & { status?: string };
           isConnected = data.mt5_connected === true || data.is_connected === true || data.status === 'CONNECTED';
           if (data.symbol) setBrokerSymbol(data.symbol);
-        } else if (heartbeatRes && heartbeatRes.ok) {
+        }
+        if (!isConnected && heartbeatRes && heartbeatRes.ok) {
           const data = await heartbeatRes.json();
           isConnected = Boolean(data.is_online && data.heartbeat?.mt5_connected);
         }
