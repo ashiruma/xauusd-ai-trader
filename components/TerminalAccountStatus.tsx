@@ -36,7 +36,7 @@ export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAcc
 
     const checkConnection = async () => {
       try {
-        const activeTunnelDefault = 'https://tech-let-theology-bolt.trycloudflare.com';
+        const activeTunnelDefault = 'https://morning-exchange-identical-groundwater.trycloudflare.com';
         const storedTunnel = typeof window !== 'undefined'
           ? (localStorage.getItem('velarion_tunnel_url') || activeTunnelDefault)
           : activeTunnelDefault;

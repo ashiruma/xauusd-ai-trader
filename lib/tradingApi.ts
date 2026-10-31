@@ -10,10 +10,11 @@ declare global {
   var __velarion_active_tunnel_url: string | undefined;
 }
 
-const ACTIVE_DEFAULT_TUNNEL_URL = process.env.ACTIVE_TUNNEL_URL || 'https://tech-let-theology-bolt.trycloudflare.com';
+const ACTIVE_DEFAULT_TUNNEL_URL = process.env.ACTIVE_TUNNEL_URL || 'https://morning-exchange-identical-groundwater.trycloudflare.com';
 const ALLOWED_GATEWAY_REGEX = /^https:\/\/(api\.velarion\.co\.ke|[a-z0-9-]{4,80}\.trycloudflare\.com)$/i;
 
 const STALE_TUNNEL_FRAGMENTS = [
+  'tech-let-theology-bolt',
   'frost-buses-virtual-how',
   'salvador-ecological-quarters-islamic',
   'labs-per-mortgage-spa',

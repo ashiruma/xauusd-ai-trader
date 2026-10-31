@@ -55,6 +55,7 @@ const isDeadTunnelUrl = (url?: string | null): boolean => {
   if (!url || typeof url !== 'string') return true;
   const trimmed = url.trim().toLowerCase();
   const deadFragments = [
+    'tech-let-theology-bolt',
     'salvador-ecological-quarters-islamic',
     'labs-per-mortgage-spa',
     'jaxen-postaxial-latia',

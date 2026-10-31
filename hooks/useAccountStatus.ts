@@ -68,7 +68,7 @@ export default function useAccountStatus(enabled = true): UseAccountStatusResult
     controllerRef.current = controller;
 
     try {
-      const activeTunnelDefault = 'https://tech-let-theology-bolt.trycloudflare.com';
+      const activeTunnelDefault = 'https://morning-exchange-identical-groundwater.trycloudflare.com';
       const storedTunnel = (typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null) || activeTunnelDefault;
       const headers: Record<string, string> = {
         'x-velarion-tunnel-url': storedTunnel,

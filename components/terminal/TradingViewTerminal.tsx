@@ -198,7 +198,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   // Synchronize Live Broker State & AI Quant Intelligence
   const syncLiveState = useCallback(async () => {
     try {
-      const activeTunnelDefault = 'https://tech-let-theology-bolt.trycloudflare.com';
+      const activeTunnelDefault = 'https://morning-exchange-identical-groundwater.trycloudflare.com';
       const storedTunnel = typeof window !== 'undefined'
         ? (localStorage.getItem('velarion_tunnel_url') || activeTunnelDefault)
         : activeTunnelDefault;
