@@ -11,6 +11,7 @@ export async function GET(req: Request) {
     const res = await fetch(`${apiBase}/api/live/status`, {
       cache: 'no-store',
       headers: getTradingApiHeaders(),
+      signal: AbortSignal.timeout(4000),
     });
 
     if (res.ok) {
@@ -35,6 +36,7 @@ export async function GET(req: Request) {
     const fallbackRes = await fetch(`${apiBase}/api/status`, {
       cache: 'no-store',
       headers: getTradingApiHeaders(),
+      signal: AbortSignal.timeout(4000),
     });
 
     if (fallbackRes.ok) {

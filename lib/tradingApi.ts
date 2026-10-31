@@ -10,7 +10,7 @@ declare global {
   var __velarion_active_tunnel_url: string | undefined;
 }
 
-const ACTIVE_DEFAULT_TUNNEL_URL = 'https://api.velarion.co.ke';
+const ACTIVE_DEFAULT_TUNNEL_URL = process.env.ACTIVE_TUNNEL_URL || 'https://tech-let-theology-bolt.trycloudflare.com';
 const ALLOWED_GATEWAY_REGEX = /^https:\/\/(api\.velarion\.co\.ke|[a-z0-9-]{4,80}\.trycloudflare\.com)$/i;
 
 const STALE_TUNNEL_FRAGMENTS = [
