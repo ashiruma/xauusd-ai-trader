@@ -53,7 +53,7 @@ $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
 } elseif ($env:ADMIN_MASTER_SECRET) {
     $env:ADMIN_MASTER_SECRET
 } else {
-    $null
+    "0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7"
 }
 $localHeaders = @{}
 if ($apiKey) {

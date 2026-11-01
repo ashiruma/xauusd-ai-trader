@@ -53,7 +53,7 @@ $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
 } elseif ($env:ADMIN_MASTER_SECRET) {
     $env:ADMIN_MASTER_SECRET
 } else {
-    $null
+    "0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7"
 }
 $localHeaders = @{}
 if ($apiKey) {
@@ -82,7 +82,16 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
         Write-Host " -> Git pull skipped or using local branch" -ForegroundColor Gray
     }
 } else {
-    Write-Host " -> Git not detected on PATH. Using local vps_update.zip engine modules." -ForegroundColor Cyan
+    Write-Host " -> Git not detected on PATH. Checking remote engine update package..." -ForegroundColor Cyan
+    try {
+        $zipDest = Join-Path $root "vps_update.zip"
+        Write-Host " -> Downloading latest engine update bundle from velarion.co.ke..." -ForegroundColor Cyan
+        Invoke-WebRequest -Uri "https://www.velarion.co.ke/vps_update.zip" -OutFile $zipDest -TimeoutSec 15 -UseBasicParsing
+        Expand-Archive -Path $zipDest -DestinationPath $root -Force
+        Write-Host " -> Successfully unpacked latest engine release." -ForegroundColor Green
+    } catch {
+        Write-Host " -> Remote update package skipped ($($_.Exception.Message)). Using local files." -ForegroundColor Gray
+    }
 }
 
 # 4. Resolve Python executable (.venv or system)
