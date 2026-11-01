@@ -204,10 +204,11 @@ class Settings(BaseSettings):
     # Trading operation mode
     trading_mode: TradingMode = TradingMode.PAPER
     data_mode: DataMode = DataMode.PAPER_FEED
+    expected_account_mode: str = "DEMO"
     
-    # Emergency switch
-    emergency_stop: bool = False
-    emergency_stop_reason: Optional[str] = None
+    # Emergency switch (fails closed by default until operator confirms setup)
+    emergency_stop: bool = True
+    emergency_stop_reason: Optional[str] = "Default startup safety stop active"
     
     # Sub-configurations
     risk: RiskConfig = Field(default_factory=RiskConfig)
@@ -219,7 +220,7 @@ class Settings(BaseSettings):
     db_path: str = "data/xauusd_trader.db"
     
     # API & Dashboard Server
-    api_host: str = "0.0.0.0"
+    api_host: str = "127.0.0.1"
     api_port: int = 8000
 
     model_config = SettingsConfigDict(

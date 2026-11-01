@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
 import { verifyAdminOrInternalAuth } from '@/lib/admin';
+import { RELEASE_POLICY } from '@/lib/release-policy';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -12,8 +13,20 @@ export async function POST(req: NextRequest) {
   }
 
   const apiBase = getTradingApiBase(req);
+  if (!apiBase) {
+    return NextResponse.json(
+      { success: false, error: 'Trading gateway unavailable: no active tunnel or gateway URL configured.' },
+      { status: 503 }
+    );
+  }
   const body = await req.json().catch(() => ({}));
   const action = body.action === 'stop' ? 'stop' : 'start';
+  if (action === 'start' && !RELEASE_POLICY.tradingEnabled) {
+    return NextResponse.json(
+      { success: false, error: 'Trading is not available in the current release.' },
+      { status: 503 }
+    );
+  }
 
   try {
     const res = await fetch(`${apiBase}/api/live/${action}`, {

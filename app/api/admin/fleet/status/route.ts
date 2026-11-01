@@ -9,34 +9,36 @@ export async function GET(req: Request) {
   const apiBase = getTradingApiBase(req);
   const apiHeaders = getTradingApiHeaders();
 
-  // 1. Try fetching live fleet status from VPS engine
+  // 1. Try fetching live fleet status from VPS engine if gateway is configured
   let liveAccountInfo: { login?: string | number; equity?: number; balance?: number; server?: string } | null = null;
-  try {
-    const [fleetRes, accRes] = await Promise.all([
-      fetch(`${apiBase}/api/admin/fleet/status`, {
-        cache: 'no-store',
-        headers: apiHeaders,
-        signal: AbortSignal.timeout(3500),
-      }).catch(() => null),
-      fetch(`${apiBase}/api/account/info`, {
-        cache: 'no-store',
-        headers: apiHeaders,
-        signal: AbortSignal.timeout(3500),
-      }).catch(() => null),
-    ]);
+  if (apiBase) {
+    try {
+      const [fleetRes, accRes] = await Promise.all([
+        fetch(`${apiBase}/api/admin/fleet/status`, {
+          cache: 'no-store',
+          headers: apiHeaders,
+          signal: AbortSignal.timeout(3500),
+        }).catch(() => null),
+        fetch(`${apiBase}/api/account/info`, {
+          cache: 'no-store',
+          headers: apiHeaders,
+          signal: AbortSignal.timeout(3500),
+        }).catch(() => null),
+      ]);
 
-    if (accRes && accRes.ok) {
-      liveAccountInfo = await accRes.json().catch(() => null);
-    }
-
-    if (fleetRes && fleetRes.ok) {
-      const data = await fleetRes.json();
-      if (data && data.success && Array.isArray(data.accounts)) {
-        return NextResponse.json(data);
+      if (accRes && accRes.ok) {
+        liveAccountInfo = await accRes.json().catch(() => null);
       }
+
+      if (fleetRes && fleetRes.ok) {
+        const data = await fleetRes.json();
+        if (data && data.success && Array.isArray(data.accounts)) {
+          return NextResponse.json(data);
+        }
+      }
+    } catch {
+      // VPS endpoint offline or not synced yet
     }
-  } catch {
-    // VPS endpoint offline or not synced yet
   }
 
   // 2. Authoritative database fallback: Query real Supabase profiles
@@ -108,6 +110,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const apiBase = getTradingApiBase(req);
+  if (!apiBase) {
+    return NextResponse.json({ success: false, error: 'Trading gateway unavailable: no active tunnel or gateway URL configured.' }, { status: 503 });
+  }
   const body = await req.json().catch(() => ({}));
   const { accountId, name, equity, server, email } = body;
 

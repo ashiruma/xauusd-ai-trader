@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
+import { RELEASE_POLICY } from '@/lib/release-policy';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
   try {
+    if (!RELEASE_POLICY.connected) {
+      return NextResponse.json({
+        success: false,
+        error: 'Account linking is not available in this release.',
+      }, { status: 503 });
+    }
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -43,21 +51,23 @@ export async function POST(req: Request) {
     // Auto-enroll account in autonomous engine fleet roster
     try {
       const apiBase = getTradingApiBase(req);
-      await fetch(`${apiBase}/api/admin/fleet/enroll`, {
-        method: 'POST',
-        headers: {
-          ...getTradingApiHeaders(),
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          account_id: cleanAccountId,
-          name: user?.email ? user.email.split('@')[0] : `Trader #${cleanAccountId}`,
-          equity: isLive ? 100.0 : 1000.0,
-          server: server || (isLive ? 'JustMarkets-Live' : 'JustMarkets-Demo3'),
-          email: user?.email || undefined,
-        }),
-        signal: AbortSignal.timeout(3000),
-      });
+      if (apiBase) {
+        await fetch(`${apiBase}/api/admin/fleet/enroll`, {
+          method: 'POST',
+          headers: {
+            ...getTradingApiHeaders(),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            account_id: cleanAccountId,
+            name: user?.email ? user.email.split('@')[0] : `Trader #${cleanAccountId}`,
+            equity: isLive ? 100.0 : 1000.0,
+            server: server || (isLive ? 'JustMarkets-Live' : 'JustMarkets-Demo3'),
+            email: user?.email || undefined,
+          }),
+          signal: AbortSignal.timeout(3000),
+        });
+      }
     } catch {
       // Non-blocking if engine is temporarily offline during link
     }

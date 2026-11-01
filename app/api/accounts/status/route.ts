@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
-  const adminSecret = process.env.ADMIN_MASTER_SECRET || '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
+  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const isOwner = Boolean(
     (adminSecret && adminToken === adminSecret) ||
@@ -109,38 +109,40 @@ export async function GET(req: NextRequest) {
     const apiBase = getTradingApiBase(req);
     let data: BridgeStatusPayload = {};
 
-    try {
-      const response = await fetch(`${apiBase}/api/live/status`, {
-        cache: 'no-store',
-        headers: getTradingApiHeaders(),
-        signal: AbortSignal.timeout(3000),
-      });
-      if (response.ok) {
-        data = await response.json() as BridgeStatusPayload;
-      }
-    } catch {
-      // Fall through to /api/status probe
-    }
-
-    if (!data.mt5_connected && !data.is_connected) {
+    if (apiBase) {
       try {
-        const statusRes = await fetch(`${apiBase}/api/status`, {
+        const response = await fetch(`${apiBase}/api/live/status`, {
           cache: 'no-store',
           headers: getTradingApiHeaders(),
           signal: AbortSignal.timeout(3000),
         });
-        if (statusRes.ok) {
-          const sData = await statusRes.json();
-          data = {
-            mt5_connected: Boolean(sData.broker_connected || sData.is_connected),
-            is_connected: Boolean(sData.broker_connected || sData.is_connected),
-            trading_mode: sData.trading_mode,
-            symbol: sData.symbol || 'XAUUSD',
-            account: sData.account,
-          };
+        if (response.ok) {
+          data = await response.json() as BridgeStatusPayload;
         }
       } catch {
-        // Status probe failed
+        // Fall through to /api/status probe
+      }
+
+      if (!data.mt5_connected && !data.is_connected) {
+        try {
+          const statusRes = await fetch(`${apiBase}/api/status`, {
+            cache: 'no-store',
+            headers: getTradingApiHeaders(),
+            signal: AbortSignal.timeout(3000),
+          });
+          if (statusRes.ok) {
+            const sData = await statusRes.json();
+            data = {
+              mt5_connected: Boolean(sData.broker_connected || sData.is_connected),
+              is_connected: Boolean(sData.broker_connected || sData.is_connected),
+              trading_mode: sData.trading_mode,
+              symbol: sData.symbol || 'XAUUSD',
+              account: sData.account,
+            };
+          }
+        } catch {
+          // Status probe failed
+        }
       }
     }
 

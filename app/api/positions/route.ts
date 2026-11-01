@@ -7,6 +7,15 @@ export const revalidate = 0;
 export async function GET(req: Request) {
   const apiBase = getTradingApiBase(req);
 
+  if (!apiBase) {
+    return NextResponse.json({
+      count: 0,
+      positions: [],
+      is_connected: false,
+      status: 'MT5_DISCONNECTED',
+    });
+  }
+
   try {
     const res = await fetch(`${apiBase}/api/positions`, {
       cache: 'no-store',

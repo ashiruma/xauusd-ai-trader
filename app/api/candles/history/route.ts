@@ -10,6 +10,16 @@ export async function GET(req: NextRequest) {
   const count = searchParams.get('count') || '300';
   const apiBase = getTradingApiBase(req);
 
+  if (!apiBase) {
+    return NextResponse.json({
+      symbol: 'XAUUSD.m',
+      timeframe,
+      candles: [],
+      count: 0,
+      status: 'DISCONNECTED',
+    });
+  }
+
   try {
     const res = await fetch(
       `${apiBase}/api/candles/history?timeframe=${encodeURIComponent(timeframe)}&count=${encodeURIComponent(count)}`,

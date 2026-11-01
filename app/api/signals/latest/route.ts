@@ -7,6 +7,14 @@ export const revalidate = 0;
 export async function GET(req: Request) {
   const apiBase = getTradingApiBase(req);
 
+  if (!apiBase) {
+    return NextResponse.json({
+      signals: [],
+      timestamp: Date.now(),
+      status: 'NO_SIGNALS',
+    });
+  }
+
   try {
     const res = await fetch(`${apiBase}/api/signals/latest`, {
       cache: 'no-store',

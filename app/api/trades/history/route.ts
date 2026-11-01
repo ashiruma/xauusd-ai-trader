@@ -7,6 +7,14 @@ export const revalidate = 0;
 export async function GET(req: Request) {
   const apiBase = getTradingApiBase(req);
 
+  if (!apiBase) {
+    return NextResponse.json({
+      trades: [],
+      count: 0,
+      status: 'DISCONNECTED',
+    });
+  }
+
   try {
     const res = await fetch(`${apiBase}/api/trades/history?days=90&limit=100`, {
       cache: 'no-store',

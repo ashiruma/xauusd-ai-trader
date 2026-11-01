@@ -7,6 +7,15 @@ export const revalidate = 0;
 export async function GET(req: Request) {
   const apiBase = getTradingApiBase(req);
 
+  if (!apiBase) {
+    return NextResponse.json({
+      active: false,
+      mode: 'PAPER',
+      connected: false,
+      status: 'DISCONNECTED',
+    });
+  }
+
   try {
     const res = await fetch(`${apiBase}/api/algo-trading/status`, {
       cache: 'no-store',

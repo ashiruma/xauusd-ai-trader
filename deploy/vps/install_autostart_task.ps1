@@ -60,7 +60,7 @@ try {
         -Trigger @($triggerLogon, $triggerStartup) `
         -Settings $settings `
         -Principal $principal `
-        -Description "Velarion Markets 24/7 Live MT5 Execution Daemon & API Bridge" | Out-Null
+        -Description "Velarion Markets MT5 Execution Daemon & API Bridge (Paper-First / Fail-Closed)" | Out-Null
 
     Write-Host "[OK] Task '$taskName' registered successfully!" -ForegroundColor Green
     Write-Host ""

@@ -17,6 +17,7 @@ import {
 } from '@/components/academy/TradingDiagrams';
 import { getQuizForLesson, getCheatSheetData } from '@/lib/quizData';
 import { evaluateLessonAccess, FirewallGateReason } from '@/lib/curriculum-firewall';
+import { RELEASE_POLICY } from '@/lib/release-policy';
 
 interface LessonPageProps {
   params: Promise<{
@@ -31,6 +32,14 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
   if (!lesson) {
     return {
       title: 'Lesson Not Found | Velarion Markets Forex School'
+    };
+  }
+
+  if (!RELEASE_POLICY.courseDeliveryEnabled) {
+    return {
+      title: 'Curriculum Preview | Velarion',
+      description: 'Preview gold-market education topics. Full lesson delivery is not available in this release.',
+      robots: { index: false, follow: true },
     };
   }
 
@@ -53,6 +62,19 @@ export default async function LessonPage({ params }: LessonPageProps) {
 
   if (!lesson) {
     notFound();
+  }
+
+  if (!RELEASE_POLICY.courseDeliveryEnabled) {
+    return (
+      <main style={{ maxWidth: '760px', margin: '72px auto', padding: '0 24px', color: 'var(--text-primary)' }}>
+        <span className="section-eyebrow">Curriculum preview</span>
+        <h1 style={{ fontSize: '30px', margin: '12px 0' }}>Full lessons are not available yet.</h1>
+        <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          Velarion currently offers a short curriculum preview. No broker account, MT5 ID, or deposit is needed to view it.
+        </p>
+        <Link href="/school-preview" className="btn btn-primary">View the curriculum preview →</Link>
+      </main>
+    );
   }
 
   const cookieStore = await cookies();
@@ -97,7 +119,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
   }
 
   // 3. Check Admin Master Token
-  const adminSecret = process.env.ADMIN_MASTER_SECRET || '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
+  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const isOwner = Boolean(
     (adminSecret && adminToken === adminSecret) ||
@@ -224,7 +246,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
               </span>
             ) : (
               <span className="status-badge" style={{ background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', borderColor: 'var(--border-accent)' }}>
-                INSTITUTIONAL TRACK &bull; MIN. USD 50 DEPOSIT
+                CURRICULUM PREVIEW
               </span>
             )}
 
@@ -346,54 +368,52 @@ export default async function LessonPage({ params }: LessonPageProps) {
               }}>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 'var(--radius-xs)', marginBottom: '20px' }}>
                   <span style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.8px', textTransform: 'uppercase', fontFamily: 'monospace' }}>
-                    CHECKPOINT 01 / JUSTMARKETS ACCOUNT LINK REQUIRED
+                    LESSON ACCESS NOT AVAILABLE
                   </span>
                 </div>
 
                 <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '12px', letterSpacing: '-0.3px' }}>
-                  Unlock Lessons 3, 4 &amp; 5: Institutional Dynamics
+                  More lessons are not available yet
                 </h2>
 
                 <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '580px', margin: '0 auto 24px' }}>
-                  You have mastered market structure fundamentals in Lessons 1 &amp; 2. To study Fair Value Gaps, Institutional Order Blocks, and Asymmetric Risk Management (Lessons 3 to 5), connect your JustMarkets MT5 account. Subsidized 100% free under official partner code <strong style={{ color: 'var(--accent-gold)' }}>tohstb0d83</strong>.
+                  The current release provides a curriculum preview only. Account linking and full lesson delivery are not available. You do not need to deposit or submit an MT5 ID to view the preview.
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '480px', margin: '0 auto 28px', textAlign: 'left', fontSize: '13px', color: 'var(--text-primary)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <span style={{ color: 'var(--accent-gold)', fontWeight: 800 }}>[+]</span>
-                    <span><strong>Instant Study Access</strong>: Unlock Lessons 3, 4 &amp; 5 immediately upon linking</span>
+                    <span><strong>JustMarkets</strong>: A separate broker that manages its own accounts and orders.</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <span style={{ color: 'var(--accent-gold)', fontWeight: 800 }}>[+]</span>
-                    <span><strong>Least-Privilege Security</strong>: Zero master passwords required or stored</span>
+                    <span><strong>Velarion</strong>: An independent education and affiliate platform.</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <span style={{ color: 'var(--accent-gold)', fontWeight: 800 }}>[+]</span>
-                    <span><strong>100% Free</strong>: Subsidized through official Introducing Broker partnership</span>
+                    <span><strong>Current status</strong>: Account verification and trading are unavailable.</span>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center', gap: '14px', flexWrap: 'wrap' }}>
                   <Link
-                    href={`/accounts?redirect=/academy/lesson-${lesson.globalNum}`}
+                    href="/school-preview"
                     className="btn btn-primary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Link JustMarkets MT5 Account &rarr;
+                    View curriculum preview &rarr;
                   </Link>
-                  <a
-                    href="https://one.justmarkets.link/a/tohstb0d83"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    href="/how-it-works"
                     className="btn btn-outline-gold"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Open Free JustMarkets Account &rarr;
-                  </a>
+                    How it works &rarr;
+                  </Link>
                 </div>
 
                 <div style={{ marginTop: '20px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                  Already registered under partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>tohstb0d83</code>? Link your MT5 Account ID for instant activation.
+                  Velarion may receive referral or trading-volume compensation if you use our JustMarkets link.
                 </div>
               </div>
             )}
@@ -410,59 +430,57 @@ export default async function LessonPage({ params }: LessonPageProps) {
               }}>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--border-accent)', borderRadius: 'var(--radius-xs)', marginBottom: '20px' }}>
                   <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold)', letterSpacing: '0.8px', textTransform: 'uppercase', fontFamily: 'monospace' }}>
-                    CHECKPOINT 02 / MIN. USD 50 LIVE DEPOSIT REQUIRED
+                    MORE LESSONS NOT AVAILABLE
                   </span>
                 </div>
 
                 <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '12px', letterSpacing: '-0.3px' }}>
-                  Unlock Lesson {lesson.globalNum} &amp; Complete Quantitative Academy
+                  Lesson content is not available yet
                 </h2>
 
                 <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '580px', margin: '0 auto 24px' }}>
-                  To preserve institutional edge and maintain execution discipline, Lessons 6 through 30 (covering Institutional SMC Execution, Multi-Agent Confluence, and the 200-Pip Growth Matrix) plus our Autonomous Live Trading Terminal are reserved for active traders who have deposited at least <strong>USD 50</strong> into their live JustMarkets account.
+                  The current release does not provide full lesson delivery or automated trading. A deposit will not unlock Velarion features.
                 </p>
 
                 {/* 4 Compelling Value Drivers */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '520px', margin: '0 auto 28px', textAlign: 'left', fontSize: '13px', color: 'var(--text-primary)' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                     <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                    <span><strong>Autonomous AI Signals</strong>: Live London &amp; NY Overlap momentum triggers streamed directly onto your terminal.</span>
+                    <span><strong>Broker services</strong>: JustMarkets manages its own accounts and orders.</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                     <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                    <span><strong>Institutional Order Flow Blotter</strong>: Real-time detection of Smart Money liquidity sweeps, traps, and imbalances.</span>
+                    <span><strong>Velarion</strong>: Independent education and affiliate platform.</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                     <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                    <span><strong>Complete 30-Lesson Syllabus</strong>: Full access to the institutional SMC curriculum and 200-pip compounding matrix.</span>
+                    <span><strong>Curriculum</strong>: Preview only.</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                     <span style={{ color: '#10B981', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                    <span><strong>100% Capital Custody</strong>: Zero platform subscription fees. Your USD 50 stays in your regulated JustMarkets MT5 account to trade or withdraw anytime.</span>
+                    <span><strong>Trading</strong>: Not available in this release.</span>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center', gap: '14px', flexWrap: 'wrap' }}>
-                  <a
-                    href="https://one.justmarkets.link/a/tohstb0d83"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    href="/school-preview"
                     className="btn btn-primary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Deposit Minimum USD 50 on JustMarkets &rarr;
-                  </a>
+                    View curriculum preview &rarr;
+                  </Link>
                   <Link
-                    href={`/accounts?redirect=/academy/lesson-${lesson.globalNum}`}
+                    href="/how-it-works"
                     className="btn btn-outline-gold"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Verify Funded MT5 Account &rarr;
+                    How it works &rarr;
                   </Link>
                 </div>
 
                 <div style={{ marginTop: '20px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                  Already deposited? Link your MT5 Account ID for automated verification.
+                  No deposit or account ID is needed to view the curriculum preview.
                 </div>
               </div>
             )}
@@ -535,7 +553,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
           </>
         )}
 
-        {/* Milestone 1 Checkpoint: After Finishing Lesson 2 */}
+        {/* Release status after the introductory preview topic */}
         {lesson.globalNum === 2 && (
           <section
             style={{
@@ -548,29 +566,29 @@ export default async function LessonPage({ params }: LessonPageProps) {
           >
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 10px', background: 'rgba(212, 175, 55, 0.15)', borderRadius: '4px', marginBottom: '12px' }}>
               <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold, #D4AF37)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'monospace' }}>
-                MILESTONE 1 / ACCOUNT CONFIGURATION
+                CURRENT PLATFORM STATUS
               </span>
             </div>
             <h3 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
-              Step 1 Complete: Link Your JustMarkets Trading Account
+              Full lesson delivery is not available
             </h3>
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '680px', marginBottom: '20px' }}>
-              Great job completing the first two foundation lessons on market structure and liquidity. Before proceeding through Lessons 3, 4, and 5, link your JustMarkets MT5 trading account so your telemetry and blotter are configured.
+              The current site offers a curriculum preview. Account linking and verification are not available. No broker account, MT5 ID, or deposit is needed to view the preview.
             </p>
             <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
               <Link
-                href="/accounts"
+                href="/school-preview"
                 className="btn btn-primary"
                 style={{ padding: '10px 20px', fontSize: '13.5px', textDecoration: 'none', background: 'var(--accent-gold)', color: '#030712', fontWeight: 700 }}
               >
-                Link JustMarkets Account &rarr;
+                View curriculum preview &rarr;
               </Link>
               <Link
-                href="/academy/lesson-3"
+                href="/how-it-works"
                 className="btn btn-secondary"
                 style={{ padding: '10px 20px', fontSize: '13.5px', textDecoration: 'none' }}
               >
-                Proceed to Lesson 3 &rarr;
+                How it works &rarr;
               </Link>
             </div>
           </section>
@@ -589,48 +607,46 @@ export default async function LessonPage({ params }: LessonPageProps) {
           >
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 10px', background: 'rgba(16, 185, 129, 0.15)', borderRadius: '4px', marginBottom: '12px' }}>
               <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-green, #10B981)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'monospace' }}>
-                MILESTONE 2 / LIVE TRADING FLOOR ACTIVATION
+                CURRENT PLATFORM STATUS
               </span>
             </div>
             <h3 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
-              Core Foundations Mastered: Activate the Live Trading Floor
+              Continue learning
             </h3>
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '720px', marginBottom: '16px' }}>
-              Congratulations on completing Lessons 1 through 5. You have mastered session timing, liquidity mechanics, and risk ratios. You are now eligible to activate the <strong>Live Trading Terminal</strong> and continue learning through advanced Lessons 6 to 30.
+              Full course delivery and automated trading are not available in this release. Do not deposit money to unlock Velarion features.
             </p>
 
             <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '6px', padding: '16px 20px', marginBottom: '22px' }}>
               <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-gold)', marginBottom: '6px' }}>
-                Requirement: Minimum USD 50 Deposit on Live MT5 Account
+                Account status
               </div>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                Fund at least USD 50 directly in your own regulated JustMarkets live account (Partner code: <code>tohstb0d83</code>). 100% Capital Custody: your capital remains under your complete control with the broker at all times.
+                JustMarkets is a separate broker. Velarion does not provide brokerage services.
               </p>
             </div>
 
             <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <a
-                href="https://one.justmarkets.link/a/tohstb0d83"
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/school-preview"
                 className="btn btn-primary"
                 style={{ padding: '11px 22px', fontSize: '13.5px', background: 'var(--accent-gold)', color: '#030712', fontWeight: 700, textDecoration: 'none' }}
               >
-                Deposit on JustMarkets (Min $50) &rarr;
-              </a>
+                View curriculum preview &rarr;
+              </Link>
               <Link
-                href="/terminal"
+                href="/how-it-works"
                 className="btn btn-secondary"
                 style={{ padding: '11px 22px', fontSize: '13.5px', textDecoration: 'none', background: 'var(--bg-surface-2)', color: 'var(--text-primary)', border: '1px solid var(--border-default)' }}
               >
-                Open Live Trading Terminal &rarr;
+                How it works &rarr;
               </Link>
               <Link
-                href="/academy/lesson-6"
+                href="/school-preview"
                 className="btn btn-ghost"
                 style={{ padding: '11px 18px', fontSize: '13.5px', color: 'var(--text-muted)' }}
               >
-                Proceed to Lesson 6 &rarr;
+                Preview curriculum &rarr;
               </Link>
             </div>
           </section>
@@ -672,7 +688,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
           )}
         </div>
 
-        {/* Broker Partnership Callout */}
+        {/* Affiliate disclosure */}
         <aside style={{
           marginTop: '36px',
           background: 'var(--bg-surface-1)',
@@ -686,7 +702,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
           gap: '14px'
         }}>
           <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', maxWidth: '520px' }}>
-            Practice these strategies in live spot market conditions with an official JustMarkets MT5 account. 100% non-custodial capital protection.
+            Velarion is an independent education and affiliate platform. JustMarkets provides brokerage services. Velarion may receive referral or trading-volume compensation if you use its partner link.
           </div>
           <a
             href="https://one.justmarkets.link/a/tohstb0d83"
@@ -695,7 +711,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
             className="btn btn-outline-gold"
             style={{ fontSize: '12px', padding: '6px 14px' }}
           >
-            Open MT5 Account &rarr;
+            Optional: visit JustMarkets &rarr;
           </a>
         </aside>
       </article>

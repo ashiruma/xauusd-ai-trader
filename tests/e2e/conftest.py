@@ -124,10 +124,16 @@ class FakeMT5Terminal:
         if not self.connected:
             return None
         return SimpleNamespace(
+            login=1200533810,
+            server="JustMarkets-Demo3",
+            trade_mode=0,  # 0 = DEMO
             balance=self.balance,
             equity=self.equity,
             margin_free=self.margin_free
         )
+
+    def history_deals_get(self, *args, **kwargs):
+        return []
 
     def order_send(self, request: Dict[str, Any]):
         self.orders.append(request)

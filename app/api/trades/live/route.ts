@@ -26,9 +26,9 @@ export async function GET(req: Request) {
     // Supabase fallback
   }
 
-  const masterSecret = process.env.ADMIN_MASTER_SECRET || '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
+  const masterSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
-  const hasAdmin = Boolean((adminToken && adminToken === masterSecret) || isStaffEmail);
+  const hasAdmin = Boolean((masterSecret && adminToken && adminToken === masterSecret) || isStaffEmail);
 
   // Server-side session verification: allow admin, Supabase authenticated user, or verified session
   if (!hasAdmin && !hasSupabaseAuth && (!session || !session.verified)) {
@@ -69,6 +69,20 @@ export async function GET(req: Request) {
 
   const { getTradingApiBase, getTradingApiHeaders } = await import('@/lib/tradingApi');
   const apiBase = getTradingApiBase(req);
+
+  if (!apiBase) {
+    return NextResponse.json({
+      connected: false,
+      status: 'DISCONNECTED',
+      broker: 'JustMarkets',
+      openPositions: [],
+      closedTrades: [],
+      activeSignals: [],
+      metrics: null,
+      message: 'Trading gateway unavailable: no active tunnel or gateway URL configured',
+    });
+  }
+
   const apiHeaders = getTradingApiHeaders();
 
   try {

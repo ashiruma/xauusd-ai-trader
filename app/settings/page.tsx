@@ -4,12 +4,11 @@ import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
 import MemberNav from '@/components/MemberNav';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 import SettingsClientPanel from '@/components/settings/SettingsClientPanel';
 
 export const metadata: Metadata = {
   title: 'Settings & Support | Velarion Member Portal',
-  description: 'Member settings, display preferences, partner verification desk, and non-custodial security disclosures.',
+  description: 'Member display preferences and Velarion account information.',
   robots: { index: false, follow: false },
 };
 
@@ -18,7 +17,7 @@ export default async function SettingsPage() {
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
-  const adminSecret = process.env.ADMIN_MASTER_SECRET || '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
+  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const isOwner = Boolean(
     (adminSecret && adminToken === adminSecret) ||
@@ -29,9 +28,8 @@ export default async function SettingsPage() {
     redirect('/login?redirect=/settings');
   }
 
-  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810') : 'UNLINKED');
   const userEmail = session?.email || (isOwner ? 'coordinator@velarion.internal' : 'trader@velarion.internal');
-  const isVerified = isOwner || Boolean(session?.verified);
+  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810') : 'UNLINKED');
 
   return (
     <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
@@ -50,7 +48,7 @@ export default async function SettingsPage() {
             Settings &amp; Support Desk
           </h1>
           <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', maxWidth: '680px', marginTop: '6px', lineHeight: 1.6 }}>
-            Manage platform preferences, check partner attribution status, and review non-custodial security policies.
+            Manage your display preferences and review the current platform status.
           </p>
         </div>
 
@@ -59,8 +57,8 @@ export default async function SettingsPage() {
           accountId={accountId}
           userEmail={userEmail}
           isOwner={isOwner}
-          isVerified={isVerified}
-          partnerCode={DEFAULT_PARTNER_CONFIG.primaryCode}
+          isVerified={Boolean(isOwner || session?.verified)}
+          partnerCode="tohstb0d83"
         />
       </main>
     </div>

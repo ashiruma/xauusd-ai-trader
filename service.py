@@ -792,6 +792,8 @@ class TradingCoordinator:
             "broker_connected": adapter.is_connected(),
             "mt5_algo_trading_allowed": mt5_trade_allowed,
             "account": acc,
+            "verified_account_mode": getattr(self.mt5_adapter, "get_verified_account_mode", lambda: "UNKNOWN")() if self.mt5_adapter else "UNKNOWN",
+            "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
             "open_positions": [p.model_dump(mode="json") for p in adapter.get_open_positions()],
             "performance": perf,
             "ai_provider": type(self.ai_analyst.provider).__name__,

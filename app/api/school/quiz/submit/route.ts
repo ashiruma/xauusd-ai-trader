@@ -77,7 +77,7 @@ export async function POST(request: Request) {
       // Supabase fallback
     }
 
-    const adminSecret = process.env.ADMIN_MASTER_SECRET || '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
+    const adminSecret = process.env.ADMIN_MASTER_SECRET;
     const adminToken = cookieStore.get('velarion_admin_token')?.value;
     const isOwner = Boolean((adminSecret && adminToken === adminSecret) || isAdmin);
     const isLinked = Boolean(isOwner || mt5AccountId || cookieStore.get('velarion_mt5_account')?.value);

@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
 import MemberNav from '@/components/MemberNav';
+import ConnectionPending from '@/components/ConnectionPending';
+import { RELEASE_POLICY } from '@/lib/release-policy';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -14,11 +16,15 @@ export const metadata: Metadata = {
 };
 
 export default async function ActivityPage() {
+  if (!RELEASE_POLICY.connected) {
+    return <ConnectionPending title="Broker activity is not available" />;
+  }
+
   const cookieStore = await cookies();
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
-  const adminSecret = process.env.ADMIN_MASTER_SECRET || '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
+  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const isOwner = Boolean(
     (adminSecret && adminToken === adminSecret) ||
@@ -41,22 +47,24 @@ export default async function ActivityPage() {
   try {
     const { getTradingApiBase, getTradingApiHeaders } = await import('@/lib/tradingApi');
     const apiBase = getTradingApiBase();
-    const apiHeaders = getTradingApiHeaders();
 
-    const [posRes, journalRes, accRes] = await Promise.all([
-      fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
-      fetch(`${apiBase}/api/journal?days=90&limit=100`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
-      fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
-    ]);
+    if (apiBase) {
+      const apiHeaders = getTradingApiHeaders();
 
-    const posData = posRes?.ok ? await posRes.json() : null;
-    const journalData = journalRes?.ok ? await journalRes.json() : [];
-    const accData = accRes?.ok ? await accRes.json() : null;
+      const [posRes, journalRes, accRes] = await Promise.all([
+        fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+        fetch(`${apiBase}/api/journal?days=90&limit=100`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+        fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders }).catch(() => null),
+      ]);
 
-    if (accData?.is_connected || posData?.is_connected) {
-      bridgeStatus = 'ONLINE';
-      isLiveBrokerConnection = true;
-    }
+      const posData = posRes?.ok ? await posRes.json() : null;
+      const journalData = journalRes?.ok ? await journalRes.json() : [];
+      const accData = accRes?.ok ? await accRes.json() : null;
+
+      if (accData?.is_connected || posData?.is_connected) {
+        bridgeStatus = 'ONLINE';
+        isLiveBrokerConnection = true;
+      }
 
     if (isOwner) {
       const rawPositions = Array.isArray(posData?.positions) ? posData.positions : [];
@@ -88,9 +96,10 @@ export default async function ActivityPage() {
         exitReason: t.exit_reason || 'Broker Fill'
       }));
     }
-  } catch {
-    // Defaults on network error
   }
+} catch {
+  // Defaults on network error
+}
 
   // Load automation audit trail
   let auditTrail: any[] = [];

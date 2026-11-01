@@ -10,6 +10,17 @@ export async function GET(req: NextRequest) {
   const apiBase = customTarget && customTarget.startsWith('https://')
     ? customTarget.replace(/\/$/, '')
     : getTradingApiBase(req);
+
+  if (!apiBase) {
+    return NextResponse.json({
+      configuredApiBase: null,
+      isReachable: false,
+      errorName: 'GatewayUnavailable',
+      errorMessage: 'Trading gateway unavailable: no active tunnel or gateway URL configured',
+      durationMs: 0,
+    }, { status: 503 });
+  }
+
   const headers = getTradingApiHeaders();
   const startTime = Date.now();
 

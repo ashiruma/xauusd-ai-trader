@@ -5,19 +5,25 @@ import { Metadata } from 'next';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
 import MemberNav from '@/components/MemberNav';
 import AutomationClientDesk from '@/components/automation/AutomationClientDesk';
+import ConnectionPending from '@/components/ConnectionPending';
+import { RELEASE_POLICY } from '@/lib/release-policy';
 
 export const metadata: Metadata = {
-  title: 'Automation Desk | Demo-First Strategy Management',
-  description: 'Manage automated quantitative trading under demo-first release boundary. Configurable risk ceilings, pause/stop controls, and audit trail.',
+  title: 'Trading Status | Velarion',
+  description: 'Automated trading is not available in the current Velarion release.',
   robots: { index: false, follow: false },
 };
 
 export default async function AutomationPage() {
+  if (!RELEASE_POLICY.automationEligible) {
+    return <ConnectionPending title="Automated trading is not available" />;
+  }
+
   const cookieStore = await cookies();
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
-  const adminSecret = process.env.ADMIN_MASTER_SECRET || '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
+  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const isOwner = Boolean(
     (adminSecret && adminToken === adminSecret) ||

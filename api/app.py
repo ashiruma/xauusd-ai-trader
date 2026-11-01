@@ -181,6 +181,10 @@ async def _vps_remote_heartbeat_loop():
 
             uptime = int(time.time() - start_time)
             tunnel_endpoint = get_current_tunnel_url()
+            verified_mode = "UNKNOWN"
+            if coordinator.mt5_adapter and hasattr(coordinator.mt5_adapter, "get_verified_account_mode"):
+                verified_mode = coordinator.mt5_adapter.get_verified_account_mode()
+
             payload_data = {
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "status": "ONLINE",
@@ -188,6 +192,8 @@ async def _vps_remote_heartbeat_loop():
                 "active_account": acc_id,
                 "server": server_name,
                 "trading_mode": settings.trading_mode.value if hasattr(settings.trading_mode, "value") else str(settings.trading_mode),
+                "verified_account_mode": verified_mode,
+                "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
                 "uptime_seconds": uptime,
                 "bridge_nonce": BRIDGE_INSTANCE_NONCE,
             }
@@ -223,20 +229,11 @@ async def lifespan(app: FastAPI):
     except RuntimeError:
         pass
 
-    vps_auto_live = os.getenv("VELARION_VPS_AUTO_LIVE", "").strip().lower() in ("1", "true", "yes")
-    emergency_active, _ = coordinator.risk_engine.is_emergency_stop_active()
-    if (vps_auto_live or settings.trading_mode == TradingMode.LIVE) and not emergency_active:
-        from execution.live_trader import live_trader
-        if coordinator.mt5_adapter and coordinator.mt5_adapter.connect():
-            settings.trading_mode = TradingMode.LIVE
-            settings.data_mode = DataMode.LIVE_MT5
-            coordinator.execution_adapter = coordinator.mt5_adapter
-            coordinator.sync_broker_closed_deals(bootstrap=True)
-            if not live_trader.is_running:
-                logger.info("Starting background LiveTrader via FastAPI lifespan...")
-                live_trader.start(background=True)
-        elif settings.trading_mode == TradingMode.LIVE and not live_trader.is_running:
-            live_trader.start(background=True)
+    # Unattended startup is strictly paper-only (fail-closed).
+    # Live execution requires explicit operator action via authenticated control API.
+    settings.trading_mode = TradingMode.PAPER
+    settings.data_mode = DataMode.PAPER_FEED
+    coordinator.execution_adapter = coordinator.paper_adapter
 
     if coordinator.latest_market_state is None:
         coordinator.prime_initial_state()
@@ -249,10 +246,9 @@ async def lifespan(app: FastAPI):
         await heartbeat_task
     except asyncio.CancelledError:
         pass
-    if settings.trading_mode == TradingMode.LIVE:
-        from execution.live_trader import live_trader
-        if live_trader.is_running:
-            live_trader.stop()
+    from execution.live_trader import live_trader
+    if live_trader.is_running:
+        live_trader.stop()
 
 
 app = FastAPI(
@@ -272,9 +268,6 @@ app = FastAPI(
 PUBLIC_GET_PATHS = {
     "/",
     "/api/status",
-    "/api/live/status",
-    "/api/account/info",
-    "/api/positions",
     "/api/trades/history",
     "/api/signals/latest",
     "/api/market/state",
@@ -286,7 +279,7 @@ PUBLIC_GET_PATHS = {
 
 
 def _configured_internal_key() -> Optional[str]:
-    return os.getenv("VELARION_INTERNAL_API_KEY") or os.getenv("TRADING_API_KEY") or os.getenv("ADMIN_MASTER_SECRET") or "0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7"
+    return os.getenv("VELARION_INTERNAL_API_KEY") or os.getenv("TRADING_API_KEY") or os.getenv("ADMIN_MASTER_SECRET")
 
 
 def _request_key_is_valid(headers) -> bool:
@@ -1391,6 +1384,39 @@ async def toggle_trading_mode(req: ToggleModeRequest):
                 "error": f"Failed to connect MetaTrader 5 terminal: {coordinator.mt5_adapter._last_error or 'MT5 terminal not running or logged in'}",
                 "mode": settings.trading_mode.value
             }
+
+        # Check emergency stop
+        emergency_active, emergency_reason = coordinator.risk_engine.is_emergency_stop_active()
+        if emergency_active:
+            return {
+                "success": False,
+                "error": f"Live execution switch refused: Emergency stop is active ({emergency_reason or 'Risk safety halt'}).",
+                "mode": settings.trading_mode.value
+            }
+
+        # Enforce expected account mode from broker metadata (Requirement 3)
+        actual_mode = coordinator.mt5_adapter.get_verified_account_mode() if hasattr(coordinator.mt5_adapter, "get_verified_account_mode") else "UNKNOWN"
+        expected_mode = getattr(settings, "expected_account_mode", "DEMO").upper()
+        if actual_mode == "UNKNOWN":
+            return {
+                "success": False,
+                "error": "Live execution switch refused: MT5 account trade mode could not be verified from broker metadata.",
+                "mode": settings.trading_mode.value,
+                "verified_account_mode": actual_mode,
+                "expected_account_mode": expected_mode,
+            }
+        if actual_mode != "REAL":
+            return {
+                "success": False,
+                "error": (
+                    f"Live execution switch refused: broker metadata reports account mode '{actual_mode}', "
+                    f"which does not permit live capital execution (requires verified 'REAL' account, expected: '{expected_mode}')."
+                ),
+                "mode": settings.trading_mode.value,
+                "verified_account_mode": actual_mode,
+                "expected_account_mode": expected_mode,
+            }
+
         settings.trading_mode = TradingMode.LIVE
         settings.data_mode = DataMode.LIVE_MT5
         coordinator.execution_adapter = coordinator.mt5_adapter
@@ -1716,6 +1742,7 @@ async def get_live_status():
                 logger.debug(f"Account info fetch error: {e}")
 
     tunnel_val = get_current_tunnel_url()
+    verified_mode = coordinator.mt5_adapter.get_verified_account_mode() if (coordinator.mt5_adapter and hasattr(coordinator.mt5_adapter, "get_verified_account_mode")) else "UNKNOWN"
     return {
         "running": live_trader.is_running,
         "trading_mode": settings.trading_mode.value,
@@ -1723,6 +1750,8 @@ async def get_live_status():
         "algo_trading_allowed": trade_allowed,
         "symbol": symbol_str,
         "account": acc_info,
+        "verified_account_mode": verified_mode,
+        "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
         "bridge_nonce": BRIDGE_INSTANCE_NONCE,
         "tunnel_url": tunnel_val.strip().rstrip("/") if (tunnel_val and tunnel_val.strip()) else None,
     }
@@ -1755,13 +1784,23 @@ async def get_algo_trading_status():
 @app.post("/api/live/start", dependencies=[Depends(verify_internal_api_key)])
 async def start_live_trading():
     from execution.live_trader import live_trader
+    if settings.trading_mode == TradingMode.LIVE:
+        actual_mode = coordinator.mt5_adapter.get_verified_account_mode() if (coordinator.mt5_adapter and hasattr(coordinator.mt5_adapter, "get_verified_account_mode")) else "UNKNOWN"
+        expected_mode = getattr(settings, "expected_account_mode", "DEMO").upper()
+        if actual_mode != "REAL":
+            raise HTTPException(
+                status_code=400,
+                detail=f"Live order execution refused: broker metadata reports account mode '{actual_mode}', but LIVE mode requires verified 'REAL' account (expected: '{expected_mode}')."
+            )
     started = live_trader.start(background=True)
     return {
         "success": started,
         "running": live_trader.is_running,
         "trading_mode": settings.trading_mode.value,
-        "symbol": coordinator.mt5_adapter._symbol,
-        "algo_trading_allowed": coordinator.mt5_adapter.is_trade_allowed()
+        "symbol": coordinator.mt5_adapter._symbol if coordinator.mt5_adapter else "XAUUSD",
+        "algo_trading_allowed": coordinator.mt5_adapter.is_trade_allowed() if coordinator.mt5_adapter else False,
+        "verified_account_mode": coordinator.mt5_adapter.get_verified_account_mode() if (coordinator.mt5_adapter and hasattr(coordinator.mt5_adapter, "get_verified_account_mode")) else "UNKNOWN",
+        "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
     }
 
 

@@ -22,7 +22,7 @@ export async function GET() {
   }
 
   // Check admin status
-  const masterSecret = process.env.ADMIN_MASTER_SECRET || '0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7';
+  const masterSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   let isAdmin = Boolean(masterSecret && adminToken === masterSecret);
 

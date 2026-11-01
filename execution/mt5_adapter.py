@@ -11,7 +11,7 @@ import time
 from typing import Dict, List, Optional, Any
 import uuid
 
-from config.settings import settings
+from config.settings import settings, TradingMode
 from data.models import Order, Position, TradeRecord, OrderSide, OrderStatus
 from execution.base import BaseExecutionAdapter
 from execution.order_validator import OrderValidator
@@ -212,13 +212,49 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             self._connected = False
             return False
 
+    def get_verified_account_mode(self) -> str:
+        """
+        Verify the broker-provided MT5 account mode directly from account metadata.
+        Does not infer demo/live status solely from server-name strings.
+        Returns: 'DEMO' | 'REAL' | 'CONTEST' | 'UNKNOWN'
+        """
+        if not self.is_connected() or not MT5_AVAILABLE:
+            return "UNKNOWN"
+        try:
+            acc = mt5.account_info()
+            if acc is None:
+                return "UNKNOWN"
+            mode = getattr(acc, "trade_mode", None)
+            if mode == 0:
+                return "DEMO"
+            elif mode == 1:
+                return "CONTEST"
+            elif mode == 2:
+                return "REAL"
+            return "UNKNOWN"
+        except Exception as e:
+            logger.debug(f"Error checking MT5 account trade mode: {e}")
+            return "UNKNOWN"
+
     def get_account_info(self) -> Dict[str, Any]:
         if not self.is_connected():
-            return {"balance": 0.0, "equity": 0.0, "margin_free": 0.0}
+            return {
+                "balance": 0.0,
+                "equity": 0.0,
+                "margin_free": 0.0,
+                "verified_account_mode": "UNKNOWN",
+                "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
+            }
 
         acc = mt5.account_info()
         if acc is None:
-            return {"balance": 0.0, "equity": 0.0, "margin_free": 0.0}
+            return {
+                "balance": 0.0,
+                "equity": 0.0,
+                "margin_free": 0.0,
+                "verified_account_mode": "UNKNOWN",
+                "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
+            }
         return {
             "balance": round(float(getattr(acc, "balance", 0.0)), 2),
             "equity": round(float(getattr(acc, "equity", 0.0)), 2),
@@ -227,7 +263,10 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             "server": getattr(acc, "server", None),
             "company": getattr(acc, "company", "Just Global Markets Ltd."),
             "leverage": getattr(acc, "leverage", 3000),
-            "currency": getattr(acc, "currency", "USD")
+            "currency": getattr(acc, "currency", "USD"),
+            "trade_mode": getattr(acc, "trade_mode", None),
+            "verified_account_mode": self.get_verified_account_mode(),
+            "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
         }
 
     def get_quote(self, symbol: Optional[str] = None) -> Dict[str, Any]:
@@ -328,6 +367,31 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             order.status = OrderStatus.REJECTED
             order.error_message = "Automated trading is disabled in MT5 terminal. Please toggle 'Algo Trading' (Ctrl+E) in MT5 toolbar."
             logger.warning(f"MT5 order rejected: {order.error_message}")
+            db.record_order(order)
+            return order
+
+        # Enforce expected MT5 account type (Requirement 3)
+        actual_account_mode = self.get_verified_account_mode()
+        expected_account_mode = getattr(settings, "expected_account_mode", "DEMO").upper()
+        required_broker_mode = "REAL" if expected_account_mode in ("LIVE", "REAL") else "DEMO"
+
+        if actual_account_mode == "UNKNOWN":
+            order.status = OrderStatus.REJECTED
+            order.error_message = (
+                f"Order refused: broker account trade mode could not be verified from metadata "
+                f"(expected: {expected_account_mode})."
+            )
+            logger.error(order.error_message)
+            db.record_order(order)
+            return order
+
+        if actual_account_mode != required_broker_mode:
+            order.status = OrderStatus.REJECTED
+            order.error_message = (
+                f"Order refused: broker account mode '{actual_account_mode}' does not match "
+                f"configured expectation '{expected_account_mode}'."
+            )
+            logger.error(order.error_message)
             db.record_order(order)
             return order
 

@@ -17,6 +17,13 @@ export async function POST(
   const { ticket } = await params;
   const apiBase = getTradingApiBase(req);
 
+  if (!apiBase) {
+    return NextResponse.json(
+      { success: false, error: 'Trading gateway unavailable: no active tunnel or gateway URL configured.' },
+      { status: 503 }
+    );
+  }
+
   try {
     const res = await fetch(`${apiBase}/api/positions/close/${ticket}`, {
       method: 'POST',

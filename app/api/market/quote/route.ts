@@ -94,44 +94,46 @@ export async function GET(req: Request) {
   }
 
   // 1. Check if MetaTrader 5 VPS has a live verified broker tick (JustMarkets Live)
-  try {
-    const res = await fetch(`${apiBase}/api/market/quote`, {
-      cache: 'no-store',
-      headers: getTradingApiHeaders(),
-      signal: AbortSignal.timeout(2500),
-    });
+  if (apiBase) {
+    try {
+      const res = await fetch(`${apiBase}/api/market/quote`, {
+        cache: 'no-store',
+        headers: getTradingApiHeaders(),
+        signal: AbortSignal.timeout(2500),
+      });
 
-    if (res.ok) {
-      const data = await res.json();
-      const isMockSeed = data.bid === 4143.93 || Math.abs(Number(data.current_price) - 4144.06) < 1.0;
-      const isRealMt5 = Boolean(data.is_connected && data.broker === 'JustMarkets MT5' && data.server && data.login && !isMockSeed);
+      if (res.ok) {
+        const data = await res.json();
+        const isMockSeed = data.bid === 4143.93 || Math.abs(Number(data.current_price) - 4144.06) < 1.0;
+        const isRealMt5 = Boolean(data.is_connected && data.broker === 'JustMarkets MT5' && data.server && data.login && !isMockSeed);
 
-      if (isRealMt5 && typeof data.current_price === 'number' && data.current_price > 0) {
-        const spreadPips = data.spread_pips ?? (data.bid && data.ask ? Number(((data.ask - data.bid) * 10).toFixed(1)) : 2.6);
-        const quote: LiveQuote = {
-          symbol: data.symbol || 'XAUUSD.m',
-          price: Number(data.current_price.toFixed(2)),
-          bid: Number(data.bid.toFixed(2)),
-          ask: Number(data.ask.toFixed(2)),
-          spread: `${spreadPips > 0 ? spreadPips : 2.6} PIPS`,
-          spreadPips,
-          delta: '+0.00',
-          changePercent: 0,
-          timestamp: now,
-          lastUpdated: data.timestamp || now,
-          source: 'JUSTMARKETS_MT5_DIRECT',
-          status: 'ONLINE',
-          isConnected: true,
-        };
+        if (isRealMt5 && typeof data.current_price === 'number' && data.current_price > 0) {
+          const spreadPips = data.spread_pips ?? (data.bid && data.ask ? Number(((data.ask - data.bid) * 10).toFixed(1)) : 2.6);
+          const quote: LiveQuote = {
+            symbol: data.symbol || 'XAUUSD.m',
+            price: Number(data.current_price.toFixed(2)),
+            bid: Number(data.bid.toFixed(2)),
+            ask: Number(data.ask.toFixed(2)),
+            spread: `${spreadPips > 0 ? spreadPips : 2.6} PIPS`,
+            spreadPips,
+            delta: '+0.00',
+            changePercent: 0,
+            timestamp: now,
+            lastUpdated: data.timestamp || now,
+            source: 'JUSTMARKETS_MT5_DIRECT',
+            status: 'ONLINE',
+            isConnected: true,
+          };
 
-        cachedQuote = quote;
-        cachedApiBase = apiBase;
-        lastFetchTime = now;
-        return NextResponse.json(quote);
+          cachedQuote = quote;
+          cachedApiBase = apiBase;
+          lastFetchTime = now;
+          return NextResponse.json(quote);
+        }
       }
+    } catch {
+      // MT5 terminal offline or between trading sessions
     }
-  } catch {
-    // MT5 terminal offline or between trading sessions
   }
 
   // 2. Fetch real-time live market quote directly from TradingView institutional CFD feed

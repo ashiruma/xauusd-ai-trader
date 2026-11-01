@@ -7,6 +7,18 @@ export const revalidate = 0;
 export async function GET(req: Request) {
   const apiBase = getTradingApiBase(req);
 
+  if (!apiBase) {
+    return NextResponse.json({
+      running: false,
+      trading_mode: 'PAPER',
+      mt5_connected: false,
+      is_connected: false,
+      status: 'DISCONNECTED',
+      message: 'Trading gateway unavailable: no active tunnel or gateway URL configured',
+      apiBase: null,
+    });
+  }
+
   try {
     const res = await fetch(`${apiBase}/api/live/status`, {
       cache: 'no-store',

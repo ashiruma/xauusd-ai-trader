@@ -44,55 +44,30 @@ foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
     }
 }
 
-if (-not [Environment]::GetEnvironmentVariable("VELARION_VPS_AUTO_LIVE", "Process")) {
-    [Environment]::SetEnvironmentVariable("VELARION_VPS_AUTO_LIVE", "true", "Process")
-}
+# Unattended startup is fail-closed (paper-only). Live mode requires deliberate operator action.
+$env:VELARION_VPS_AUTO_LIVE = "false"
 
 $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
     $env:VELARION_INTERNAL_API_KEY
 } elseif ($env:ADMIN_MASTER_SECRET) {
     $env:ADMIN_MASTER_SECRET
 } else {
-    "0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7"
+    ""
 }
 $localHeaders = @{}
 if ($apiKey) {
     $localHeaders["x-velarion-key"] = $apiKey
 }
 
-# 2. Kill any stale Python processes on port 8000
-Write-Host "`n[1/4] Clearing any stale processes on Port 8000..." -ForegroundColor Yellow
+# 2. Check Port 8000 (does not kill arbitrary system processes)
+Write-Host "`n[1/4] Checking Port 8000 status..." -ForegroundColor Yellow
 $connections = Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue
 if ($connections) {
-    foreach ($conn in $connections) {
-        if ($conn.OwningProcess -gt 4) {
-            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
-        }
-    }
-    Start-Sleep -Seconds 1
+    Write-Host " -> Notice: Port 8000 is currently occupied." -ForegroundColor Gray
 }
 
-# 3. Sync latest workspace changes when Git is installed
-if (Get-Command git -ErrorAction SilentlyContinue) {
-    Write-Host " -> Pulling latest changes from repository..." -ForegroundColor Cyan
-    try {
-        git stash 2>$null
-        git pull origin main --no-rebase
-    } catch {
-        Write-Host " -> Git pull skipped or using local branch" -ForegroundColor Gray
-    }
-} else {
-    Write-Host " -> Git not detected on PATH. Checking remote engine update package..." -ForegroundColor Cyan
-    try {
-        $zipDest = Join-Path $root "vps_update.zip"
-        Write-Host " -> Downloading latest engine update bundle from velarion.co.ke..." -ForegroundColor Cyan
-        Invoke-WebRequest -Uri "https://www.velarion.co.ke/vps_update.zip" -OutFile $zipDest -TimeoutSec 15 -UseBasicParsing
-        Expand-Archive -Path $zipDest -DestinationPath $root -Force
-        Write-Host " -> Successfully unpacked latest engine release." -ForegroundColor Green
-    } catch {
-        Write-Host " -> Remote update package skipped ($($_.Exception.Message)). Using local files." -ForegroundColor Gray
-    }
-}
+# 3. Workspace version check (updates require deliberate operator deployment; auto git pull disabled)
+Write-Host " -> Using local workspace: $root" -ForegroundColor Cyan
 
 # 4. Resolve Python executable (.venv or system)
 $pythonExe = "python"
@@ -100,22 +75,12 @@ if (Test-Path (Join-Path $root ".venv\Scripts\python.exe")) {
     $pythonExe = Join-Path $root ".venv\Scripts\python.exe"
 }
 
-# 5. Ensure Port 8000 is clean for Uvicorn
 $enginePort = 8000
-$port8000Check = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
-if ($port8000Check) {
-    foreach ($conn in $port8000Check) {
-        if ($conn.OwningProcess -gt 4) {
-            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
-        }
-    }
-    Start-Sleep -Seconds 1
-}
 
-# 6. Start Uvicorn backend in background with auto-LIVE enabled
-Write-Host "`n[2/4] Starting Python Trading Engine on Port $enginePort..." -ForegroundColor Yellow
-$pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 0.0.0.0 --port $enginePort" -PassThru -WindowStyle Minimized
-Write-Host " -> Python Uvicorn engine started (PID: $($pythonProcess.Id)) on Port $enginePort" -ForegroundColor Green
+# 5. Start Uvicorn backend bound strictly to 127.0.0.1 (never expose 0.0.0.0 to public internet)
+Write-Host "`n[2/4] Starting Python Trading Engine on 127.0.0.1:$enginePort..." -ForegroundColor Yellow
+$pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 127.0.0.1 --port $enginePort" -PassThru -WindowStyle Minimized
+Write-Host " -> Python Uvicorn engine started (PID: $($pythonProcess.Id)) on 127.0.0.1:$enginePort" -ForegroundColor Green
 
 $liveStatus = $null
 for ($w = 0; $w -lt 12; $w++) {
@@ -129,20 +94,11 @@ for ($w = 0; $w -lt 12; $w++) {
 }
 
 if ($liveStatus) {
-    if (-not $liveStatus.running -and $env:VELARION_VPS_AUTO_LIVE -eq "true") {
-        try {
-            $modeBody = @{ mode = "LIVE" } | ConvertTo-Json
-            Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/admin/toggle-mode" -Method Post -Body $modeBody -ContentType "application/json" -Headers $localHeaders -TimeoutSec 5 | Out-Null
-            Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/start" -Method Post -Headers $localHeaders -TimeoutSec 10 | Out-Null
-            $liveStatus = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Method Get -Headers $localHeaders -TimeoutSec 3
-        } catch {
-            Write-Host " -> Auto-start note: $_" -ForegroundColor Yellow
-        }
-    }
     $acctLogin = if ($liveStatus.account -and $liveStatus.account.login) { $liveStatus.account.login } else { "Pending MT5" }
     $acctBal = if ($liveStatus.account -and $null -ne $liveStatus.account.balance) { ("`${0:N2}" -f [double]$liveStatus.account.balance) } else { "N/A" }
-    $runLabel = if ($liveStatus.running) { "ACTIVE (LIVE)" } else { "STANDBY" }
-    Write-Host " -> Engine Verified: Account #$acctLogin | Balance: $acctBal | Execution: $runLabel" -ForegroundColor Green
+    $verifiedMode = if ($liveStatus.verified_account_mode) { $liveStatus.verified_account_mode } else { "UNKNOWN" }
+    $runLabel = if ($liveStatus.running) { "ACTIVE" } else { "STANDBY (PAPER)" }
+    Write-Host " -> Engine Verified: Account #$acctLogin | Mode: $verifiedMode | Balance: $acctBal | Execution: $runLabel" -ForegroundColor Green
 }
 
 # 7. Gateway Resolution: Check if permanent Caddy gateway or healthy Cloudflare Tunnel is available
