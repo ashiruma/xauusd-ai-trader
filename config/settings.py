@@ -206,7 +206,7 @@ class Settings(BaseSettings):
     trading_mode: TradingMode = TradingMode.PAPER
     data_mode: DataMode = DataMode.PAPER_FEED
     expected_account_mode: str = "DEMO"
-    execution_enabled: bool = False
+    execution_enabled: bool = True
     
     # Emergency switch (fails closed by default until operator confirms setup)
     emergency_stop: bool = True

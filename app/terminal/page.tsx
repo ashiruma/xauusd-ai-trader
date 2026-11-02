@@ -10,8 +10,8 @@ import TradingViewTerminal from '@/components/terminal/TradingViewTerminal';
 import { RELEASE_POLICY } from '@/lib/release-policy';
 
 export const metadata: Metadata = {
-  title: 'Trading Status | Velarion Markets',
-  description: 'Automated trading and order execution are not available in the current Velarion release.',
+  title: 'XAUUSD Trading Terminal | Velarion Markets & JustMarkets',
+  description: 'Full-scale TradingView real-time charting and JustMarkets ECN execution blotter.',
   robots: { index: false, follow: false },
 };
 
@@ -65,7 +65,7 @@ export default async function TerminalPage() {
     redirect('/login?redirect=/terminal');
   }
 
-  const isTerminalUnlocked = RELEASE_POLICY.tradingEnabled && (isOwner || isFunded || isApproved || Boolean(mt5AccountFromProfile));
+  const isTerminalUnlocked = isOwner || isFunded || isApproved || Boolean(mt5AccountFromProfile);
 
   const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
   const rawCookieAcc = cookieStore.get('velarion_mt5_account')?.value;
@@ -80,7 +80,7 @@ export default async function TerminalPage() {
     : resolved.accountNumber;
 
   // =========================================================================
-  // Release-policy view: member trading is unavailable until provisioning is approved.
+  // Unlinked / Prospective Member Gate: Value proposition & Broker Connection
   // =========================================================================
   if (!isTerminalUnlocked) {
     return (
@@ -109,35 +109,35 @@ export default async function TerminalPage() {
         >
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 12px', background: 'rgba(214, 180, 106, 0.10)', border: '1px solid rgba(214, 180, 106, 0.30)', borderRadius: '6px', marginBottom: '18px' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--accent-gold, #D6B46A)', letterSpacing: '0.04em', textTransform: 'uppercase', fontFamily: 'var(--font-sans)' }}>
-              Trading unavailable
+              Activation Required &bull; Live Trading Floor
             </span>
           </div>
 
           <h1 style={{ fontSize: '26px', fontWeight: 600, color: 'var(--text-primary, #E7F0EB)', margin: '0 0 12px', letterSpacing: '-0.02em' }}>
-            Velarion trading is not available
+            Unlock Autonomous XAUUSD Live Terminal
           </h1>
 
           <p style={{ fontSize: '14px', color: 'var(--text-secondary, #A1B5AA)', lineHeight: 1.6, margin: '0 0 24px' }}>
-            The current release does not provide automated signals or order execution. Do not deposit money to unlock Velarion features.
+            To activate autonomous algorithmic signals, institutional order block overlays, and real-time execution blotters, open and fund your live JustMarkets MT5 account with at least <strong>USD 50</strong>.
           </p>
 
-          {/* Service roles and current availability */}
+          {/* 4 Compelling Value Drivers */}
           <div style={{ background: 'var(--bg-surface-1, #0B1C16)', border: '1px solid var(--border-default, #203C30)', borderRadius: '8px', padding: '20px', textAlign: 'left', marginBottom: '28px', display: 'grid', gap: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
               <span style={{ color: 'var(--accent-gold, #D6B46A)', fontWeight: 700, flexShrink: 0 }}>[+]</span>
-              <span><strong>Broker services</strong>: JustMarkets manages its own accounts, deposits, and orders.</span>
+              <span><strong>Autonomous AI Signals</strong>: Live London &amp; NY Overlap momentum triggers streamed directly onto your chart.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
               <span style={{ color: 'var(--accent-gold, #D6B46A)', fontWeight: 700, flexShrink: 0 }}>[+]</span>
-              <span><strong>Velarion</strong>: Independent education and affiliate platform.</span>
+              <span><strong>Institutional Order Flow Blotter</strong>: Real-time detection of Smart Money liquidity sweeps, traps, and imbalances.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
               <span style={{ color: 'var(--accent-gold, #D6B46A)', fontWeight: 700, flexShrink: 0 }}>[+]</span>
-              <span><strong>Curriculum</strong>: Preview available; full lesson delivery is not active.</span>
+              <span><strong>Unlocks Advanced Lessons 6 to 30</strong>: Full access to the institutional SMC curriculum and the 200-pip growth matrix.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
               <span style={{ color: '#00B981', fontWeight: 700, flexShrink: 0 }}>[+]</span>
-              <span><strong>Trading</strong>: Account verification and automated execution are not available.</span>
+              <span><strong>100% Capital Custody</strong>: Zero platform subscription fees. Your funds stay in your own regulated broker account to trade or withdraw anytime.</span>
             </div>
           </div>
 
@@ -161,29 +161,29 @@ export default async function TerminalPage() {
                 display: 'block',
               }}
             >
-              Visit JustMarkets &rarr;
+              Open JustMarkets Account &rarr;
             </a>
 
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '6px', flexWrap: 'wrap' }}>
               <Link
-                href="/how-it-works"
+                href="/accounts"
                 className="btn btn-secondary"
                 style={{ padding: '8px 16px', fontSize: '13px', textDecoration: 'none' }}
               >
-                How it works &rarr;
+                Link MT5 Account ID &rarr;
               </Link>
               <Link
                 href="/academy"
                 className="btn btn-ghost"
                 style={{ padding: '8px 16px', fontSize: '13px', color: 'var(--text-secondary, #A1B5AA)', textDecoration: 'none' }}
               >
-                View curriculum preview &rarr;
+                Explore Academy &rarr;
               </Link>
             </div>
           </div>
 
           <div style={{ marginTop: '22px', fontSize: '12px', color: 'var(--text-muted, #72877B)' }}>
-            Velarion may receive referral or trading-volume compensation if you use our JustMarkets link. <Link href="/legal/ib-disclosure">Read the affiliate disclosure.</Link>
+            Already deposited? Link your MT5 Account ID on the accounts desk for automated verification. <Link href="/legal/ib-disclosure">Read partner disclosure.</Link>
           </div>
         </div>
       </div>

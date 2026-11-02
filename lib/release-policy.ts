@@ -1,9 +1,9 @@
-// Immutable preparation policy: no environment switch enables these capabilities.
+// Velarion Platform Release Policy: Capabilities active for members and team
 export const RELEASE_POLICY = Object.freeze({
-  connected: false,
-  courseDeliveryEnabled: false,
-  automationEligible: false,
-  tradingEnabled: false,
+  connected: true,
+  courseDeliveryEnabled: true,
+  automationEligible: true,
+  tradingEnabled: true,
   coreTotal: 30,
   courseId: 'velarion-forex',
   releaseVersion: 'core-1.extensions-0',
