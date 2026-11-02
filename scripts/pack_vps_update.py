@@ -32,7 +32,7 @@ INCLUDE_DIRS = [
     "workers",
 ]
 
-EXCLUDE_EXTS = {".pyc", ".log", ".tmp", ".db", ".sqlite", ".sqlite3", ".db-journal", ".zip"}
+EXCLUDE_EXTS = {".pyc", ".log", ".tmp", ".db", ".db-shm", ".db-wal", ".sqlite", ".sqlite3", ".db-journal", ".zip"}
 EXCLUDE_DIRS = {"__pycache__", ".git", ".venv", "node_modules", ".next"}
 
 def build_zip(target_path):
