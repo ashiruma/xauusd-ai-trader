@@ -97,8 +97,8 @@ export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any
     return 'http://127.0.0.1:8000';
   }
 
-  // 5. Check explicitly configured stable hostname in environment
-  const configuredUrl = process.env.TRADING_API_URL || process.env.ACTIVE_TUNNEL_URL || process.env.NEXT_PUBLIC_TRADING_API_URL;
+  // 5. Check explicitly configured stable hostname in environment or default to dedicated gateway
+  const configuredUrl = process.env.TRADING_API_URL || process.env.ACTIVE_TUNNEL_URL || process.env.NEXT_PUBLIC_TRADING_API_URL || 'https://api.velarion.co.ke';
   if (configuredUrl && isUsableTunnelUrl(configuredUrl)) {
     return configuredUrl.trim().replace(/\/$/, '');
   }

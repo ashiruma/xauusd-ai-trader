@@ -67,7 +67,7 @@ def get_current_tunnel_url() -> Optional[str]:
                 return _CURRENT_ACTIVE_TUNNEL
     except Exception:
         pass
-    return None
+    return "https://api.velarion.co.ke"
 
 
 def set_current_tunnel_url(url: str):
@@ -231,11 +231,29 @@ async def lifespan(app: FastAPI):
     except RuntimeError:
         pass
 
-    # Unattended startup is strictly paper-only (fail-closed).
-    # Live execution requires explicit operator action via authenticated control API.
-    settings.trading_mode = TradingMode.PAPER
-    settings.data_mode = DataMode.PAPER_FEED
-    coordinator.execution_adapter = coordinator.paper_adapter
+    env_live = (
+        os.environ.get("TRADING_MODE", "").upper() == "LIVE" or
+        os.environ.get("VELARION_VPS_AUTO_LIVE", "").lower() in ("true", "1") or
+        settings.trading_mode == TradingMode.LIVE
+    )
+
+    if env_live:
+        logger.info("[STARTUP] LIVE trading mode requested. Connecting to MT5...")
+        settings.trading_mode = TradingMode.LIVE
+        settings.data_mode = DataMode.LIVE_MT5
+        coordinator.execution_adapter = coordinator.mt5_adapter
+        coordinator.mt5_adapter.connect()
+        try:
+            from execution.live_trader import live_trader
+            if not live_trader.is_running:
+                live_trader.start(background=True)
+                logger.info("[STARTUP] Live trading background loop active.")
+        except Exception as e:
+            logger.error(f"[STARTUP] Could not start live trader: {e}")
+    else:
+        settings.trading_mode = TradingMode.PAPER
+        settings.data_mode = DataMode.PAPER_FEED
+        coordinator.execution_adapter = coordinator.paper_adapter
 
     if coordinator.latest_market_state is None:
         coordinator.prime_initial_state()

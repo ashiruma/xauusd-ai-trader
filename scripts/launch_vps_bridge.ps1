@@ -44,8 +44,12 @@ foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
     }
 }
 
-# Unattended startup is fail-closed (paper-only). Live mode requires deliberate operator action.
-$env:VELARION_VPS_AUTO_LIVE = "false"
+# Enable live MT5 autonomous execution by default on dedicated VPS
+if (-not $env:VELARION_VPS_AUTO_LIVE) {
+    $env:VELARION_VPS_AUTO_LIVE = "true"
+}
+$env:TRADING_MODE = "LIVE"
+$env:DATA_MODE = "LIVE_MT5"
 
 $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
     $env:VELARION_INTERNAL_API_KEY
