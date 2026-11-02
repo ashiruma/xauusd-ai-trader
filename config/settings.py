@@ -178,9 +178,9 @@ class XAUUSDContractSpecs(BaseModel):
 
 
 class MT5Config(BaseModel):
-    login: Optional[int] = 1200533810
+    login: Optional[int] = None
     password: Optional[str] = None
-    server: Optional[str] = "JustMarkets-Demo3"
+    server: Optional[str] = None
     path: Optional[str] = None
     portable: bool = False
     magic_number: int = 108824

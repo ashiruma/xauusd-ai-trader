@@ -143,7 +143,7 @@ if ($liveStatus) {
     } elseif ($liveStatus.active_account) {
         $liveStatus.active_account
     } else {
-        "1200533810"
+        "Auto-Detecting"
     }
     $rawBal = if ($liveStatus.account -and $null -ne $liveStatus.account.balance) { $liveStatus.account.balance } else { 0.0 }
     $acctBal = ("`${0:N2}" -f [double]$rawBal)
@@ -233,7 +233,10 @@ Write-Host "`nRegistering dedicated gateway with velarion.co.ke..." -ForegroundC
 try {
     $regHeaders = @{}
     if ($apiKey) { $regHeaders["x-velarion-key"] = $apiKey }
-    $bodyObj = @{ tunnelUrl = $tunnelUrl }
+    $bodyObj = @{
+        tunnelUrl = $tunnelUrl
+        accountLogin = "$acctLogin"
+    }
     if ($nonce) { $bodyObj["bridgeNonce"] = $nonce }
     $body = $bodyObj | ConvertTo-Json
     $response = Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $body -ContentType "application/json" -Headers $regHeaders -TimeoutSec 10

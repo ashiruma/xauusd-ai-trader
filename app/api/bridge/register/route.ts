@@ -120,10 +120,12 @@ export async function POST(req: NextRequest) {
     // Direct registration for platform dedicated replica or active Cloudflare tunnel
     if (cleanUrl === 'https://api.velarion.co.ke' || ALLOWED_GATEWAY_REGEX.test(cleanUrl)) {
       updateActiveTunnelUrl(cleanUrl);
+      const activeAcct = (body.accountLogin || body.activeAccount || 'CONNECTED').toString();
+      const srvName = (body.serverName || body.server || 'JustMarkets').toString();
       recordVpsHeartbeat({
         mt5_connected: true,
-        active_account: '1200533810',
-        server: 'JustMarkets-Demo3',
+        active_account: activeAcct,
+        server: srvName,
         trading_mode: 'LIVE',
         tunnel_url: cleanUrl,
       });

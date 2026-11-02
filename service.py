@@ -121,7 +121,7 @@ class TradingCoordinator:
         try:
             deals = self.mt5_adapter.get_closed_deals(days=2)
             acc_info = self.mt5_adapter.get_account_info()
-            primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "1200533810").strip()
+            primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
             cur_equity = float(acc_info.get("equity") or 100.0)
             cur_balance = float(acc_info.get("balance") or cur_equity)
 
@@ -578,7 +578,7 @@ class TradingCoordinator:
 
         if self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
             acc_info = adapter.get_account_info()
-            primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "1200533810").strip()
+            primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
             equity = acc_info.get("equity") or 50.0
             req_entry = self.latest_fused_signal.entry
             raw_sl = self.latest_fused_signal.stop_loss
