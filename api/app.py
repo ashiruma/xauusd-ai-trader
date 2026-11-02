@@ -7,6 +7,8 @@ Positions, Auditable Journal, and Dashboard.
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+import csv
+import io
 import json
 import logging
 import os
@@ -17,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Body, WebSocket, WebSocketDisconnect, Request, Depends
+from fastapi import FastAPI, HTTPException, Body, WebSocket, WebSocketDisconnect, Request, Depends, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -1943,6 +1945,185 @@ async def get_performance():
     from data.models import TradeRecord
     typed = [TradeRecord.model_validate(t) for t in trades]
     return PerformanceEngine.compute_metrics(typed, initial_capital=100000.0)
+
+
+@app.get("/api/reports/client-daily")
+async def get_client_daily_report(date: Optional[str] = None, format: str = "json"):
+    """
+    Client Daily Performance Statement & Pip Compounding Telemetry.
+    Computes itemized daily trades, realized pips ($0.10 price movement per pip on XAUUSD),
+    gross/net P&L, starting/ending equity, and +200 pips daily profit lock status.
+    Supports ?format=json and ?format=csv.
+    """
+    now_utc = datetime.now(timezone.utc)
+    report_date = date.strip() if date else now_utc.strftime("%Y-%m-%d")
+
+    # 1. Gather account details from MT5 if available or config
+    login = 1200533810
+    server = "JustMarkets-Demo3"
+    currency = "USD"
+    starting_equity = 50.00
+    ending_equity = 50.00
+
+    if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
+        acc = coordinator.mt5_adapter.get_account_info()
+        login = int(acc.get("login") or login)
+        server = str(acc.get("server") or server)
+        currency = str(acc.get("currency") or currency)
+        ending_equity = float(acc.get("equity") or ending_equity)
+
+    if coordinator.risk_engine:
+        risk_start = getattr(coordinator.risk_engine, "daily_starting_equity", None)
+        if risk_start and risk_start > 0:
+            starting_equity = float(risk_start)
+        elif ending_equity > 0:
+            starting_equity = ending_equity
+
+    # 2. Gather closed trades for the target date
+    db_trades = db.get_trades_by_date(report_date)
+    trades_list = []
+
+    if not db_trades and coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
+        deals = coordinator.mt5_adapter.get_closed_deals(days=7)
+        for d in deals:
+            exit_time_str = str(d.get("exit_time") or "")
+            if exit_time_str.startswith(report_date):
+                trades_list.append(d)
+    else:
+        trades_list = db_trades
+
+    # 3. Calculate itemized trade pips and aggregates
+    formatted_trades = []
+    total_pips = 0.0
+    gross_profit = 0.0
+    gross_loss = 0.0
+    winning_count = 0
+    losing_count = 0
+
+    for t in trades_list:
+        ticket = int(t.get("ticket") or 0)
+        trade_id = str(t.get("trade_id") or f"TRD_{ticket}")
+        symbol = str(t.get("symbol") or "XAUUSD.m")
+        side = str(t.get("side") or "").upper()
+        lots = float(t.get("lots") or 0.01)
+        entry_price = float(t.get("entry_price") or 0.0)
+        exit_price = float(t.get("exit_price") or 0.0)
+        pnl = float(t.get("pnl") if "pnl" in t else (t.get("profit") or 0.0))
+        return_pct = float(t.get("return_pct") or 0.0)
+        exit_time = str(t.get("exit_time") or "")
+        entry_time = str(t.get("entry_time") or exit_time)
+        exit_reason = str(t.get("exit_reason") or ("TP" if pnl > 0 else "SL"))
+        strategy_id = str(t.get("strategy_id") or "XAU_TREND_PULLBACK")
+        session = str(t.get("session") or "OVERLAP")
+
+        # Pip calculation: on XAUUSD, 1 point = $0.01, 1 pip = 10 points = $0.10
+        if entry_price > 0 and exit_price > 0:
+            if "BUY" in side:
+                pips = round((exit_price - entry_price) / 0.10, 1)
+            else:
+                pips = round((entry_price - exit_price) / 0.10, 1)
+        else:
+            pip_val = 10.0 * lots
+            pips = round(pnl / pip_val, 1) if pip_val > 0 else 0.0
+
+        total_pips += pips
+        if pnl > 0:
+            gross_profit += pnl
+            winning_count += 1
+        elif pnl < 0:
+            gross_loss += abs(pnl)
+            losing_count += 1
+
+        formatted_trades.append({
+            "trade_id": trade_id,
+            "ticket": ticket,
+            "symbol": symbol,
+            "side": side,
+            "lots": lots,
+            "entry_price": entry_price,
+            "exit_price": exit_price,
+            "pips": pips,
+            "pnl_usd": round(pnl, 2),
+            "return_pct": round(return_pct, 2),
+            "entry_time": entry_time,
+            "exit_time": exit_time,
+            "exit_reason": exit_reason,
+            "strategy_id": strategy_id,
+            "session": session,
+        })
+
+    total_trades = len(formatted_trades)
+    win_rate = round((winning_count / total_trades) * 100, 1) if total_trades > 0 else 0.0
+    net_pnl = round(gross_profit - gross_loss, 2)
+    profit_factor = round(gross_profit / gross_loss, 2) if gross_loss > 0 else (99.0 if gross_profit > 0 else 0.0)
+    return_pct = round((net_pnl / starting_equity) * 100, 2) if starting_equity > 0 else 0.0
+    if not (coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected()):
+        ending_equity = round(starting_equity + net_pnl, 2)
+
+    is_daily_profit_locked = False
+    if coordinator.risk_engine:
+        is_daily_profit_locked = bool(getattr(coordinator.risk_engine, "is_daily_profit_locked", False))
+
+    goal_reached = (total_pips >= 200.0) or is_daily_profit_locked
+
+    if format.lower() == "csv":
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["Date", "Ticket", "Symbol", "Side", "Lots", "EntryPrice", "ExitPrice", "Pips", "PnL_USD", "ExitReason", "Strategy", "Session"])
+        for tr in formatted_trades:
+            writer.writerow([
+                report_date,
+                tr["ticket"],
+                tr["symbol"],
+                tr["side"],
+                tr["lots"],
+                tr["entry_price"],
+                tr["exit_price"],
+                tr["pips"],
+                tr["pnl_usd"],
+                tr["exit_reason"],
+                tr["strategy_id"],
+                tr["session"],
+            ])
+        return Response(
+            content=output.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=velarion_daily_report_{report_date}.csv"}
+        )
+
+    return {
+        "report_date": report_date,
+        "generated_at": now_utc.isoformat(),
+        "account_info": {
+            "login": login,
+            "server": server,
+            "currency": currency,
+            "starting_equity": round(starting_equity, 2),
+            "ending_equity": round(ending_equity, 2),
+        },
+        "summary": {
+            "total_trades": total_trades,
+            "winning_trades": winning_count,
+            "losing_trades": losing_count,
+            "win_rate_pct": win_rate,
+            "total_pips": round(total_pips, 1),
+            "gross_profit_usd": round(gross_profit, 2),
+            "gross_loss_usd": round(gross_loss, 2),
+            "net_pnl_usd": net_pnl,
+            "profit_factor": profit_factor,
+            "return_pct": return_pct,
+            "daily_profit_target_pips": 200.0,
+            "daily_profit_goal_reached": goal_reached,
+            "daily_profit_lock_active": is_daily_profit_locked,
+        },
+        "trades": formatted_trades,
+    }
+
+
+@app.get("/api/watchdog/status")
+async def get_watchdog_status():
+    """Returns 24/5 production watchdog and socket health status."""
+    return coordinator.watchdog.get_status(coordinator)
 
 
 @app.get("/api/trades/history")

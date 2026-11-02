@@ -535,6 +535,13 @@ class DatabaseStorage:
             cursor.execute("SELECT * FROM trades ORDER BY exit_time DESC LIMIT ?", (limit,))
             return [dict(row) for row in cursor.fetchall()]
 
+    def get_trades_by_date(self, target_date_str: str) -> List[Dict[str, Any]]:
+        """Retrieve all completed trades for a given UTC calendar date (YYYY-MM-DD)."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM trades WHERE exit_time LIKE ? ORDER BY exit_time ASC", (f"{target_date_str}%",))
+            return [dict(row) for row in cursor.fetchall()]
+
     def get_all_signals(self, limit: int = 50) -> List[Dict[str, Any]]:
         with self.get_connection() as conn:
             cursor = conn.cursor()

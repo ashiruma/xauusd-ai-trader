@@ -30,6 +30,7 @@ from risk.multi_account_governor import multi_account_governor
 from execution.base import BaseExecutionAdapter
 from execution.paper_adapter import PaperExecutionAdapter
 from execution.mt5_adapter import MT5ExecutionAdapter
+from execution.watchdog import watchdog, ProductionWatchdog
 from performance.metrics import PerformanceEngine
 from news.news_engine import news_engine
 from data.storage import db
@@ -58,6 +59,7 @@ class TradingCoordinator:
         # Select execution adapter according to configured trading mode
         self.paper_adapter = PaperExecutionAdapter()
         self.mt5_adapter = MT5ExecutionAdapter()
+        self.watchdog: ProductionWatchdog = watchdog
 
         # Connect adapter
         if settings.trading_mode == TradingMode.LIVE:

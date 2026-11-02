@@ -29,6 +29,7 @@ INCLUDE_DIRS = [
     "performance",
     "deploy",
     "scripts",
+    "workers",
 ]
 
 EXCLUDE_EXTS = {".pyc", ".log", ".tmp", ".db", ".sqlite", ".sqlite3", ".db-journal", ".zip"}

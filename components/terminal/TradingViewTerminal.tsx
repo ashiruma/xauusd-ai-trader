@@ -1088,9 +1088,36 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
                   {closedTrades.length} Completed {closedTrades.length === 1 ? 'Trade' : 'Trades'}
                 </span>
               </div>
-              <span className={`${styles.monoTech} ${styles.textMuted}`} style={{ fontSize: '12px' }}>
-                Account #{displayAccount} &bull; JustMarkets MT5
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <a
+                  href="/api/reports/client-daily?format=csv"
+                  download
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '12px',
+                    padding: '5px 12px',
+                    borderRadius: '5px',
+                    background: 'rgba(214, 180, 106, 0.12)',
+                    border: '1px solid rgba(214, 180, 106, 0.35)',
+                    color: 'var(--term-accent-gold)',
+                    textDecoration: 'none',
+                    fontWeight: 500,
+                  }}
+                  title="Download itemized daily trade statement with pips and P&L (CSV)"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>Export Statement (CSV)</span>
+                </a>
+                <span className={`${styles.monoTech} ${styles.textMuted}`} style={{ fontSize: '12px' }}>
+                  Account #{displayAccount} &bull; JustMarkets MT5
+                </span>
+              </div>
             </div>
 
             {closedTrades.length === 0 ? (
