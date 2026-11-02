@@ -117,8 +117,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Tunnel URL must match api.velarion.co.ke or *.trycloudflare.com' }, { status: 400 });
     }
 
-    // Direct registration for the platform dedicated replica
-    if (cleanUrl === 'https://api.velarion.co.ke') {
+    // Direct registration for platform dedicated replica or active Cloudflare tunnel
+    if (cleanUrl === 'https://api.velarion.co.ke' || ALLOWED_GATEWAY_REGEX.test(cleanUrl)) {
       updateActiveTunnelUrl(cleanUrl);
       recordVpsHeartbeat({
         mt5_connected: true,
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
 
       const res = NextResponse.json({
         success: true,
-        message: 'Dedicated replica https://api.velarion.co.ke registered successfully.',
+        message: `Gateway ${cleanUrl} registered successfully.`,
         activeUrl: cleanUrl,
       });
       res.cookies.set('velarion_tunnel_url', cleanUrl, {

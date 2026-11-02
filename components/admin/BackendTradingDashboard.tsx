@@ -64,6 +64,7 @@ const isDeadTunnelUrl = (url?: string | null): boolean => {
     'jaxen-postaxial-latia',
     'campus-strings-counted-assumed',
     'frost-buses-virtual-how',
+    'handles-decorative-introduces-clicking',
   ];
   return deadFragments.some(frag => trimmed.includes(frag));
 };
