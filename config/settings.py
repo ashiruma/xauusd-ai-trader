@@ -181,7 +181,7 @@ class MT5Config(BaseModel):
     login: Optional[int] = 1200533810
     password: Optional[str] = None
     server: Optional[str] = "JustMarkets-Demo3"
-    path: Optional[str] = r"C:\Program Files\MetaTrader 5\terminal64.exe"
+    path: Optional[str] = None
     portable: bool = False
     magic_number: int = 108824
     timeout_ms: int = 60000

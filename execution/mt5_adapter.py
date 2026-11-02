@@ -46,17 +46,22 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
 
         import os
         target_path = settings.mt5.path
+        if target_path and not os.path.exists(target_path):
+            target_path = None
+
         if not target_path:
             for candidate in [
+                r"C:\Program Files\JustMarkets MT5\terminal64.exe",
                 r"C:\Program Files\MetaTrader 5\terminal64.exe",
-                r"C:\Program Files\JustMarkets MT5\terminal64.exe"
+                r"C:\Program Files (x86)\JustMarkets MT5\terminal64.exe",
+                r"C:\Program Files (x86)\MetaTrader 5\terminal64.exe",
             ]:
                 if os.path.exists(candidate):
                     target_path = candidate
                     break
 
         init_kwargs = {}
-        if target_path:
+        if target_path and os.path.exists(target_path):
             init_kwargs["path"] = target_path
         if settings.mt5.login and settings.mt5.password:
             init_kwargs["login"] = settings.mt5.login
@@ -67,8 +72,16 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             init_kwargs["portable"] = True
 
         try:
-            # Connect to terminal path / credentials if configured, or attach to running terminal
-            initialized = mt5.initialize(**init_kwargs) if init_kwargs else mt5.initialize()
+            # 1. First: attach directly to any already-running MT5 terminal process
+            initialized = False
+            try:
+                initialized = mt5.initialize()
+            except Exception:
+                initialized = False
+
+            # 2. If bare attach failed and explicit path/credentials exist, initialize with kwargs
+            if not initialized and init_kwargs:
+                initialized = mt5.initialize(**init_kwargs)
 
             # If the configured terminal is already open under a different login,
             # shut it down and retry with this worker's explicit credentials if provided.

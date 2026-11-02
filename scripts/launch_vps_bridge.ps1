@@ -69,23 +69,35 @@ Write-Host "`n[1/4] Checking Port $enginePort status..." -ForegroundColor Yellow
 $engineActive = $false
 try {
     $existing = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/status" -TimeoutSec 2 -ErrorAction Stop
-    if ($existing -and $existing.app_name -eq "XAUUSD Quantitative Trading System") {
+    if ($existing -and $existing.app_name -eq "XAUUSD Quantitative Trading System" -and $existing.broker_connected -eq $true) {
         $engineActive = $true
-        Write-Host " -> [OK] Velarion Trading Engine is already active on Port $enginePort." -ForegroundColor Green
+        Write-Host " -> [OK] Velarion Trading Engine is already active & connected to broker." -ForegroundColor Green
     }
 } catch {}
 
 if (-not $engineActive) {
-    # If something else is listening on 8000 that isn't our healthy engine, release it
+    # Stop any disconnected or stale Python instances to reload fresh code & terminal attachment
+    Write-Host " -> Synchronizing latest platform engine code..." -ForegroundColor Cyan
     $staleListeners = Get-NetTCPConnection -LocalPort $enginePort -State Listen -ErrorAction SilentlyContinue
     if ($staleListeners) {
-        Write-Host " -> Releasing occupied Port $enginePort..." -ForegroundColor Cyan
         foreach ($conn in $staleListeners) {
             if ($conn.OwningProcess -gt 4) {
                 Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
             }
         }
-        Start-Sleep -Seconds 1
+    }
+    Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1
+
+    # Auto-sync latest engine package from platform
+    try {
+        $zipPath = Join-Path $root "vps_update.zip"
+        Invoke-WebRequest -Uri "https://www.velarion.co.ke/vps_update.zip" -OutFile $zipPath -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop
+        Expand-Archive -Path $zipPath -DestinationPath $root -Force
+        Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
+        Write-Host " -> [OK] Engine codebase updated successfully." -ForegroundColor Green
+    } catch {
+        Write-Host " -> Code sync note: $($_.Exception.Message)" -ForegroundColor Gray
     }
 }
 
