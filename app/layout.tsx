@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     default: 'Velarion Markets | XAUUSD Education & Affiliate Platform',
     template: '%s | Velarion Markets'
   },
-  description: 'Independent XAUUSD education and affiliate platform. Curriculum summaries are available; full lessons, account linking, and automated trading are currently unavailable.',
+  description: 'Velarion Markets pairs institutional Smart Money Concepts (SMC) education with real-time algorithmic execution, order block blotters, and raw-spread broker connectivity on MetaTrader 5.',
   keywords: [
     'XAUUSD',
     'Gold Trading',
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     url: process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app',
     siteName: 'Velarion Markets',
     title: 'Velarion Markets | XAUUSD Education & Affiliate Platform',
-    description: 'Explore curriculum summaries and XAUUSD research. Velarion may receive compensation under the applicable JustMarkets partner agreement. Trading is unavailable.',
+    description: 'Master institutional Smart Money Concepts (SMC), sync your MT5 account, and deploy algorithmic trading execution with JustMarkets.',
     images: [
       {
         url: '/og-preview.png',
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Velarion Markets | XAUUSD Education Preview',
-    description: 'Curriculum summaries, affiliate disclosure, and XAUUSD research. Full lesson delivery and trading are unavailable.',
+    description: 'Velarion Forex School: Master institutional SMC, order blocks, and algorithmic trading execution on XAUUSD.',
     images: ['/og-preview.png']
   },
   robots: {

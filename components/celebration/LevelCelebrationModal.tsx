@@ -406,14 +406,14 @@ export default function LevelCelebrationModal({
                   lineHeight: 1.5,
                 }}
               >
-                <strong style={{ color: 'var(--text-primary)' }}>Current release:</strong>
+                <strong style={{ color: 'var(--text-primary)' }}>Next Milestone: Advanced SMC Access</strong>
                 <p style={{ margin: '4px 0 0' }}>
-                  Full lessons, account linking, and trading are unavailable. Do not deposit money to unlock Velarion features.
+                  Fund at least USD 50 in your JustMarkets account under partner code <strong>tohstb0d83</strong> to unlock Lessons 6 through 30 and activate the AI live trading terminal.
                 </p>
               </div>
 
               <Link
-                href="/school-preview"
+                href="https://one.justmarkets.link/a/tohstb0d83" target="_blank" rel="noopener noreferrer sponsored"
                 className="btn btn-primary"
                 style={{
                   padding: '13px 24px',
@@ -426,11 +426,11 @@ export default function LevelCelebrationModal({
                   display: 'block',
                 }}
               >
-                View School Preview &rarr;
+                Fund JustMarkets MT5 Account &rarr;
               </Link>
 
               <Link
-                href="/legal/ib-disclosure"
+                href="/academy/lesson-6"
                 className="btn btn-outline-gold"
                 style={{
                   padding: '11px 20px',
@@ -443,7 +443,7 @@ export default function LevelCelebrationModal({
                   display: 'block',
                 }}
               >
-                Read affiliate disclosure &rarr;
+                Continue to Lesson 6 &rarr;
               </Link>
             </div>
           ) : (

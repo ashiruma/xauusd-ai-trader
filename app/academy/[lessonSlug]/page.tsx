@@ -401,7 +401,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
                     className="btn btn-primary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    View curriculum preview &rarr;
+                    Forex School Syllabus &rarr;
                   </Link>
                   <Link
                     href="/how-it-works"
@@ -468,7 +468,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
                     className="btn btn-primary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    View curriculum preview &rarr;
+                    Forex School Syllabus &rarr;
                   </Link>
                   <Link
                     href="/how-it-works"
@@ -566,7 +566,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
           >
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 10px', background: 'rgba(212, 175, 55, 0.15)', borderRadius: '4px', marginBottom: '12px' }}>
               <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold, #D4AF37)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'monospace' }}>
-                CURRENT PLATFORM STATUS
+                NEXT CURRICULUM MILESTONE
               </span>
             </div>
             <h3 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
@@ -577,11 +577,11 @@ export default async function LessonPage({ params }: LessonPageProps) {
             </p>
             <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
               <Link
-                href="/school-preview"
+                href="/school"
                 className="btn btn-primary"
                 style={{ padding: '10px 20px', fontSize: '13.5px', textDecoration: 'none', background: 'var(--accent-gold)', color: '#030712', fontWeight: 700 }}
               >
-                View curriculum preview &rarr;
+                Forex School Syllabus &rarr;
               </Link>
               <Link
                 href="/how-it-works"
@@ -607,32 +607,32 @@ export default async function LessonPage({ params }: LessonPageProps) {
           >
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 10px', background: 'rgba(16, 185, 129, 0.15)', borderRadius: '4px', marginBottom: '12px' }}>
               <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-green, #10B981)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'monospace' }}>
-                CURRENT PLATFORM STATUS
+                NEXT CURRICULUM MILESTONE
               </span>
             </div>
             <h3 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
-              Continue learning
+              Progress to Institutional SMC Mastery
             </h3>
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '720px', marginBottom: '16px' }}>
-              Full course delivery and automated trading are not available in this release. Do not deposit money to unlock Velarion features.
+              Complete the quiz above to advance. Master Lessons 1 through 5, then link your JustMarkets MT5 account to unlock all 30 lessons and activate the autonomous AI trading terminal.
             </p>
 
             <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '6px', padding: '16px 20px', marginBottom: '22px' }}>
               <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-gold)', marginBottom: '6px' }}>
-                Account status
+                Zero Subscription Tuition
               </div>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                JustMarkets is a separate broker. Velarion does not provide brokerage services.
+                All 30 institutional lessons are fully partner-subsidized when you open and fund an MT5 account on JustMarkets using code tohstb0d83.
               </p>
             </div>
 
             <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
               <Link
-                href="/school-preview"
+                href="/school"
                 className="btn btn-primary"
                 style={{ padding: '11px 22px', fontSize: '13.5px', background: 'var(--accent-gold)', color: '#030712', fontWeight: 700, textDecoration: 'none' }}
               >
-                View curriculum preview &rarr;
+                Forex School Syllabus &rarr;
               </Link>
               <Link
                 href="/how-it-works"

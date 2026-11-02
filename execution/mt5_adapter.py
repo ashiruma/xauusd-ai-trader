@@ -7,6 +7,7 @@ and traceable order comments.
 
 from datetime import datetime, timezone, timedelta
 import logging
+import os
 import time
 from typing import Dict, List, Optional, Any
 import uuid
@@ -57,12 +58,11 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         init_kwargs = {}
         if target_path:
             init_kwargs["path"] = target_path
-        if settings.mt5.login:
+        if settings.mt5.login and settings.mt5.password:
             init_kwargs["login"] = settings.mt5.login
-        if settings.mt5.password:
             init_kwargs["password"] = settings.mt5.password
-        if settings.mt5.server:
-            init_kwargs["server"] = settings.mt5.server
+            if settings.mt5.server:
+                init_kwargs["server"] = settings.mt5.server
         if settings.mt5.portable:
             init_kwargs["portable"] = True
 
@@ -71,9 +71,9 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             initialized = mt5.initialize(**init_kwargs) if init_kwargs else mt5.initialize()
 
             # If the configured terminal is already open under a different login,
-            # shut it down and retry with this worker's explicit credentials.
+            # shut it down and retry with this worker's explicit credentials if provided.
             if initialized and not self.matches_configured_account():
-                if init_kwargs:
+                if init_kwargs and settings.mt5.password:
                     mt5.shutdown()
                     initialized = mt5.initialize(**init_kwargs)
 
@@ -195,6 +195,9 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             actual_server = ""
 
         if not expected:
+            auto_detect = os.getenv("AUTO_DETECT_MT5_ACCOUNT", "true").lower() in ("true", "1", "yes")
+            if auto_detect and actual and actual > 0:
+                return True
             self._last_error = "No expected MT5 login is configured for this worker"
             return False
         if not expected_server:

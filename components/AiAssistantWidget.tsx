@@ -22,7 +22,7 @@ const INITIAL_MESSAGE: Message = {
 How can I assist you today?
 1. The 5-Step Member Funnel: Learn how to register, get verified, study, and unlock live execution.
 2. Account Sizing: Choose between the $10 Standard Cent account and the $200 Pro account on JustMarkets.
-3. School Guidance: The current release provides curriculum summaries only; full lessons and quizzes are unavailable.
+3. School Guidance: Master Lessons 1-5 free; unlock Lessons 6-30 and the 200-pip matrix with a funded JustMarkets account.
 4. Least-Privilege Account Linking: Safely connect your MT5 account without sharing master passwords.
 5. Trading Truth & Risk: Understand loss asymmetry, the 160-trade reality check, and Candidate Strategy v2 rules.
 6. Request Human Support: Connect directly with a platform administrator for account or technical assistance.

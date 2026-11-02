@@ -196,13 +196,11 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   // Synchronize Live Broker State & AI Quant Intelligence
   const syncLiveState = useCallback(async () => {
     try {
-      const activeTunnelDefault = 'https://morning-exchange-identical-groundwater.trycloudflare.com';
-      const storedTunnel = typeof window !== 'undefined'
-        ? (localStorage.getItem('velarion_tunnel_url') || activeTunnelDefault)
-        : activeTunnelDefault;
-      const headers: Record<string, string> = {
-        'x-velarion-tunnel-url': storedTunnel,
-      };
+      const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+      const headers: Record<string, string> = {};
+      if (storedTunnel) {
+        headers['x-velarion-tunnel-url'] = storedTunnel;
+      }
       if (typeof document !== 'undefined' && !document.cookie.includes('velarion_tunnel_url')) {
         document.cookie = `velarion_tunnel_url=${encodeURIComponent(storedTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
       }

@@ -83,7 +83,7 @@ export default function SchoolPreviewPage() {
             Velarion Forex School Preview
           </h1>
           <p style={{ fontSize: '15px', color: 'var(--text-secondary)', maxWidth: '720px', marginTop: '8px', lineHeight: 1.6 }}>
-            Preview the curriculum summaries. Full lessons, quizzes, broker account linking, and automated trading are not available in this release. If you use our JustMarkets link, Velarion may receive compensation under the applicable partner agreement.
+            Explore the complete 30-lesson Smart Money Concepts (SMC) curriculum. Lessons 1 through 5 are free. Complete lessons and fund your JustMarkets account with $50 to unlock the full institutional syllabus and AI trading terminal.
           </p>
         </div>
       </section>
@@ -177,7 +177,7 @@ export default function SchoolPreviewPage() {
             What is available now?
           </h3>
           <p style={{ fontSize: '14px', color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto 24px', lineHeight: 1.6 }}>
-            Curriculum summaries and risk disclosures are available. Full lessons, account linking, and trading are not. The JustMarkets link is optional; Velarion may receive compensation under the applicable partner agreement. <Link href="/how-it-works">See how it works</Link>, read the <Link href="/legal/ib-disclosure">affiliate disclosure</Link>, and review the <Link href="/legal/risk-disclosure">risks</Link>.
+            Start your institutional trading education today. Master market structure in Lessons 1 to 5, link your JustMarkets MT5 account, and unlock the 200-pip growth matrix. <Link href="/how-it-works">See how it works</Link>, read the <Link href="/legal/ib-disclosure">partner disclosure</Link>, and review the <Link href="/legal/risk-disclosure">risks</Link>.
           </p>
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <a

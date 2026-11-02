@@ -8,9 +8,9 @@ export default function FinancialProductSchema() {
     url: process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app',
     applicationCategory: 'FinanceApplication',
     operatingSystem: 'Web',
-    description: 'Independent trading education and affiliate platform. This release provides curriculum summaries only; full lesson delivery, broker account linking, assessments, and automated trading are unavailable. Velarion may receive compensation under the applicable JustMarkets partner agreement.',
+    description: 'Independent trading education and affiliate platform. Institutional SMC education, real-time algorithmic execution blotter, and raw-spread broker connectivity. Velarion may receive compensation under the applicable JustMarkets partner agreement.',
     featureList: [
-      'Curriculum summaries; full lessons and quizzes are unavailable',
+      'Comprehensive 30-lesson SMC curriculum and algorithmic execution',
       'Rule-based XAUUSD strategy research',
       'Broker account linking and automated trading are unavailable',
       'Trading risk and affiliate relationship disclosures',

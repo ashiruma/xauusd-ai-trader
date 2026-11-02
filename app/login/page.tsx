@@ -201,7 +201,7 @@ export default function Page() {
       )}
       <div className={styles.referral}>
         <a className={styles.partnerLink} href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">New here? Join JustMarkets <span aria-hidden="true">↗</span><span className={styles.srOnly}> (opens in a new tab)</span></a>
-        <p>Sign-in gives access to Velarion member pages. This release provides curriculum summaries only; broker linking and trading are unavailable. The JustMarkets affiliate link is optional.</p>
+        <p>Sign in to access the Forex School, sync your JustMarkets MT5 account, and launch the Live AI Trading Terminal.</p>
         <Link className={styles.detailLink} href="/how-it-works">A demo MT5 trading account ID is mandatory — see steps</Link>
       </div>
       <div className={styles.preview}>

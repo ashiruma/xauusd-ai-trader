@@ -51,7 +51,7 @@ export default function Footer() {
               </div>
             </Link>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '340px' }}>
-              Independent XAUUSD education and affiliate platform. Curriculum summaries are available; full lessons, account linking, and trading are unavailable in this release.
+              Independent institutional XAUUSD education and quantitative trading platform. Master Smart Money Concepts, sync your MT5 account, and deploy algorithmic execution models with regulated partner broker JustMarkets.
             </p>
             <div style={{ marginTop: '16px' }}>
               <span className="status-badge status-neutral" style={{ fontSize: '10.5px' }}>

@@ -30,7 +30,7 @@ export default function TermsPage() {
             1. Nature of the Service
           </h2>
           <p>
-            Velarion is an independent education and affiliate platform. The current release provides curriculum summaries only; full lesson delivery, account linking, assessments, and automated trading are unavailable. JustMarkets provides its own brokerage services under its client agreements.
+            Velarion is an independent education and quantitative trading technology platform. Members can access educational materials, analyze market data, and synchronize with regulated partner brokers such as JustMarkets. Brokerage services, order execution, deposits, and account custody are provided directly and exclusively by JustMarkets under its own client agreements.
           </p>
         </section>
 

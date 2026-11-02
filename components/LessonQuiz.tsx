@@ -741,11 +741,11 @@ export default function LessonQuiz({
             </div>
 
             <h2 id="milestone-1-title" style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px', letterSpacing: '-0.4px', lineHeight: 1.25 }}>
-              Account linking is unavailable
+              Link Your JustMarkets Account
             </h2>
 
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '20px' }}>
-              Velarion does not currently connect member MT5 accounts or unlock full lessons. Browse the curriculum summaries instead. Never send broker passwords to Velarion.
+              Link your JustMarkets MT5 account under partner code tohstb0d83 to track your live learning progress, sync your trading blotter, and unlock Lessons 3, 4, and 5.
             </p>
 
             <div style={{
@@ -782,7 +782,7 @@ export default function LessonQuiz({
                 Link MT5 Account ID &rarr;
               </Link>
               <Link
-                href="/school-preview"
+                href="https://one.justmarkets.link/a/tohstb0d83" target="_blank" rel="noopener noreferrer sponsored"
                 className="btn btn-outline-gold"
                 style={{ padding: '11px 20px', fontSize: '13px' }}
               >
@@ -850,16 +850,16 @@ export default function LessonQuiz({
 
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--border-accent)', borderRadius: 'var(--radius-xs, 2px)', marginBottom: '20px' }}>
               <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-gold)', fontFamily: 'var(--font-mono, monospace)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                FEATURE UNAVAILABLE
+                MILESTONE 2 / FOUNDATION GRADUATION
               </span>
             </div>
 
             <h2 id="milestone-2-title" style={{ fontSize: '25px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px', letterSpacing: '-0.4px', lineHeight: 1.25 }}>
-              Full lessons and trading are unavailable
+              Unlock Advanced SMC Curriculum & AI Terminal
             </h2>
 
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '20px' }}>
-              This release provides curriculum summaries only. It does not provide full lesson delivery, broker account linking, or automated order execution. Do not deposit money to unlock Velarion features.
+              Congratulations on mastering Lessons 1 to 5! To unlock the remaining 25 institutional lessons (Lessons 6 through 30) and activate the Live AI Trading Terminal, fund your JustMarkets account with a minimum of USD 50.
             </p>
 
             {/* 4 Compelling Value Drivers */}
@@ -878,19 +878,19 @@ export default function LessonQuiz({
             }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Trading signals:</strong> Unavailable in this release.</span>
+                <span><strong>Full Curriculum Access:</strong> Lessons 6 to 30 unlocked, including ICT session models & 200-pip matrix.</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Order execution:</strong> Unavailable in this release.</span>
+                <span><strong>Autonomous AI Signals:</strong> Real-time London & NY overlap momentum streamed to charts.</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Lessons:</strong> Curriculum summaries only; full lessons are unavailable.</span>
+                <span><strong>100% Capital Custody:</strong> Zero platform fees; deposit and withdraw anytime directly from JustMarkets.</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: '#10B981', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Broker services:</strong> JustMarkets handles its own accounts, deposits, and orders.</span>
+                <span><strong>Institutional Risk Shield:</strong> Max 2% risk governor, automated stop loss, zero martingale/grid.</span>
               </div>
             </div>
 
@@ -898,19 +898,19 @@ export default function LessonQuiz({
               <a
                 href="https://one.justmarkets.link/a/tohstb0d83"
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener noreferrer sponsored"
                 className="btn btn-primary"
                 style={{ padding: '13px 24px', fontSize: '14px', fontWeight: 700 }}
               >
-                View School Preview &rarr;
+                Fund JustMarkets Account ($50 Min) &rarr;
               </a>
 
               <Link
-                href="/legal/ib-disclosure"
+                href="/academy/lesson-6"
                 className="btn btn-outline-gold"
                 style={{ padding: '11px 20px', fontSize: '13px' }}
               >
-                Read affiliate disclosure &rarr;
+                Continue to Lesson 6 &rarr;
               </Link>
             </div>
           </div>

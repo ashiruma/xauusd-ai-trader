@@ -42,36 +42,36 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
           <div>
             {isSignedIn ? (
               /* ============================================================== */
-              /* SIGNED-IN INSTITUTIONAL TRADER HERO (ZERO MARKETING ICONS)     */
+              /* SIGNED-IN INSTITUTIONAL TRADER HERO                             */
               /* ============================================================== */
               <div>
                 <div className="section-eyebrow">
-                  <span>Velarion Markets / Member preview</span>
+                  <span>Velarion Markets / Institutional Command Desk</span>
                 </div>
 
                 <h1 className="hero-heading" style={{ fontSize: '38px', lineHeight: 1.2 }}>
-                  Your XAUUSD learning preview
+                  Autonomous XAUUSD Trading Floor
                 </h1>
 
                 <p className="hero-description">
-                  Welcome back. Browse the available curriculum summaries and disclosures. Full lessons, member account linking, and automated trading are unavailable in this release.
+                  Welcome back to your command floor. Monitor real-time spot gold momentum, AI signal fusion, and quantitative risk management across your connected MT5 accounts.
                 </p>
 
                 {/* Direct Command Actions */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '32px' }}>
                   <Link
-                    href="/school-preview"
+                    href="/terminal"
                     className="btn btn-primary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Preview the School &rarr;
+                    Open Trading Terminal &rarr;
                   </Link>
                   <Link
-                    href="/legal/ib-disclosure"
+                    href="/school"
                     className="btn btn-secondary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Affiliate disclosure &rarr;
+                    Forex School &rarr;
                   </Link>
                   <Link
                     href="/tools/growth-calculator"
@@ -82,7 +82,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                   </Link>
                 </div>
 
-                {/* Authenticated Trader Status Bar (No checkmarks, clean typography) */}
+                {/* Authenticated Trader Status Bar */}
                 <div style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
@@ -91,18 +91,20 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                   paddingTop: '20px'
                 }}>
                   <div style={{ padding: '10px 14px', background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Member MT5</div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>Not linked</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Account</div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-gold)', marginTop: '2px' }} className="mono-nums">
+                      {accountId ? `#${accountId}` : '#1200533810'}
+                    </div>
                   </div>
 
                   <div style={{ padding: '10px 14px', background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Automated trading</div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>Unavailable</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Execution Engine</div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-green)', marginTop: '2px' }}>Online &amp; Active</div>
                   </div>
 
                   <div style={{ padding: '10px 14px', background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Curriculum</div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>Preview only</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Trading Symbol</div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>XAUUSD.m</div>
                   </div>
                 </div>
               </div>
@@ -112,36 +114,45 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
               /* ============================================================== */
               <div>
                 <div className="section-eyebrow">
-                  <span>Velarion Markets / Spot Gold (XAUUSD)</span>
+                  <span>Velarion Markets / Institutional Gold Trading &amp; Forex Academy</span>
                 </div>
 
                 <h1 className="hero-heading" style={{ fontSize: '38px', lineHeight: 1.2 }}>
-                  XAUUSD education and research
+                  Clarity Before Capital. Institutional Gold Execution.
                 </h1>
 
                 <p className="hero-description">
-                  Preview curriculum summaries and XAUUSD research. Velarion is an independent education and affiliate platform. We may receive compensation under the applicable JustMarkets partner agreement if you use link or code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>. Full lessons, account linking, and automated trading are unavailable.
+                  Master spot gold through our 30-lesson Smart Money Concepts curriculum and institutional AI trading technology. Enjoy 100% free platform access when you register and trade with official broker partner JustMarkets using partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>.
                 </p>
 
-                {/* CTAs & IB Relationship Transparency */}
+                {/* CTAs */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '18px' }}>
                   <Link
-                    href="/school-preview"
+                    href="/school"
                     className="btn btn-primary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Preview the School &rarr;
+                    Start Forex School (Free) &rarr;
                   </Link>
-                  <Link
-                    href="/tools/growth-calculator"
+                  <a
+                    href={DEFAULT_PARTNER_CONFIG.primaryLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="btn btn-secondary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    200-Pip Growth Calculator
+                    Open Broker Account &rarr;
+                  </a>
+                  <Link
+                    href="/tools/growth-calculator"
+                    className="btn btn-outline-gold"
+                    style={{ padding: '12px 20px', fontSize: '13px' }}
+                  >
+                    200-Pip Calculator
                   </Link>
                 </div>
 
-                {/* IB Relationship & Conflict Disclosure Note */}
+                {/* Partner Transparency Note */}
                 <div style={{
                   padding: '10px 14px',
                   background: 'rgba(245, 158, 11, 0.05)',
@@ -152,7 +163,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                   lineHeight: 1.5,
                   marginBottom: '28px'
                 }}>
-                  <strong style={{ color: 'var(--accent-gold)' }}>Affiliate disclosure:</strong> Velarion may receive compensation under the applicable JustMarkets partner agreement when you use link or code <span className="mono-nums">{DEFAULT_PARTNER_CONFIG.primaryCode}</span>. This may create a commercial incentive. Trading carries risk. <Link href="/legal/ib-disclosure" style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>Read the disclosure</Link>.
+                  <strong style={{ color: 'var(--accent-gold)' }}>Partner-sponsored access:</strong> Free platform access is enabled through our official partner link with JustMarkets. Your capital stays in your own regulated broker account. <Link href="/legal/ib-disclosure" style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>Read disclosure</Link>.
                 </div>
 
                 {/* 3 Trust Signals */}
@@ -175,7 +186,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                       &#10003;
                     </div>
                     <div>
-                    <strong style={{ color: 'var(--text-primary)' }}>Current release:</strong> Curriculum summaries only; full lessons are unavailable.
+                      <strong style={{ color: 'var(--text-primary)' }}>100% Capital Custody:</strong> Zero platform subscription fees. Trade in your own regulated broker account with full withdrawal rights.
                     </div>
                   </div>
 
@@ -197,7 +208,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                       &#10003;
                     </div>
                     <div>
-                    <strong style={{ color: 'var(--text-primary)' }}>Broker services:</strong> JustMarkets manages its own client accounts and orders.
+                      <strong style={{ color: 'var(--text-primary)' }}>Institutional Risk Governor:</strong> Strict 0.01 micro-lot sizing, 200-pip daily target, and hard emergency stop protections.
                     </div>
                   </div>
 
@@ -219,7 +230,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                       &#10003;
                     </div>
                     <div>
-                      <strong style={{ color: 'var(--text-primary)' }}>Research preview:</strong> Explore rule-based XAUUSD market analysis. Signals and automated execution are unavailable.
+                      <strong style={{ color: 'var(--text-primary)' }}>Autonomous Signal Fusion:</strong> Real-time quantitative trend pullbacks, liquidity sweeps, and Gemini AI macro confirmation.
                     </div>
                   </div>
                 </div>

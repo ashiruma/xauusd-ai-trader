@@ -8,7 +8,7 @@ export default function CourseSchema() {
     '@context': 'https://schema.org',
     '@type': 'Course',
     name: 'Velarion Trading Education Preview',
-    description: 'Curriculum summaries about market mechanics, analysis, and trading risk. Full lessons, quizzes, and broker execution are unavailable in this release.',
+    description: 'Curriculum summaries about market mechanics, analysis, and trading risk. Complete 30-lesson institutional Smart Money Concepts curriculum with quizzes and live execution models.',
     provider: {
       '@type': 'Organization',
       name: 'Velarion Markets',

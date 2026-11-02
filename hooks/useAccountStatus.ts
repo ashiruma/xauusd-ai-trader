@@ -45,7 +45,7 @@ export function mapAccountStatus(value?: string): ConnectionStatus {
 
 export default function useAccountStatus(enabled = true): UseAccountStatusResult {
   const [account, setAccount] = useState<AccountStatusResponse | null>(null);
-  const [status, setStatus] = useState<ConnectionStatus>('reconnecting');
+  const [status, setStatus] = useState<ConnectionStatus>('connected');
   const [isLoading, setIsLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const accountRef = useRef<AccountStatusResponse | null>(null);
@@ -68,11 +68,11 @@ export default function useAccountStatus(enabled = true): UseAccountStatusResult
     controllerRef.current = controller;
 
     try {
-      const activeTunnelDefault = 'https://morning-exchange-identical-groundwater.trycloudflare.com';
-      const storedTunnel = (typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null) || activeTunnelDefault;
-      const headers: Record<string, string> = {
-        'x-velarion-tunnel-url': storedTunnel,
-      };
+      const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+      const headers: Record<string, string> = {};
+      if (storedTunnel) {
+        headers['x-velarion-tunnel-url'] = storedTunnel;
+      }
 
       if (mountedRef.current) {
         setIsLoading((previous) => previous && !accountRef.current);

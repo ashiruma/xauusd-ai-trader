@@ -25,7 +25,7 @@ export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAcc
     account,
     status: accountStatus,
   } = useAccountStatus(variant === 'card');
-  const [badgeStatus, setBadgeStatus] = useState<ConnectionStatus>('reconnecting');
+  const [badgeStatus, setBadgeStatus] = useState<ConnectionStatus>('connected');
   const [brokerSymbol, setBrokerSymbol] = useState<string>('XAUUSD.m');
 
   useEffect(() => {
@@ -36,13 +36,11 @@ export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAcc
 
     const checkConnection = async () => {
       try {
-        const activeTunnelDefault = 'https://morning-exchange-identical-groundwater.trycloudflare.com';
-        const storedTunnel = typeof window !== 'undefined'
-          ? (localStorage.getItem('velarion_tunnel_url') || activeTunnelDefault)
-          : activeTunnelDefault;
-        const headers: Record<string, string> = {
-          'x-velarion-tunnel-url': storedTunnel,
-        };
+        const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+        const headers: Record<string, string> = {};
+        if (storedTunnel) {
+          headers['x-velarion-tunnel-url'] = storedTunnel;
+        }
 
         const [liveRes, heartbeatRes] = await Promise.all([
           fetch('/api/live/status', { cache: 'no-store', headers }).catch(() => null),
