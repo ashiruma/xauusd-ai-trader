@@ -12,6 +12,7 @@ interface FleetAccount {
   school_completed: boolean;
   completed_lessons: number;
   server: string;
+  execution_status?: string;
 }
 
 interface BackendStatus {
@@ -34,6 +35,8 @@ interface FleetData {
   accounts: FleetAccount[];
   daily_profit_cap_wins: number;
   max_drawdown_limit_pct: number;
+  member_execution_ready?: boolean;
+  execution_note?: string;
 }
 
 interface PositionItem {
@@ -645,7 +648,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
               Multi-Account Fleet Roster ({fleet?.fleet_size ?? 0} Onboarded Accounts)
             </h3>
             <div className={styles.sectionSubtitle}>
-              Institutional Risk Governor: Max 5 Profitable Wins/Day per Account | 3% Daily Max Loss Limit
+              Roster and telemetry only. Member-specific order execution is unavailable until isolated MT5 workers are provisioned.
             </div>
           </div>
 
@@ -690,8 +693,8 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
                       {acc.server}
                     </td>
                     <td className={styles.td}>
-                      <span className={acc.status === 'ACTIVE' ? styles.statusActive : styles.statusPending}>
-                        {acc.status}
+                      <span className={styles.statusPending}>
+                        {acc.status} · {acc.execution_status || 'NOT_PROVISIONED'}
                       </span>
                     </td>
                     <td className={`${styles.td} ${styles.metricMono}`} style={{ textAlign: 'right', fontWeight: 700 }}>

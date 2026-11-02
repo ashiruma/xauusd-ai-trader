@@ -112,9 +112,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   // AI Quant Signals & Autonomous Execution
   const [fusedSignal, setFusedSignal] = useState<FusedSignal | null>(null);
   const [candidateSetups, setCandidateSetups] = useState<CandidateSetup[]>([]);
-  const [isAutoTradingActive, setIsAutoTradingActive] = useState<boolean>(true);
-  const [isTogglingAuto, setIsTogglingAuto] = useState<boolean>(false);
-  const [isMt5AlgoAllowed, setIsMt5AlgoAllowed] = useState<boolean>(true);
+  const [isMt5AlgoAllowed, setIsMt5AlgoAllowed] = useState<boolean>(false);
 
   const displayAccount = !liveAccountNumber ? defaultAdmin : liveAccountNumber;
   const totalTradesCount = closedTrades.length;
@@ -270,7 +268,6 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
         }
 
         if (data.fleetStatus) {
-          setIsAutoTradingActive(!data.fleetStatus.emergencyStop);
           if (typeof data.fleetStatus.algoTradingAllowed === 'boolean') {
             setIsMt5AlgoAllowed(data.fleetStatus.algoTradingAllowed);
           }
@@ -324,33 +321,6 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
     const interval = setInterval(syncLiveState, 2500);
     return () => clearInterval(interval);
   }, [syncLiveState]);
-
-  // Toggle Autonomous Trading Status
-  const handleToggleAutoTrading = async () => {
-    setIsTogglingAuto(true);
-    setActionNotice(null);
-    const nextAction = isAutoTradingActive ? 'stop' : 'start';
-
-    try {
-      const res = await fetch('/api/automation/control', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: nextAction }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        setIsAutoTradingActive(!isAutoTradingActive);
-        setActionNotice(`Autonomous fleet execution ${nextAction === 'start' ? 'armed and active' : 'paused'}.`);
-      } else {
-        setActionNotice(`Failed to toggle automation: ${data.error || 'Server error'}`);
-      }
-    } catch {
-      setActionNotice('Network error updating automation status.');
-    } finally {
-      setIsTogglingAuto(false);
-      syncLiveState();
-    }
-  };
 
   // Handle Immediate Position Close
   const handleClosePosition = async (ticket: number) => {
@@ -696,61 +666,16 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
           </div>
         </article>
 
-        {/* Card 3: Fleet Automation Governor */}
+        {/* Member execution requires isolated MT5 workers, which are not provisioned. */}
         <article className={styles.intelCard}>
           <div className={styles.intelCardHeader}>
-            <h2 className={styles.intelCardTitle}>Fleet Automation Governor</h2>
-            <span
-              className={`${styles.statusBadge} ${
-                isAutoTradingActive ? styles.badgePositive : styles.badgeWarning
-              }`}
-            >
-              {isAutoTradingActive ? 'Armed & Active' : 'Paused'}
-            </span>
+            <h2 className={styles.intelCardTitle}>Member Execution</h2>
+            <span className={`${styles.statusBadge} ${styles.badgeWarning}`}>Not available</span>
           </div>
 
-          <div className={styles.governorSpecsList}>
-            <div className={styles.governorSpecItem}>
-              <span className={styles.governorSpecLabel}>Max Lot Cap</span>
-              <span className={styles.governorSpecVal}>0.02 Lot</span>
-            </div>
-            <div className={styles.governorSpecItem}>
-              <span className={styles.governorSpecLabel}>Daily Loss Ceiling</span>
-              <span className={styles.governorSpecVal}>5.0%</span>
-            </div>
-          </div>
-
-          <div className={styles.governorFooterRow}>
-            <span className={styles.mt5PermText}>
-              MT5 Terminal:{' '}
-              <strong
-                className={
-                  !isBridgeConnected
-                    ? styles.textMuted
-                    : isMt5AlgoAllowed
-                    ? styles.textPositive
-                    : styles.textNegative
-                }
-              >
-                {!isBridgeConnected
-                  ? 'Disconnected'
-                  : isMt5AlgoAllowed
-                  ? 'Algo Permitted'
-                  : 'Blocked (Ctrl+E)'}
-              </strong>
-            </span>
-
-            <button
-              type="button"
-              onClick={handleToggleAutoTrading}
-              disabled={isTogglingAuto}
-              className={`${styles.fleetToggleBtn} ${
-                isAutoTradingActive ? styles.fleetTogglePause : styles.fleetToggleArm
-              }`}
-            >
-              {isTogglingAuto ? 'Updating...' : isAutoTradingActive ? 'Pause AI Fleet' : 'Arm AI Fleet'}
-            </button>
-          </div>
+          <p className={styles.mt5PermText}>
+            Orders are not routed to member accounts in this release. Each member needs a separate hosted MT5 worker linked to their verified account.
+          </p>
         </article>
       </section>
 

@@ -4,8 +4,8 @@ import { Metadata } from 'next';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 export const metadata: Metadata = {
-  title: 'Introducing Broker (IB) & Conflict Disclosure | Velarion Markets',
-  description: 'Full transparency regarding our Introducing Broker relationship with JustMarkets, compensation triggers, conflicts of interest, and regulatory status.',
+  title: 'Affiliate & Conflict Disclosure | Velarion Markets',
+  description: 'How Velarion’s JustMarkets affiliate relationship may be compensated and what it means for visitors.',
 };
 
 export default function IbDisclosurePage() {
@@ -14,15 +14,15 @@ export default function IbDisclosurePage() {
       <nav aria-label="Breadcrumb" style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '20px' }}>
         <Link href="/" style={{ color: 'var(--text-secondary)' }}>Home</Link>
         <span style={{ margin: '0 8px' }}>/</span>
-        <span style={{ color: 'var(--text-primary)' }}>IB &amp; Conflict Disclosure</span>
+        <span style={{ color: 'var(--text-primary)' }}>Affiliate Disclosure</span>
       </nav>
 
       <span className="section-eyebrow">Affiliate &amp; Broker Transparency</span>
       <h1 style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '16px', letterSpacing: '-0.5px' }}>
-        Introducing Broker (IB) &amp; Conflict of Interest Disclosure
+        Affiliate Relationship &amp; Conflict of Interest Disclosure
       </h1>
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '32px' }}>
-        Complete Transparency Notice &bull; Mandatory Review Prior to Registration
+        How the affiliate relationship works
       </p>
 
       {/* Primary Disclosure Callout */}
@@ -37,29 +37,29 @@ export default function IbDisclosurePage() {
           Affiliate Relationship Summary
         </div>
         <p style={{ fontSize: '13.5px', color: 'var(--text-primary)', lineHeight: 1.6, margin: 0 }}>
-          Velarion Markets operates as an Introducing Broker (IB) and technology affiliate for regulated multi-asset broker <strong>JustMarkets</strong>. Velarion Markets charges <strong>no platform subscription fee</strong> for curriculum access or quantitative terminal signals. In exchange, Velarion receives compensation from JustMarkets when users register via our partner referral code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>, fund their account, and execute trades.
+          Velarion is an independent education and affiliate platform. <strong>JustMarkets</strong> provides brokerage services and manages client accounts, deposits, withdrawals, and trade execution. Velarion may receive affiliate compensation under the applicable partner agreement when visitors use our referral link or code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>.
         </p>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '28px', color: 'var(--text-secondary)', lineHeight: 1.7, fontSize: '14px' }}>
         <section>
           <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '10px' }}>
-            1. Compensation Triggers and Ongoing Remuneration
+            1. Partner Compensation
           </h2>
           <p>
-            Velarion Markets may receive compensation structured as follows:
+            The applicable JustMarkets partner agreement determines whether compensation is payable, how referrals qualify, and how any amount is calculated.
           </p>
           <ul style={{ paddingLeft: '20px', marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <li>
-              <strong>Initial Trigger Event:</strong> An initial CPA or referral bonus may trigger once a referred user completes identity verification (KYC) and deposits the minimum required capital with JustMarkets.
+              <strong>Qualifying activity:</strong> Registration, identity checks, deposits, or trading activity do not by themselves guarantee a payment to Velarion. Any qualifying conditions are set by the partner agreement.
             </li>
             <li>
-              <strong>Ongoing Volume-Based Rebates:</strong> Velarion may receive continuous commissions based on the aggregate lot volume or spread rebates generated while users maintain active trading on their MT5 accounts.
+              <strong>Compensation model:</strong> The agreement may define referral, activity-based, or other compensation. This disclosure does not promise a specific payment type or amount.
             </li>
             <li>
-              <strong>Rate Transparency:</strong> Commission percentages vary according to the broker tier agreement.
+              <strong>Rates:</strong> No percentage or fixed amount is stated here.
               <span style={{ display: 'block', marginTop: '4px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                [Pending Owner Confirmation: Exact JustMarkets IB Commission Tier / Spread Rebate Rate %: Subject to formal tier agreement between website owner and JustMarkets affiliate management.]
+                Rates and qualifying activity depend on the applicable JustMarkets partner agreement and may change under its terms.
               </span>
             </li>
           </ul>
@@ -70,7 +70,7 @@ export default function IbDisclosurePage() {
             2. Inherent Conflict of Interest
           </h2>
           <p>
-            An inherent commercial conflict of interest exists in Introducing Broker relationships:
+            An affiliate relationship can create a commercial conflict of interest if compensation depends on referrals or trading activity:
           </p>
           <div style={{
             background: 'var(--bg-surface-1)',
@@ -80,53 +80,21 @@ export default function IbDisclosurePage() {
             marginTop: '8px'
           }}>
             <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6 }}>
-              Because volume-based broker compensation accrues as users trade regardless of whether trades close in profit or loss, an Introducing Broker could theoretically be financially incentivized to encourage frequent trading. Conversely, disciplined risk management and capital preservation often demand holding back, executing fewer trades, or stopping during unfavourable market regimes.
+              If Velarion receives activity-based compensation, it could benefit when eligible referred clients trade, regardless of whether their trades are profitable. Trading frequency does not guarantee a benefit to the client. Visitors should make their own decisions and review the broker’s costs and risks.
             </p>
           </div>
           <p style={{ marginTop: '12px' }}>
-            To actively mitigate this conflict of interest, Velarion Markets enforces mandatory user-controlled safety parameters:
+            Velarion does not hold client funds or manage broker accounts. The current release does not provide automated order execution. JustMarkets manages account funding and orders, and clients retain control of their broker accounts.
           </p>
-          <ul style={{ paddingLeft: '20px', marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <li>Strict position sizing limits (maximum lot caps tailored for account balance).</li>
-            <li>Mandatory daily maximum loss cutoffs and drawdown stops.</li>
-            <li>One-click emergency pause/kill switch allowing instantaneous cessation of all automated order submissions.</li>
-            <li>Non-custodial architecture: Velarion never accepts deposits or manages account withdrawals.</li>
-          </ul>
         </section>
 
         <section>
           <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '10px' }}>
-            3. Broker Legal Entities and Regulatory Oversight
+            3. Who Provides Brokerage Services
           </h2>
           <p>
-            JustMarkets operates internationally under licensed and regulated corporate entities:
+            JustMarkets is responsible for its brokerage services and identifies the contracting legal entity in its client agreement and account-opening documents. Check those documents directly with JustMarkets before opening or funding an account. Velarion is not the broker. Brokerage, client-account, deposit, withdrawal, and order services are provided by JustMarkets under its own terms.
           </p>
-          <ul style={{ paddingLeft: '20px', marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <li><strong>Just Global Markets Ltd:</strong> Regulated by the Seychelles Financial Services Authority (FSA) with Securities Dealer License No. SD088.</li>
-            <li><strong>JustMarkets Ltd:</strong> Authorized and regulated by the Cyprus Securities and Exchange Commission (CySEC) with License No. 401/21.</li>
-            <li><strong>Just Global Markets (PTY) Ltd:</strong> Authorized Financial Services Provider (FSP) regulated by the Financial Sector Conduct Authority (FSCA) in South Africa (FSP No. 51884).</li>
-            <li><strong>Just Global Markets (MU) Limited:</strong> Authorized and regulated by the Financial Services Commission (FSC) in Mauritius (License No. GB22200881).</li>
-          </ul>
-          <p style={{ marginTop: '10px', fontSize: '12.5px', color: 'var(--text-muted)' }}>
-            Contracting entity depends on the client country of residence. Client funds are segregated in accounts with Tier-1 international banking institutions.
-          </p>
-        </section>
-
-        <section>
-          <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '10px' }}>
-            4. Kenyan Capital Markets Authority (CMA) Pre-Launch Notice
-          </h2>
-          <div style={{
-            background: 'var(--bg-surface-2)',
-            border: '1px solid var(--border-default)',
-            borderRadius: '8px',
-            padding: '16px 20px',
-            marginTop: '8px'
-          }}>
-            <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6, color: 'var(--text-primary)' }}>
-              <strong>Notice Regarding Kenyan Regulatory Status:</strong> Velarion Markets has not yet obtained an algorithmic trading license or retail investment advisor approval from the Capital Markets Authority (CMA) of Kenya. A comprehensive Kenyan legal and regulatory compliance review has been designated as a mandatory pre-launch requirement prior to any commercial rollout of automated execution features within Kenya. Velarion Markets does not claim Kenyan CMA authorization at this time.
-            </p>
-          </div>
         </section>
       </div>
     </div>

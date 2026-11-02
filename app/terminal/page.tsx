@@ -80,7 +80,7 @@ export default async function TerminalPage() {
     : resolved.accountNumber;
 
   // =========================================================================
-  // GATED VIEW: FUNDING CHECKPOINT (Requires min $50 deposit on live account)
+  // Release-policy view: member trading is unavailable until provisioning is approved.
   // =========================================================================
   if (!isTerminalUnlocked) {
     return (

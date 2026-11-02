@@ -32,3 +32,18 @@
 ### SEC-04: Hardcoded Fallback Master Admin Token
 - **Evidence:** Client page components, API routes, and `lib/tradingApi.ts` contained a hardcoded fallback admin secret (`0c6b7ba4...`), allowing unauthenticated client-side callers to bypass key requirements or leak credentials via page bundle HTML/JS.
 - **Fix:** Removed all instances of the fallback secret across Next.js page components (`app/control/page.tsx`, `app/terminal/page.tsx`, `app/overview/page.tsx`, `app/settings/page.tsx`, `app/school/page.tsx`, `app/automation/page.tsx`, `app/academy/[lessonSlug]/page.tsx`, `app/activity/page.tsx`), Next.js BFF routes (`app/api/school/progress/route.ts`, `app/api/school/quiz/submit/route.ts`, `app/api/bridge/register/route.ts`, `app/api/accounts/status/route.ts`, `app/api/trades/live/route.ts`, `app/api/live/status/route.ts`, `app/api/positions/route.ts`), and helper modules (`lib/tradingApi.ts`). Server-side authorization fails closed when required environment secrets are absent, and secrets are never serialized to the browser. Protected engine state endpoints (`/api/live/status`, `/api/account/info`, `/api/positions`) require valid `x-velarion-key` verification, tested in `tests/test_engine_api_auth.py`.
+
+---
+
+## 2026-11-02 readiness follow-up
+
+The findings above are a historical audit snapshot. A current local review found and addressed these additional issues in code:
+
+| ID | Finding | Current status |
+|---|---|---|
+| SEC-07 | Broker trading passwords were stored in plaintext in SQLite and could be included by `SELECT *` user reads. | **Code remediated:** new writes/reads omit passwords; startup clears and attempts to drop the old column. Rotate any previously submitted broker password and old backups. |
+| SEC-08 | One MT5 adapter rotated through member logins while dispatching shared signals. | **Unsafe path removed:** member orders are no longer sent through that shared adapter. Isolated member workers are still not implemented. |
+| SEC-09 | Account status could use a browser-selected ID and report the VPS's one account as another member's connection. | **Code remediated:** trusted profile account IDs and exact bridge account matching are required. |
+| SEC-10 | Fleet status/enrollment routes exposed roster data and allowed enrollment without an administrator check. | **Code remediated:** BFF roster reads and writes now require administrator or internal authorization. |
+
+All 287 backend test suites and Next.js production builds pass clean locally. These changes have not yet been deployed to the remote VPS. Member execution remains blocked until isolated workers, protected credential provisioning, durable per-member consent, and VPS validation are complete.

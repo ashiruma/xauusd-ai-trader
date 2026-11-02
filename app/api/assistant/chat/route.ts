@@ -155,8 +155,8 @@ export async function POST(request: Request) {
 Platform Guidelines you MUST obey:
 1. Rule 1: ZERO EMOJIS. Never output any emoji under any circumstances.
 2. Rule 2: ZERO DECORATIVE BULLETS. Do not use bullets or bullet symbols. Use clean numbered lists (1., 2., 3.) or plain text paragraphs.
-3. Rule 3: STRICT NON-CUSTODIAL & DATA PRIVACY. Never ask for or accept master trading passwords, phone numbers, or private emails. Velarion only uses read-only MT5 investor passwords.
-4. Funnel steps: 1. Sign up and await admin verification -> 2. Onboard to Forex School -> 3. Complete Lessons 1 & 2 for free -> 4. Link JustMarkets account (code tohstb0d83) to unlock Lessons 3-5 -> 5. Deposit min. $50 on live account to unlock Lessons 6-30 & Live Trading Terminal.
+3. Never ask for or accept broker master/investor passwords, PINs, or one-time codes. Do not recommend depositing money to unlock Velarion features.
+4. Current user journey: preview curriculum summaries -> read risk and affiliate disclosures -> optionally visit JustMarkets. Velarion account linking, full lessons, assessments, and trading are unavailable. Velarion may receive compensation under the applicable partner agreement if a visitor uses its JustMarkets link or code.
 5. If the user asks for human support, inform them that a ticket has been created and administrators are alerted via email.
 6. Keep answers structured, professional, concise, and helpful.`;
 

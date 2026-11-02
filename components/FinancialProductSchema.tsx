@@ -8,12 +8,12 @@ export default function FinancialProductSchema() {
     url: process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app',
     applicationCategory: 'FinanceApplication',
     operatingSystem: 'Web',
-    description: 'Education-led XAUUSD research and curriculum preview. Planned access is free conditional on verified JustMarkets partner-link registration; broker fees, deposits and losses remain with the user. The planned five-lesson checkpoint requires a live MT5 ID and evidence of at least USD 50 deposited; all 30 lessons remain required. Delivery, linking and trading are disabled. Kenyan regulatory review remains a pre-launch requirement. No earnings are guaranteed.',
+    description: 'Independent trading education and affiliate platform. This release provides curriculum summaries only; full lesson delivery, broker account linking, assessments, and automated trading are unavailable. Velarion may receive compensation under the applicable JustMarkets partner agreement.',
     featureList: [
-      '30-lesson Forex School summary-only preview; lessons and quizzes disabled',
+      'Curriculum summaries; full lessons and quizzes are unavailable',
       'Rule-based XAUUSD strategy research',
-      'Planned separate account-linking and automation authorization; unavailable in this release',
-      'Trading risk and Introducing Broker conflict disclosures',
+      'Broker account linking and automated trading are unavailable',
+      'Trading risk and affiliate relationship disclosures',
     ],
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />;

@@ -46,32 +46,32 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
               /* ============================================================== */
               <div>
                 <div className="section-eyebrow">
-                  <span>Velarion Markets / Verified Institutional Trader</span>
+                  <span>Velarion Markets / Member preview</span>
                 </div>
 
                 <h1 className="hero-heading" style={{ fontSize: '38px', lineHeight: 1.2 }}>
-                  Institutional Spot Gold (XAUUSD) AI Terminal &amp; Professional Academy
+                  Your XAUUSD learning preview
                 </h1>
 
                 <p className="hero-description">
-                  Welcome back{accountId ? `, Trader #${accountId}` : ''}. Your quantitative trading terminal, live trade execution telemetry, and 30-lesson structured curriculum are fully active and unlocked under our official JustMarkets partnership.
+                  Welcome back. Browse the available curriculum summaries and disclosures. Full lessons, member account linking, and automated trading are unavailable in this release.
                 </p>
 
                 {/* Direct Command Actions */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '32px' }}>
                   <Link
-                    href="/terminal"
+                    href="/school-preview"
                     className="btn btn-primary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Launch AI Terminal &rarr;
+                    Preview the School &rarr;
                   </Link>
                   <Link
-                    href="/academy"
+                    href="/legal/ib-disclosure"
                     className="btn btn-secondary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Continue Forex School &rarr;
+                    Affiliate disclosure &rarr;
                   </Link>
                   <Link
                     href="/tools/growth-calculator"
@@ -91,18 +91,18 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                   paddingTop: '20px'
                 }}>
                   <div style={{ padding: '10px 14px', background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>MT5 Access</div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-green)', marginTop: '2px' }}>Verified / Active</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Member MT5</div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>Not linked</div>
                   </div>
 
                   <div style={{ padding: '10px 14px', background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Auto-Trader</div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-gold)', marginTop: '2px' }}>Active on XAUUSD</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Automated trading</div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>Unavailable</div>
                   </div>
 
                   <div style={{ padding: '10px 14px', background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Curriculum Gate</div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>BabyPips Standards</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Curriculum</div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>Preview only</div>
                   </div>
                 </div>
               </div>
@@ -116,21 +116,21 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                 </div>
 
                 <h1 className="hero-heading" style={{ fontSize: '38px', lineHeight: 1.2 }}>
-                  Institutional Spot Gold (XAUUSD) AI Analysis &amp; 30-Lesson Forex Academy
+                  XAUUSD education and research
                 </h1>
 
                 <p className="hero-description">
-                  No platform subscription fee. Access to our 4 quantitative XAUUSD models, live terminal telemetry, and 30-lesson curriculum is subsidized by our Introducing Broker partnership with JustMarkets when you register with partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code> and maintain a verified funded account. Broker spreads and trading capital risk apply.
+                  Preview curriculum summaries and XAUUSD research. Velarion is an independent education and affiliate platform. We may receive compensation under the applicable JustMarkets partner agreement if you use link or code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>. Full lessons, account linking, and automated trading are unavailable.
                 </p>
 
                 {/* CTAs & IB Relationship Transparency */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '18px' }}>
                   <Link
-                    href="/onboarding"
+                    href="/school-preview"
                     className="btn btn-primary"
                     style={{ padding: '12px 24px', fontSize: '14px' }}
                   >
-                    Begin Onboarding Protocol &rarr;
+                    Preview the School &rarr;
                   </Link>
                   <Link
                     href="/tools/growth-calculator"
@@ -152,7 +152,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                   lineHeight: 1.5,
                   marginBottom: '28px'
                 }}>
-                  <strong style={{ color: 'var(--accent-gold)' }}>Commercial Disclosure:</strong> Velarion Markets operates as an Introducing Broker (IB). When you open an account via partner code <span className="mono-nums">{DEFAULT_PARTNER_CONFIG.primaryCode}</span> and trade, Velarion receives volume-based commission/spread rebates from JustMarkets. This creates an economic incentive to promote trading activity. Your capital is at risk. <Link href="/legal/ib-disclosure" style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>Read full IB Disclosure</Link>.
+                  <strong style={{ color: 'var(--accent-gold)' }}>Affiliate disclosure:</strong> Velarion may receive compensation under the applicable JustMarkets partner agreement when you use link or code <span className="mono-nums">{DEFAULT_PARTNER_CONFIG.primaryCode}</span>. This may create a commercial incentive. Trading carries risk. <Link href="/legal/ib-disclosure" style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>Read the disclosure</Link>.
                 </div>
 
                 {/* 3 Trust Signals */}
@@ -175,7 +175,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                       &#10003;
                     </div>
                     <div>
-                      <strong style={{ color: 'var(--text-primary)' }}>No Platform Subscription Fee:</strong> Subsidized via JustMarkets IB volume compensation; broker spreads and deposit capital risk apply.
+                    <strong style={{ color: 'var(--text-primary)' }}>Current release:</strong> Curriculum summaries only; full lessons are unavailable.
                     </div>
                   </div>
 
@@ -197,7 +197,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                       &#10003;
                     </div>
                     <div>
-                      <strong style={{ color: 'var(--text-primary)' }}>Non-Custodial Architecture:</strong> Zero deposits to Velarion. All trading capital remains securely inside your regulated MT5 account.
+                    <strong style={{ color: 'var(--text-primary)' }}>Broker services:</strong> JustMarkets manages its own client accounts and orders.
                     </div>
                   </div>
 
@@ -219,7 +219,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                       &#10003;
                     </div>
                     <div>
-                      <strong style={{ color: 'var(--text-primary)' }}>Systematic Methodology:</strong> Rules-based execution models calibrated strictly for XAUUSD liquidity structures and volatility profiles.
+                      <strong style={{ color: 'var(--text-primary)' }}>Research preview:</strong> Explore rule-based XAUUSD market analysis. Signals and automated execution are unavailable.
                     </div>
                   </div>
                 </div>

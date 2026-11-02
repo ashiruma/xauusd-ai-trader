@@ -406,16 +406,14 @@ export default function LevelCelebrationModal({
                   lineHeight: 1.5,
                 }}
               >
-                <strong style={{ color: 'var(--text-primary)' }}>Trading Floor Transition:</strong>
+                <strong style={{ color: 'var(--text-primary)' }}>Current release:</strong>
                 <p style={{ margin: '4px 0 0' }}>
-                  You have cleared all 5 required foundation gates. Make your initial deposit of at least USD 50 into your JustMarkets live account to arm the Autonomous AI Trading Terminal and unlock Advanced Lessons 6&ndash;30.
+                  Full lessons, account linking, and trading are unavailable. Do not deposit money to unlock Velarion features.
                 </p>
               </div>
 
-              <a
-                href="https://one.justmarkets.link/a/tohstb0d83"
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/school-preview"
                 className="btn btn-primary"
                 style={{
                   padding: '13px 24px',
@@ -428,11 +426,11 @@ export default function LevelCelebrationModal({
                   display: 'block',
                 }}
               >
-                Deposit Minimum USD 50 on JustMarkets &rarr;
-              </a>
+                View School Preview &rarr;
+              </Link>
 
               <Link
-                href="/overview"
+                href="/legal/ib-disclosure"
                 className="btn btn-outline-gold"
                 style={{
                   padding: '11px 20px',
@@ -445,7 +443,7 @@ export default function LevelCelebrationModal({
                   display: 'block',
                 }}
               >
-                Open Trading Control Desk &rarr;
+                Read affiliate disclosure &rarr;
               </Link>
             </div>
           ) : (

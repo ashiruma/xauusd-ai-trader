@@ -5,10 +5,10 @@ import styles from './home.module.css';
 
 export const metadata: Metadata = {
   title: 'Velarion Markets | A More Considered Approach to Gold',
-  description: 'An education-led approach to XAUUSD. Explore structured learning, rule-based research, and a transparent path from broker registration to separately authorized automation.',
+  description: 'An independent XAUUSD education and affiliate platform. Preview curriculum summaries, review risks, and learn about the optional JustMarkets partner link.',
   openGraph: {
     title: 'Velarion Markets | Clarity before capital.',
-    description: 'Structured education, rule-based research, and deliberate decisions. Trading involves risk; Kenya regulatory review remains a pre-launch requirement.',
+    description: 'Curriculum summaries and XAUUSD research. Full lessons, account linking, and automated trading are unavailable in this release.',
     url: '/',
     type: 'website',
     images: [{ url: '/velarion_brand_navy.png', alt: 'Velarion Markets' }],
@@ -22,11 +22,9 @@ export const metadata: Metadata = {
 };
 
 const journey = [
-  { number: '01', title: 'Join through the JustMarkets link', copy: 'Intended member journey: register through the link on this website, then create a demo MT5 account at JustMarkets. Keep your trading account ID for verification; never share broker passwords.' },
-  { number: '02', title: 'Return to Velarion', copy: 'Use the email associated with JustMarkets and a separate Velarion password. Your MT5 trading account ID is required for the planned verification process, but neither it nor a matching email proves referral attribution or ownership.' },
-  { number: '03', title: 'Five lessons, then a funding checkpoint', copy: 'The planned checkpoint after lesson 5 requires a live trading account ID and trustworthy ownership, referral-attribution and deposit evidence of at least USD 50 deposited directly with the broker before lessons 6–30. Five lessons are not graduation.' },
-  { number: '04', title: 'Graduate only after all 30 lessons', copy: 'All 30 required core lessons and server-verified assessments remain mandatory. This review release offers summaries only: lesson delivery, completion and account linking remain disabled.' },
-  { number: '05', title: 'Authorize automation separately', copy: 'Funding does not unlock trading. Verified ownership, account-scoped consent, operational approval and exact worker acknowledgement remain separate gates. Automation may lose money; no demo testing or live execution is enabled here.' },
+  { number: '01', title: 'Preview the School', copy: 'Browse the curriculum summaries. Full lesson delivery and assessments are not available in this release.' },
+  { number: '02', title: 'Review the disclosures', copy: 'Understand the trading risks and Velarion’s optional affiliate relationship before you continue.' },
+  { number: '03', title: 'Visit JustMarkets if you choose', copy: 'Use the partner link and code if you want. JustMarkets handles its own accounts and broker services. Velarion account linking and trading are currently unavailable.' },
 ];
 
 export default function HomePage() {
@@ -74,7 +72,7 @@ export default function HomePage() {
             <Link href="/school-preview" className={styles.pillar}>
               <div className={styles.pillarTop}><span>LEARN</span><span aria-hidden="true">↗</span></div>
               <h3>A foundation<br />before a position.</h3>
-              <p>A 30-lesson School covering market mechanics, analysis, and risk—with mandatory comprehension checks.</p>
+              <p>Curriculum summaries covering market basics, analysis, and risk. Full lessons and quizzes are unavailable.</p>
               <span className={styles.pillarFooter}>Explore the curriculum <span aria-hidden="true">→</span></span>
             </Link>
             <Link href="/strategies" className={styles.pillar}>
@@ -97,13 +95,13 @@ export default function HomePage() {
         <div className={styles.container}>
           <div className={styles.sectionHeading}>
             <div><p className={styles.eyebrow}>02 / A deliberate progression</p><h2 id="journey-title">Every step.<br />In the right order.</h2></div>
-            <div className={styles.journeyIntro}><p className={styles.intro}>Planned journey, not active enrollment. Velarion access is 100% free on condition that you register through the JustMarkets link on this website and referral attribution is verified. Broker costs, deposits and market losses are yours.</p><Link className={styles.textLink} href="/how-it-works">View the full journey <span aria-hidden="true">↗</span></Link></div>
+            <div className={styles.journeyIntro}><p className={styles.intro}>Preview the School, read the disclosures, then visit JustMarkets if you choose. The affiliate link is optional. Full lessons, account linking, and trading are unavailable.</p><Link className={styles.textLink} href="/how-it-works">See how it works <span aria-hidden="true">↗</span></Link></div>
           </div>
           <ol className={styles.steps}>
             {journey.map(step => <li key={step.number}><span className={styles.stepNumber} aria-hidden="true">{step.number}</span><h3>{step.title}</h3><p>{step.copy}</p></li>)}
           </ol>
-          <div className={styles.partnerLine}><span>ACCESS THROUGH JUSTMARKETS <span className={styles.partnerCode}>/ {DEFAULT_PARTNER_CONFIG.primaryCode}</span></span><a className={styles.textLink} href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">View broker registration <span aria-hidden="true">↗</span></a></div>
-          <p className={styles.partnerNote}>Referral / IB relationship: Velarion receives referral compensation and volume-based rebates, creating a conflict of interest. Spreads, commissions, swaps and other applicable broker fees remain your responsibility; free platform access does not mean risk-free trading. <Link href="/legal/ib-disclosure">Read the full disclosure.</Link></p>
+          <div className={styles.partnerLine}><span>OPTIONAL JUSTMARKETS LINK <span className={styles.partnerCode}>/ {DEFAULT_PARTNER_CONFIG.primaryCode}</span></span><a className={styles.textLink} href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">Visit JustMarkets <span aria-hidden="true">↗</span></a></div>
+          <p className={styles.partnerNote}>Affiliate disclosure: Velarion may receive compensation under the applicable JustMarkets partner agreement when you use our link or code. This can create a commercial incentive. Broker fees and trading risks apply. <Link href="/legal/ib-disclosure">Read the disclosure.</Link></p>
         </div>
       </section>
 
@@ -111,7 +109,7 @@ export default function HomePage() {
         <div className={`${styles.container} ${styles.transparencyGrid}`}>
           <div><p className={styles.eyebrow}>03 / Transparency by design</p><h2 id="transparency-title">A polished interface.<br />An honest conversation.</h2><p className={styles.intro}>Professional presentation is not proof of regulatory approval, investment protection, or trading performance.</p><Link className={styles.textLink} href="/legal/risk-disclosure">Read the disclosures <span aria-hidden="true">↗</span></Link></div>
           <div className={styles.disclosures}>
-            <article><span className={styles.pending}>PRE-LAUNCH REQUIREMENT</span><h3>Kenya regulatory review</h3><p>Velarion has not obtained algorithmic trading licensing or retail investment adviser approval from Kenya’s CMA. Legal and regulatory review remains required before commercial deployment of this model in Kenya.</p></article>
+            <article><span className={styles.pending}>AVAILABILITY</span><h3>Check local requirements</h3><p>Platform features may not be available in every location. Review the terms that apply where you live before using broker services.</p></article>
             <article><span className={styles.pending}>SUBJECT TO VERIFICATION</span><h3>Eligibility &amp; execution readiness</h3><p>Partner attribution, broker entity and jurisdiction, account permissions, and execution readiness must be verified. Registration or a deposit does not confirm access or authorize live trading.</p></article>
             <Link className={styles.textLink} href="/risk-and-performance">Review evidence &amp; unresolved items <span aria-hidden="true">↗</span></Link>
           </div>

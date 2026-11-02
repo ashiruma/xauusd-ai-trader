@@ -5,7 +5,7 @@ import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 export const metadata: Metadata = {
   title: 'How It Works | Systematic 5-Step Member Funnel',
-  description: 'Explore the planned Velarion journey: JustMarkets referral and demo MT5 account, separate Velarion sign-in, a USD 50 live-account checkpoint after five lessons, all 30 lessons, and separate automation consent.',
+  description: 'See what the Velarion preview offers today and how its optional JustMarkets affiliate link works.',
 };
 
 export default function HowItWorksPage() {
@@ -38,7 +38,7 @@ export default function HowItWorksPage() {
             How Velarion Works
           </h1>
           <p style={{ fontSize: '15px', color: 'var(--text-secondary)', maxWidth: '720px', marginTop: '8px', lineHeight: 1.6 }}>
-            Velarion access is 100% free on condition that you register through the JustMarkets link provided on this website and your referral attribution is verified. Spreads, commissions, swaps, other applicable broker fees, deposits and market losses remain your responsibility. This is the planned five-step journey, not active enrollment: staging access remains pending, and lessons, assessments, broker linking, automation and trading remain disabled.
+            Start with the curriculum preview and disclosures. The JustMarkets affiliate link is optional; Velarion may receive compensation under the applicable partner agreement. Full lessons, assessments, account linking, and trading are unavailable in this release.
           </p>
         </div>
       </section>
@@ -77,10 +77,10 @@ export default function HowItWorksPage() {
               </span>
             </div>
             <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 10px' }}>
-              Register on JustMarkets with Velarion Partner Code
+              Optional JustMarkets link
             </h2>
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 16px' }}>
-              When School or member-backend access is restricted, use the existing JustMarkets partner link below. Register there and create a demo MT5 trading account to obtain its unique trading account ID. That ID is mandatory for the planned verification process. A referral click, account number or matching email alone does not prove registration, attribution or ownership; trustworthy broker-approved evidence is required under partner code <strong className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong>.
+              If you choose to visit JustMarkets, use link/code <strong className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong>. JustMarkets manages account registration and broker services. Using the link does not unlock Velarion trading.
             </p>
             <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
               <a
@@ -133,14 +133,14 @@ export default function HowItWorksPage() {
                 STEP 02
               </span>
               <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                RETURN WITH YOUR DEMO ACCOUNT ID
+                NO BROKER LINKING IN THIS RELEASE
               </span>
             </div>
             <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 10px' }}>
-              Return to Velarion with a Separate Password
+              Explore Velarion
             </h2>
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 16px' }}>
-              Use the email associated with your JustMarkets account and create or use a separate Velarion password. The demo MT5 trading account ID is required for the intended verification step, not as a substitute for your Velarion password. No broker master, investor or trading password, PIN or one-time code should be entered into Velarion.
+              Browse curriculum summaries and read the affiliate and risk disclosures. Velarion sign-in does not connect a broker account. Do not send broker passwords to Velarion.
             </p>
             <div
               style={{
@@ -151,31 +151,31 @@ export default function HowItWorksPage() {
               }}
             >
               <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '8px', padding: '16px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase' }}>MATCHING EMAIL</span>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0' }}>Same email</div>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase' }}>BROKER ACCOUNT</span>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0' }}>Not connected</div>
                 <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: 0 }}>
-                  Use the email associated with JustMarkets; matching email is not verification.
+                  Velarion does not currently link JustMarkets accounts.
                 </p>
               </div>
 
               <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '8px', padding: '16px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase' }}>VELARION PASSWORD</span>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0' }}>Separate password</div>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase' }}>PREVIEW ACCESS</span>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0' }}>No broker login needed</div>
                 <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: 0 }}>
-                  Authenticate only with your Velarion password, never a broker password.
+                  Use the public preview without linking or sharing broker credentials.
                 </p>
               </div>
 
               <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '8px', padding: '16px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase' }}>MT5 TRADING ACCOUNT ID</span>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0' }}>Required account ID</div>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase' }}>ACCOUNT ID</span>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0' }}>Not requested</div>
                 <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: 0 }}>
-                  Keep the demo trading account ID and broker server details. The ID is required for verification but proves neither ownership nor referral attribution alone.
+                  You do not need to provide an MT5 ID to view the current curriculum summaries.
                 </p>
               </div>
             </div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)', paddingTop: '10px' }}>
-              The broker verification workflow is not provisioned here. No MT5 ID submission or automatic verification is enabled by this copy update. Unfunded or demo-only accounts cannot activate Velarion trading or testing.
+              Member account verification and broker linking are unavailable in this release.
             </div>
           </div>
 
@@ -209,10 +209,10 @@ export default function HowItWorksPage() {
               </span>
             </div>
             <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 10px' }}>
-              Five Lessons, Then Verify a USD 50 Live Deposit
+              Full lessons are unavailable
             </h2>
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 16px' }}>
-              In the intended journey, learners complete the first five lessons before a checkpoint for lessons 6–30. At that checkpoint, sign in to your live account directly with JustMarkets; Velarion must receive the live MT5 trading account ID and trustworthy evidence of ownership, partner attribution and at least USD 50 deposited. USD 50 is a Velarion access condition, not a claim about broker minimums or safe capital. Deposit only with the broker. No automated broker verification is currently provided; this checkpoint is proposed policy, not active enforcement. Protected lesson delivery and assessment submission remain disabled.
+              The current release offers curriculum summaries only. Full lessons and assessments are not available. Do not deposit money to unlock Velarion features.
             </p>
             <Link
               href="/school-preview"
@@ -256,14 +256,14 @@ export default function HowItWorksPage() {
                 STEP 04
               </span>
               <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                ALL 30 LESSONS REMAIN REQUIRED
+                ACCOUNT LINKING UNAVAILABLE
               </span>
             </div>
             <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 10px' }}>
-              Finish the Course; Verify Ownership Separately
+              Member accounts are not linked
             </h2>
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 16px' }}>
-              Passing the five-lesson funding checkpoint is not graduation. All 30 required core School lessons and authoritative assessments must be completed to graduate. A checkpoint review does not replace independent execution-account ownership verification and secure linking. No browser progress is accepted as evidence. Broker linking remains disabled; linking and graduation never place orders or authorize automation.
+              Account linking is unavailable. Registration at JustMarkets or a Velarion login does not verify broker ownership, enroll you in full lessons, or authorize trading.
             </p>
             <div
               style={{
@@ -275,8 +275,8 @@ export default function HowItWorksPage() {
                 color: 'var(--text-secondary)',
               }}
             >
-              <strong style={{ color: 'var(--text-primary)' }}>Security Commitment: </strong>
-              No broker credentials are accepted in this preparation release. Future execution additionally requires explicit account-scoped automation consent and exact authenticated worker acknowledgement. Automation and trading remain disabled.
+              <strong style={{ color: 'var(--text-primary)' }}>Account security: </strong>
+              Never share your broker password, investor password, PIN, or one-time code with Velarion.
             </div>
           </div>
 
@@ -306,14 +306,14 @@ export default function HowItWorksPage() {
                 STEP 05
               </span>
               <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                DEMO-FIRST VALIDATION &amp; OPT-IN
+                NOT AVAILABLE
               </span>
             </div>
             <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 10px' }}>
-              Explicit Opt-In to Automated Trading (Demo-First)
+              Automated trading is unavailable
             </h2>
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 16px' }}>
-              Automation is OFF by default and unavailable in this release, including demo testing. A funded live account does not unlock it. Future testing or execution requires independent ownership verification, separate affirmative consent naming the account, environment, strategy version, permissions and risk settings, operational approval and exact authenticated worker acknowledgement. All 30 lessons remain required. Automation can lose money; neither earnings nor profitability while studying are promised. Deposits and withdrawals stay under your control directly with the broker.
+              Velarion does not currently connect member MT5 accounts or send broker orders. JustMarkets handles its own accounts, deposits, withdrawals, and trading. Trading involves risk; no results are promised.
             </p>
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
               <Link
@@ -353,7 +353,7 @@ export default function HowItWorksPage() {
       <section style={{ backgroundColor: 'var(--bg-surface-2)', borderTop: '1px solid var(--border-default)', padding: '28px 24px' }}>
         <div style={{ maxWidth: '1080px', margin: '0 auto', fontSize: '12px', color: 'var(--text-muted)' }}>
           <strong style={{ color: 'var(--text-primary)' }}>Risk Disclosure: </strong>
-          Trading spot gold (XAUUSD) on margin involves significant risk of loss and is not suitable for all investors. Never trade with capital you cannot afford to lose. Velarion does not guarantee trading profits, any income while studying, or future performance. Referral compensation and volume-based IB rebates create a conflict of interest; <Link href="/legal/ib-disclosure">read the IB disclosure</Link>. Kenya legal and regulatory review remains a pre-launch requirement; broker registration does not establish local authorization.
+          Trading leveraged products involves risk of loss. Velarion may receive compensation under the applicable JustMarkets partner agreement when you use our link or code; this may create a commercial incentive. <Link href="/legal/ib-disclosure">Read the affiliate disclosure</Link>.
         </div>
       </section>
     </div>

@@ -9,10 +9,10 @@ import AiAssistantWidget from '@/components/AiAssistantWidget';
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app'),
   title: {
-    default: 'Velarion Markets | Institutional XAUUSD Quantitative Trading & Forex School',
+    default: 'Velarion Markets | XAUUSD Education & Affiliate Platform',
     template: '%s | Velarion Markets'
   },
-  description: 'Velarion curriculum preview and planned JustMarkets referral journey. Separate Velarion credentials, required MT5 account ID, five-lesson USD 50 checkpoint and all 30 lessons. Delivery and trading remain disabled.',
+  description: 'Independent XAUUSD education and affiliate platform. Curriculum summaries are available; full lessons, account linking, and automated trading are currently unavailable.',
   keywords: [
     'XAUUSD',
     'Gold Trading',
@@ -39,8 +39,8 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app',
     siteName: 'Velarion Markets',
-    title: 'Velarion Markets | Institutional XAUUSD Quantitative Trading & Forex Academy',
-    description: 'Education-led gold research and a 30-lesson curriculum preview. Conditional free platform access through verified JustMarkets referral; broker costs and losses apply. Automation remains disabled.',
+    title: 'Velarion Markets | XAUUSD Education & Affiliate Platform',
+    description: 'Explore curriculum summaries and XAUUSD research. Velarion may receive compensation under the applicable JustMarkets partner agreement. Trading is unavailable.',
     images: [
       {
         url: '/og-preview.png',
@@ -52,8 +52,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Velarion Markets | Spot Gold AI Quant & Forex Academy',
-    description: 'Structured gold-market research and a 30-lesson curriculum preview. Trading remains disabled; no earnings are guaranteed. Kenya regulatory review remains required.',
+    title: 'Velarion Markets | XAUUSD Education Preview',
+    description: 'Curriculum summaries, affiliate disclosure, and XAUUSD research. Full lesson delivery and trading are unavailable.',
     images: ['/og-preview.png']
   },
   robots: {

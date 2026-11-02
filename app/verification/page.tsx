@@ -4,6 +4,8 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { GateRequirement, AccessStatusResponse, StepStatus } from '@/lib/access-control';
+import { RELEASE_POLICY } from '@/lib/release-policy';
+import ConnectionPending from '@/components/ConnectionPending';
 
 function VerificationContent() {
   const searchParams = useSearchParams();
@@ -133,6 +135,10 @@ function VerificationContent() {
   const completedCount = data?.requirements.filter((r) => r.status === 'complete').length || 0;
   const totalCount = data?.requirements.length || 6;
   const isFullyUnlocked = data?.canAccessTerminal;
+
+  if (!RELEASE_POLICY.connected || !RELEASE_POLICY.automationEligible || !RELEASE_POLICY.tradingEnabled) {
+    return <ConnectionPending title="Member verification is unavailable" />;
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: '#080C14', color: '#F8FAFC', padding: '32px 16px 80px' }}>

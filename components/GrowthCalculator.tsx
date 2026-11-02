@@ -386,7 +386,7 @@ export default function GrowthCalculator() {
               Deploy This Model Live with JustMarkets MT5 Raw Spreads
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-              To execute 200-pip compounding without slippage drag, accounts require raw interbank spreads (from 0.0 pips) and zero execution delays. Register through our verified institutional partner link to unlock direct AI terminal signals and automated 2.0% risk guardrails.
+              This is an illustration only. It does not predict results, provide trading signals, or connect to a broker. Trading features are unavailable in this release.
             </p>
           </div>
 
@@ -427,7 +427,7 @@ export default function GrowthCalculator() {
           color: 'var(--text-secondary)',
           lineHeight: 1.5
         }}>
-          <strong>Micro-Lot Guardrail Note:</strong> For starting accounts between $10.00 and $50.00, minimum trade sizes are 0.01 micro-lots. With 3000:1 leverage on JustMarkets MT5, a $10-$50 deposit comfortably meets margin requirements for 0.01 XAUUSD positions ($4.14 margin at $4,144 Gold spot).
+          <strong>Risk note:</strong> This calculator does not confirm that an account can trade a particular instrument or position size. Contract terms, margin requirements, and costs depend on the broker and account. Check current terms with JustMarkets.
         </div>
       </div>
     </div>

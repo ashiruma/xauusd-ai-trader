@@ -10,7 +10,6 @@ interface HomeBrokerSectionProps {
 
 export default function HomeBrokerSection({ initialSignedIn }: HomeBrokerSectionProps) {
   const [isSignedIn, setIsSignedIn] = useState<boolean>(initialSignedIn);
-  const [accountId, setAccountId] = useState<string>('');
 
   useEffect(() => {
     fetch('/api/auth/session')
@@ -18,11 +17,6 @@ export default function HomeBrokerSection({ initialSignedIn }: HomeBrokerSection
       .then((data) => {
         if (data.authenticated) {
           setIsSignedIn(true);
-          const user = data.user || data.session;
-          const candidate = user?.mt5Account || user?.accountId || '';
-          if (candidate && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(candidate)) {
-            setAccountId(candidate);
-          }
         } else {
           setIsSignedIn(false);
         }
@@ -38,13 +32,13 @@ export default function HomeBrokerSection({ initialSignedIn }: HomeBrokerSection
         <div className="broker-card broker-card-grid">
           <div>
             <span className="status-badge status-completed" style={{ marginBottom: '12px' }}>
-              OFFICIAL BROKER PARTNERSHIP
+              JUSTMARKETS AFFILIATE LINK
             </span>
             <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '12px', letterSpacing: '-0.3px' }}>
-              Subsidized Platform Access via JustMarkets IB Partnership
+              Learn first. Choose your broker separately.
             </h2>
             <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '20px' }}>
-              No software subscription fee. Platform analytics, telemetry feeds, and 30-lesson academy modules are subsidized through our Introducing Broker relationship with JustMarkets. Velarion receives volume-based rebates from broker spreads when trades execute. Trading capital remains strictly in your regulated MT5 account. Broker spreads and trading risks apply.
+              Velarion is an independent education and affiliate platform. If you use our JustMarkets link or code, we may receive compensation under the applicable partner agreement. JustMarkets sets the terms and manages its own accounts, deposits, withdrawals, and orders. Trading involves risk; no account or trading access is unlocked here.
             </p>
             <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
               <a
@@ -72,35 +66,33 @@ export default function HomeBrokerSection({ initialSignedIn }: HomeBrokerSection
             {isSignedIn ? (
               <div>
                 <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-green)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Verified Partner Account Active
+                  Signed in
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-                  <div>Account: <strong className="mono-nums" style={{ color: 'var(--text-primary)' }}>#{accountId || 'ACTIVE'}</strong></div>
-                  <div>Sponsor: <span style={{ color: 'var(--accent-gold)', fontWeight: 600 }}>JustMarkets MT5</span></div>
-                  <div>Partner Code: <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code></div>
-                  <div>Status: <span style={{ color: 'var(--accent-green)', fontWeight: 600 }}>Institutional Access Unlocked</span></div>
+                  <div>Use the School to preview the available lessons.</div>
+                  <div>Partner code: <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code></div>
+                  <div>Broker registration and account services are handled by JustMarkets.</div>
                 </div>
                 <div style={{ marginTop: '16px' }}>
                   <Link
-                    href="/terminal"
+                    href="/school-preview"
                     className="btn btn-secondary"
                     style={{ width: '100%', fontSize: '12px', padding: '8px 12px' }}
                   >
-                    Open AI Terminal &rarr;
+                    Preview the School &rarr;
                   </Link>
                 </div>
               </div>
             ) : (
               <div>
                 <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  5-Stage Activation Protocol
+                  Start here
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px', color: 'var(--text-secondary)' }}>
-                  <div>1. Register at JustMarkets with code <strong className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong></div>
-                  <div>2. Fund your verified MT5 Standard or Pro account</div>
-                  <div>3. Complete mandatory Forex School risk modules</div>
-                  <div>4. Review IB disclosures &amp; configure safety stops</div>
-                  <div>5. Link account &amp; authorize automated execution</div>
+                  <div>1. Preview the available education.</div>
+                  <div>2. Review the affiliate disclosure and broker terms.</div>
+                  <div>3. If you choose, visit JustMarkets using the link and code <strong className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong>.</div>
+                  <div>JustMarkets handles account opening, funding, and trading.</div>
                 </div>
               </div>
             )}

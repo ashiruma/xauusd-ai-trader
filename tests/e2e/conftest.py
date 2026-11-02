@@ -342,6 +342,9 @@ def fake_mt5(monkeypatch):
     monkeypatch.setattr(mt5_mod, "MT5_AVAILABLE", True)
     monkeypatch.setattr(live_mod, "mt5", terminal)
     monkeypatch.setattr(live_mod, "MT5_AVAILABLE", True)
+    monkeypatch.setattr(settings.mt5, "login", 1200533810)
+    monkeypatch.setattr(settings.mt5, "server", "JustMarkets-Demo3")
+    monkeypatch.setattr(settings, "execution_enabled", True)
     return terminal
 
 

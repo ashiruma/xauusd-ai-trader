@@ -30,12 +30,12 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
       <section style={{ padding: '56px 0', background: 'var(--bg-surface-1)', borderBottom: '1px solid var(--border-default)' }}>
         <div className="container-main">
           <div style={{ textAlign: 'center', marginBottom: '36px' }}>
-            <span className="section-eyebrow">Trader Command Center</span>
+            <span className="section-eyebrow">Member resources</span>
             <h2 style={{ fontSize: '28px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.4px', marginBottom: '10px' }}>
-              Your Institutional Trading &amp; Learning Hub
+              Your learning preview
             </h2>
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', maxWidth: '640px', margin: '0 auto', lineHeight: 1.6 }}>
-              Direct access to real-time algorithmic execution, curriculum progression, and capital compounding models.
+              Curriculum summaries are available. Account linking, full lessons, and trading are not.
             </p>
           </div>
 
@@ -44,14 +44,14 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
             <div className="feature-card-clean" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '24px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                  <span className="status-badge status-completed">LIVE TELEMETRY</span>
-                  <span className="mono-nums" style={{ fontSize: '11px', color: 'var(--accent-gold)' }}>AUTONOMOUS</span>
+                  <span className="status-badge status-warning">UNAVAILABLE</span>
+                  <span className="mono-nums" style={{ fontSize: '11px', color: 'var(--accent-gold)' }}>NOT LINKED</span>
                 </div>
                 <h3 style={{ fontSize: '17px', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                  AI Trading Terminal
+                  Trading terminal
                 </h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  Live Spot Gold feeds, autonomous trade execution engine, open positions, floating PnL, and consensus strategy signals mapped to Academy lessons.
+                  Member MT5 connections and automated order execution are not available in this release.
                 </p>
               </div>
               <div style={{ marginTop: '20px' }}>
@@ -60,7 +60,7 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
                   className="btn btn-primary"
                   style={{ width: '100%', fontSize: '13px', padding: '10px 16px' }}
                 >
-                  Enter AI Terminal &rarr;
+                  View availability &rarr;
                 </Link>
               </div>
             </div>
@@ -69,23 +69,23 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
             <div className="feature-card-clean" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '24px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                  <span className="status-badge status-warning">SEQUENTIAL CURRICULUM</span>
-                  <span className="mono-nums" style={{ fontSize: '11px', color: 'var(--accent-gold)' }}>30 LESSONS</span>
+                  <span className="status-badge status-warning">PREVIEW ONLY</span>
+                  <span className="mono-nums" style={{ fontSize: '11px', color: 'var(--accent-gold)' }}>SUMMARIES</span>
                 </div>
                 <h3 style={{ fontSize: '17px', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                  Forex School / Spot Gold
+                  School preview
                 </h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  Sequential gated curriculum backed by BabyPips factual standards. Pass mandatory comprehension checks to unlock advanced institutional strategies.
+                  Browse the available curriculum summaries. Full lessons and quizzes are unavailable.
                 </p>
               </div>
               <div style={{ marginTop: '20px' }}>
                 <Link
-                  href="/academy"
+                  href="/school-preview"
                   className="btn btn-secondary"
                   style={{ width: '100%', fontSize: '13px', padding: '10px 16px' }}
                 >
-                  Resume Forex School &rarr;
+                  Browse curriculum &rarr;
                 </Link>
               </div>
             </div>
@@ -121,18 +121,18 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
   }
 
   /* ============================================================== */
-  /* GUEST CONVERSION FUNNEL: 3-STEP SPONSORED ACCESS               */
+  /* GUEST PATH: PREVIEW, DISCLOSURE, OPTIONAL PARTNER LINK          */
   /* ============================================================== */
   return (
     <section id="how-to-get-access" style={{ padding: '64px 0', background: 'var(--bg-surface-1)', borderBottom: '1px solid var(--border-default)' }}>
       <div className="container-main">
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <span className="section-eyebrow">Structured Onboarding Funnel</span>
+          <span className="section-eyebrow">Getting started</span>
           <h2 style={{ fontSize: '30px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.4px', marginBottom: '12px' }}>
-            How to Unlock Subsidized Platform Access
+            Start with the preview
           </h2>
           <p style={{ fontSize: '15px', color: 'var(--text-secondary)', maxWidth: '640px', margin: '0 auto', lineHeight: 1.6 }}>
-            Velarion Markets charges no software subscription fees. Platform access is subsidized through our Introducing Broker partnership with JustMarkets. You retain 100% non-custodial control of your capital. Broker spreads and trading risk apply.
+            Review the curriculum and risks first. The JustMarkets affiliate link is optional; account linking and trading are unavailable.
           </p>
         </div>
 
@@ -142,24 +142,24 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                 <span className="mono-nums" style={{ fontSize: '24px', fontWeight: 800, color: 'var(--accent-gold)' }}>01</span>
-                <span className="status-badge status-completed">PARTNER GATEWAY</span>
+                <span className="status-badge status-completed">OPTIONAL PARTNER LINK</span>
               </div>
               <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '10px', color: 'var(--text-primary)' }}>
-                Register on JustMarkets
+                Visit JustMarkets
               </h3>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Open your MT5 trading account through our official partner link. Partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code> links your account to our Introducing Broker agreement, subsidizing software costs.
+                If you choose to open an account, use our link and code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>. Velarion may receive compensation under the applicable partner agreement. Review the <Link href="/legal/ib-disclosure">affiliate disclosure</Link>.
               </p>
             </div>
             <div style={{ marginTop: '24px' }}>
               <a
                 href={DEFAULT_PARTNER_CONFIG.primaryLink}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener noreferrer sponsored"
                 className="btn btn-primary"
                 style={{ width: '100%', fontSize: '13px', padding: '11px 16px' }}
               >
-                Register on JustMarkets &rarr;
+                Visit JustMarkets &rarr;
               </a>
             </div>
           </div>
@@ -169,17 +169,17 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                 <span className="mono-nums" style={{ fontSize: '24px', fontWeight: 800, color: 'var(--accent-gold)' }}>02</span>
-                <span className="status-badge status-completed">NON-CUSTODIAL</span>
+                <span className="status-badge status-completed">NO DEPOSIT TO PREVIEW</span>
               </div>
               <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '10px', color: 'var(--text-primary)' }}>
-                Fund Your MT5 Account
+                Preview the School
               </h3>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Make your initial trading deposit directly into your own JustMarkets account. Velarion Markets never holds client deposits or withdrawal access—your capital remains strictly with the regulated broker.
+                Browse the available lesson summaries. Full lesson delivery and assessments are not enabled in this release.
               </p>
             </div>
             <div style={{ marginTop: '24px', padding: '12px 14px', background: 'var(--bg-surface-2)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              No management fees. Client funds held directly at broker.
+              No deposit is needed to view the current preview.
             </div>
           </div>
 
@@ -188,22 +188,22 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                 <span className="mono-nums" style={{ fontSize: '24px', fontWeight: 800, color: 'var(--accent-gold)' }}>03</span>
-                <span className="status-badge status-completed">MANDATORY PROTOCOL</span>
+                <span className="status-badge status-completed">NOT AVAILABLE</span>
               </div>
               <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '10px', color: 'var(--text-primary)' }}>
-                Verify, Learn &amp; Activate
+                Account linking and trading
               </h3>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Verify your MT5 Account ID, complete required risk modules, configure your lot caps and drawdown stops, and explicitly authorize automated execution when you are ready.
+                Member account verification and automated trading are not available. Do not send broker passwords to Velarion.
               </p>
             </div>
             <div style={{ marginTop: '24px' }}>
               <Link
-                href="/onboarding"
+                href="/legal/ib-disclosure"
                 className="btn btn-outline-gold"
                 style={{ width: '100%', fontSize: '13px', padding: '11px 16px' }}
               >
-                Begin 5-Stage Onboarding &rarr;
+                Read affiliate disclosure &rarr;
               </Link>
             </div>
           </div>

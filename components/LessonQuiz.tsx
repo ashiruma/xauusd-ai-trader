@@ -741,11 +741,11 @@ export default function LessonQuiz({
             </div>
 
             <h2 id="milestone-1-title" style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px', letterSpacing: '-0.4px', lineHeight: 1.25 }}>
-              Lesson 2 Passed: Connect JustMarkets Account
+              Account linking is unavailable
             </h2>
 
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '20px' }}>
-              You have completed the foundational market structure. To unlock <strong>Lessons 3, 4, and 5</strong> (covering Fair Value Gaps, Institutional Order Blocks, and Asymmetric Risk), connect your free JustMarkets MT5 account. Subsidized 100% free under official partner code <strong style={{ color: 'var(--accent-gold)' }}>tohstb0d83</strong>.
+              Velarion does not currently connect member MT5 accounts or unlock full lessons. Browse the curriculum summaries instead. Never send broker passwords to Velarion.
             </p>
 
             <div style={{
@@ -781,15 +781,13 @@ export default function LessonQuiz({
               >
                 Link MT5 Account ID &rarr;
               </Link>
-              <a
-                href="https://one.justmarkets.link/a/tohstb0d83"
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/school-preview"
                 className="btn btn-outline-gold"
                 style={{ padding: '11px 20px', fontSize: '13px' }}
               >
                 Need an account? Open Free JustMarkets MT5 &rarr;
-              </a>
+              </Link>
             </div>
           </div>
         </div>
@@ -852,16 +850,16 @@ export default function LessonQuiz({
 
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--border-accent)', borderRadius: 'var(--radius-xs, 2px)', marginBottom: '20px' }}>
               <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-gold)', fontFamily: 'var(--font-mono, monospace)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                MILESTONE 2 / MIN. USD 50 LIVE DEPOSIT REQUIRED
+                FEATURE UNAVAILABLE
               </span>
             </div>
 
             <h2 id="milestone-2-title" style={{ fontSize: '25px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px', letterSpacing: '-0.4px', lineHeight: 1.25 }}>
-              Foundation Track Complete: Activate Live Trading Floor
+              Full lessons and trading are unavailable
             </h2>
 
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '20px' }}>
-              You have mastered the foundations. To maintain execution discipline and access <strong>Lessons 6 to 30</strong> plus the <strong>Live Autonomous XAUUSD AI Terminal</strong>, make a deposit of at least <strong>USD 50</strong> into your live JustMarkets account.
+              This release provides curriculum summaries only. It does not provide full lesson delivery, broker account linking, or automated order execution. Do not deposit money to unlock Velarion features.
             </p>
 
             {/* 4 Compelling Value Drivers */}
@@ -880,19 +878,19 @@ export default function LessonQuiz({
             }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Live Autonomous AI Signals</strong>: Real-time London &amp; NY Overlap breakout triggers streamed directly to your terminal.</span>
+                <span><strong>Trading signals:</strong> Unavailable in this release.</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Institutional Order Flow Blotter</strong>: Live detection of Smart Money liquidity sweeps, order blocks, and fair value gaps.</span>
+                <span><strong>Order execution:</strong> Unavailable in this release.</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Complete 30-Lesson Syllabus</strong>: Full access to the 200-Pip Growth Matrix and multi-agent confluence setups.</span>
+                <span><strong>Lessons:</strong> Curriculum summaries only; full lessons are unavailable.</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: '#10B981', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>100% Capital Custody</strong>: Zero subscription fees. Your USD 50 stays in your regulated JustMarkets MT5 account to trade or withdraw anytime.</span>
+                <span><strong>Broker services:</strong> JustMarkets handles its own accounts, deposits, and orders.</span>
               </div>
             </div>
 
@@ -904,15 +902,15 @@ export default function LessonQuiz({
                 className="btn btn-primary"
                 style={{ padding: '13px 24px', fontSize: '14px', fontWeight: 700 }}
               >
-                Deposit Minimum USD 50 on JustMarkets &rarr;
+                View School Preview &rarr;
               </a>
 
               <Link
-                href="/accounts?redirect=/academy/lesson-6"
+                href="/legal/ib-disclosure"
                 className="btn btn-outline-gold"
                 style={{ padding: '11px 20px', fontSize: '13px' }}
               >
-                Already Funded? Verify MT5 Account ID &rarr;
+                Read affiliate disclosure &rarr;
               </Link>
             </div>
           </div>

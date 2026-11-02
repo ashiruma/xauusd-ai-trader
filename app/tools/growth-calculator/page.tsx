@@ -431,7 +431,7 @@ export default function GrowthCalculatorPage() {
           <div>
             <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase' }}>Live Broker Execution</div>
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              Requires mandatory referral registration, funded deposit, and explicit trading authorization.
+              This is an illustration only. It does not connect to a broker or place orders. Velarion account linking and trading are unavailable.
             </p>
           </div>
         </div>

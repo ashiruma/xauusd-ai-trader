@@ -10,6 +10,8 @@ import Link from 'next/link';
 import { FOREX_LESSONS } from '@/lib/curriculum';
 import CelebrationTriggerButton from '@/components/celebration/CelebrationTriggerButton';
 import { evaluateLessonAccess } from '@/lib/curriculum-firewall';
+import { RELEASE_POLICY } from '@/lib/release-policy';
+import ConnectionPending from '@/components/ConnectionPending';
 
 export const metadata: Metadata = {
   title: 'Forex School | Systematic Curriculum & Checkpoints',
@@ -22,6 +24,9 @@ export default async function MemberSchoolPage({
 }: {
   searchParams?: Promise<{ celebrate?: string }>;
 }) {
+  if (!RELEASE_POLICY.courseDeliveryEnabled) {
+    return <ConnectionPending title="Full lesson delivery is unavailable" />;
+  }
   const params = searchParams ? await searchParams : {};
   const autoCelebrateKey = (params.celebrate as 'foundation' | 'beginner' | 'intermediate' | 'advanced') || undefined;
   const cookieStore = await cookies();

@@ -7,6 +7,15 @@ export interface VpsHeartbeat {
   status: 'ONLINE' | 'OFFLINE';
   mt5_connected: boolean;
   active_account?: string;
+  accounts?: Array<{
+    account_id: string;
+    server?: string;
+    mt5_connected: boolean;
+    is_connected?: boolean;
+    status?: string;
+    last_quote_at?: string;
+    ping_ms?: number;
+  }>;
   server?: string;
   trading_mode?: string;
   uptime_seconds?: number;
@@ -28,6 +37,7 @@ export function recordVpsHeartbeat(data: Partial<VpsHeartbeat>): VpsHeartbeat {
     status: 'ONLINE',
     mt5_connected: Boolean(data.mt5_connected),
     active_account: data.active_account || undefined,
+    accounts: Array.isArray(data.accounts) ? data.accounts : undefined,
     server: data.server || undefined,
     trading_mode: data.trading_mode || 'DEMO',
     uptime_seconds: data.uptime_seconds || 0,

@@ -214,23 +214,23 @@ export default function AssistantPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <span style={{ fontWeight: 700, color: 'var(--accent-gold, #B45309)' }}>1.</span>
-                  <span><strong>Register on JustMarkets:</strong> Use partner code <code>tohstb0d83</code> to subsidize platform access.</span>
+                  <span><strong>Preview the School:</strong> Browse curriculum summaries and review the disclosures.</span>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <span style={{ fontWeight: 700, color: 'var(--accent-gold, #B45309)' }}>2.</span>
-                  <span><strong>Fund Your Account:</strong> $10 for Standard Cent (1 oz/lot) or $200 for Pro (raw spread).</span>
+                  <span><strong>Broker account terms:</strong> Check current account types, costs, and requirements directly with JustMarkets. No deposit is needed to view Velarion previews.</span>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <span style={{ fontWeight: 700, color: 'var(--accent-gold, #B45309)' }}>3.</span>
-                  <span><strong>Forex School:</strong> Pass 30 sequential lessons and 6 required checkpoints.</span>
+                  <span><strong>Affiliate link (optional):</strong> Visit JustMarkets using our link or code. Velarion may receive compensation under its partner agreement.</span>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <span style={{ fontWeight: 700, color: 'var(--accent-gold, #B45309)' }}>4.</span>
-                  <span><strong>Link MT5 (Least-Privilege):</strong> Connect read-only investor password; master passwords prohibited.</span>
+                  <span><strong>Account linking:</strong> Member MT5 connections are unavailable. Never send broker passwords to Velarion.</span>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <span style={{ fontWeight: 700, color: 'var(--accent-gold, #B45309)' }}>5.</span>
-                  <span><strong>Demo Automation:</strong> Opt into Candidate Strategy v2 with instant Pause and Emergency Stop controls.</span>
+                  <span><strong>Trading:</strong> Automated execution is unavailable. No deposit unlocks Velarion features.</span>
                 </div>
               </div>
 

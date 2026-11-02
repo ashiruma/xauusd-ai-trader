@@ -4,7 +4,7 @@ import { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Terms of Service | Velarion Markets',
-  description: 'Terms and conditions governing access to Velarion Markets software, educational materials, and introducing broker services.',
+  description: 'Terms for using Velarion’s education and affiliate platform.',
 };
 
 export default function TermsPage() {
@@ -30,16 +30,16 @@ export default function TermsPage() {
             1. Nature of the Service
           </h2>
           <p>
-            Velarion Markets provides quantitative market analysis software, educational courses on Spot Gold (XAUUSD) and Forex trading, and an Introducing Broker (IB) connection to JustMarkets. Velarion Markets is an independent technology and education provider. Velarion Markets does not hold, custody, or manage client funds, and does not operate as a depository institution, banking firm, or registered investment fund.
+            Velarion is an independent education and affiliate platform. The current release provides curriculum summaries only; full lesson delivery, account linking, assessments, and automated trading are unavailable. JustMarkets provides its own brokerage services under its client agreements.
           </p>
         </section>
 
         <section>
           <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '10px' }}>
-            2. Mandatory Broker Referral &amp; Funded Deposit Requirements
+            2. Affiliate Relationship
           </h2>
           <p>
-            Planned Velarion access is 100% free on condition that you register through this website’s JustMarkets link and referral attribution is verified under partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>tohstb0d83</code>. Create a demo MT5 account at the broker, then return using its associated email and a separate Velarion password. A trading account ID is mandatory for the planned verification step, but an ID or email alone does not prove registration, ownership or attribution. After the first five lessons, the intended checkpoint requires a live trading account ID and trustworthy evidence of at least USD 50 deposited before lessons 6–30. All 30 lessons and authoritative assessments remain required for graduation. Broker fees, deposits and market losses are your responsibility; USD 50 is not a guarantee of safe capital or a broker minimum. This local review does not implement the checkpoint or enable enrollment, course delivery, assessments, account linking or trading. <Link href="/legal/ib-disclosure">Referral and volume-based IB compensation create a conflict of interest.</Link>
+            Use of the JustMarkets link is optional. Velarion may receive compensation under the applicable partner agreement when you use the link or partner code. Terms, qualifying activity, and any payment are determined by that agreement. This relationship may create a commercial incentive. <Link href="/legal/ib-disclosure">Read the affiliate disclosure.</Link>
           </p>
         </section>
 
@@ -48,7 +48,7 @@ export default function TermsPage() {
             3. Independent Account Custody &amp; Withdrawal Authority
           </h2>
           <p>
-            All trading deposits, equity, and realized gains remain under the 100% exclusive custody of your regulated broker account at JustMarkets. Velarion Markets never requests, collects, or stores your broker master passwords, investor passwords, or withdrawal pins. You retain sole authority and discretion over deposits and withdrawals directly with JustMarkets at all times.
+            JustMarkets handles its own client accounts, deposits, withdrawals, and orders. Do not share your broker password, investor password, or withdrawal credentials with Velarion.
           </p>
         </section>
 
@@ -72,10 +72,10 @@ export default function TermsPage() {
 
         <section>
           <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '10px' }}>
-            6. Regulatory Compliance &amp; Jurisdiction Notice
+            6. Availability and Local Requirements
           </h2>
           <p>
-            Velarion Markets operates in compliance with international technological best practices. In jurisdictions such as Kenya, offering commercial automated trade execution or discretionary trading services may require licensing under the Capital Markets Authority (CMA) Act. Kenya legal and regulatory review remains required before commercial deployment; this review is not evidence of CMA authorization or a scheduled audit. Users are responsible for ensuring compliance with laws applicable in their country of residence.
+            Velarion provides education and platform features as made available. Features may differ by location. You are responsible for checking the requirements that apply where you live before using any broker service. JustMarkets provides its own brokerage services under its client agreements; Velarion does not manage broker accounts or funds.
           </p>
         </section>
 

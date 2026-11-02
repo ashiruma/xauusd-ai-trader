@@ -18,6 +18,16 @@ type BridgeStatusPayload = {
   symbol?: string;
   account?: { login?: string | number; server?: string };
   active_account?: string | number;
+  accounts?: Array<{
+    account_id?: string | number;
+    login?: string | number;
+    server?: string;
+    mt5_connected?: boolean;
+    is_connected?: boolean;
+    status?: string;
+    last_quote_at?: string;
+    ping_ms?: number;
+  }>;
   server?: string;
   timestamp?: string;
 };
@@ -78,15 +88,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
   }
 
-  // 2. Resolve account ID from Profile, Cookies, Session, or Admin Heartbeat
-  const cookieMt5 = cookieStore.get('velarion_mt5_account')?.value;
+  // 2. Resolve the account from trusted identity data. A browser cookie is
+  // user-controlled and cannot select which broker account is queried.
   const sessionMt5 = (session as any)?.mt5Account || (session as any)?.accountId;
   const heartbeatMt5 = heartbeat?.active_account ? String(heartbeat.active_account) : null;
 
   const accountId =
     normalizeAccountId(profileMt5Id) ||
-    normalizeAccountId(cookieMt5) ||
-    normalizeAccountId(sessionMt5) ||
+    (!userId ? normalizeAccountId(sessionMt5) : null) ||
     (isOwner ? normalizeAccountId(heartbeatMt5) || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810' : null);
 
   const environment = cookieStore.get('velarion_account_env')?.value === 'LIVE' ? 'LIVE' : 'DEMO';
@@ -146,16 +155,30 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const connected = Boolean(
-      data.mt5_connected ||
-      data.is_connected ||
-      data.status === 'CONNECTED' ||
-      heartbeat?.mt5_connected
+    const heartbeatAccount = normalizeAccountId(heartbeatMt5);
+    const remoteAccount = normalizeAccountId(data.account?.login ?? data.active_account);
+    const accountWorker = data.accounts?.find((item) => normalizeAccountId(item.account_id ?? item.login) === accountId)
+      || heartbeat?.accounts?.find((item) => normalizeAccountId(item.account_id) === accountId);
+    const accountWorkerConnected = Boolean(
+      accountWorker && (
+        accountWorker.mt5_connected ||
+        accountWorker.is_connected ||
+        accountWorker.status === 'CONNECTED'
+      )
     );
+    const heartbeatConnected = heartbeatAccount === accountId && heartbeat?.mt5_connected === true;
+    const remoteConnected = remoteAccount === accountId && Boolean(
+      data.mt5_connected || data.is_connected || data.status === 'CONNECTED'
+    );
+    const accountMismatch = Boolean(!accountWorker && remoteAccount && remoteAccount !== accountId);
+    const connected = accountWorker
+      ? accountWorkerConnected
+      : !accountMismatch && Boolean(heartbeatConnected || remoteConnected);
     const remoteAge = ageFromTimestamp(data.timestamp);
+    const accountAge = ageFromTimestamp(accountWorker?.last_quote_at);
     const localAge = heartbeat?.received_at ? Math.max(0, Math.round((Date.now() - heartbeat.received_at) / 1000)) : null;
-    const secondsSinceHeartbeat = remoteAge ?? localAge ?? (heartbeatStatus.heartbeat ? heartbeatStatus.seconds_since_last_seen : null);
-    const isStale = secondsSinceHeartbeat !== null && secondsSinceHeartbeat > STALE_AFTER_SECONDS;
+    const secondsSinceHeartbeat = accountAge ?? remoteAge ?? localAge ?? (heartbeatStatus.heartbeat ? heartbeatStatus.seconds_since_last_seen : null);
+    const isStale = accountWorker?.status === 'STALE' || (secondsSinceHeartbeat !== null && secondsSinceHeartbeat > STALE_AFTER_SECONDS);
 
     const status = !connected ? 'DISCONNECTED' : isStale ? 'STALE' : 'CONNECTED';
 
@@ -166,28 +189,46 @@ export async function GET(req: NextRequest) {
       environment,
       mt5Connected: status === 'CONNECTED',
       broker: 'JustMarkets',
-      server: data.account?.server || data.server || heartbeat?.server || 'JustMarkets-Demo3',
+      server: accountWorker?.server || (remoteAccount === accountId ? data.account?.server || data.server : undefined) || (heartbeatAccount === accountId ? heartbeat?.server : undefined),
       symbol: data.symbol || 'XAUUSD',
       tradingMode: data.trading_mode || heartbeat?.trading_mode || environment,
       lastHeartbeatAt: data.timestamp || heartbeat?.timestamp || null,
       secondsSinceHeartbeat,
       staleAfterSeconds: STALE_AFTER_SECONDS,
-      reason: !connected ? 'The MT5 broker gateway is currently disconnected.' : isStale ? 'The bridge heartbeat is stale.' : undefined,
+      reason: !connected
+        ? accountMismatch
+          ? 'The connected MT5 account does not match this member account.'
+          : 'No isolated MT5 worker is reporting this member account.'
+        : isStale ? 'The bridge heartbeat is stale.' : undefined,
     });
   } catch {
-    const isBridgeLive = Boolean(heartbeatStatus.is_online && heartbeat?.mt5_connected);
+    const heartbeatAccount = normalizeAccountId(heartbeat?.active_account);
+    const accountWorker = heartbeat?.accounts?.find((item) => normalizeAccountId(item.account_id) === accountId);
+    const isBridgeLive = Boolean(
+      heartbeatStatus.is_online && (
+        (accountWorker && (accountWorker.mt5_connected || accountWorker.status === 'CONNECTED')) ||
+        (heartbeatAccount === accountId && heartbeat?.mt5_connected)
+      )
+    );
+    const heartbeatAge = ageFromTimestamp(accountWorker?.last_quote_at || heartbeat?.timestamp)
+      ?? (heartbeat?.received_at ? Math.max(0, Math.round((Date.now() - heartbeat.received_at) / 1000)) : null);
+    const fallbackStatus = !isBridgeLive
+      ? 'UNAVAILABLE'
+      : accountWorker?.status === 'STALE' || (heartbeatAge !== null && heartbeatAge > STALE_AFTER_SECONDS)
+        ? 'STALE'
+        : 'RECONNECTING';
     return NextResponse.json({
       success: true,
-      status: isBridgeLive ? 'CONNECTED' : (heartbeatStatus.is_online ? 'RECONNECTING' : 'UNAVAILABLE'),
+      status: fallbackStatus,
       accountId,
       environment,
-      mt5Connected: isBridgeLive,
+      mt5Connected: false,
       broker: 'JustMarkets',
-      server: heartbeat?.server || 'JustMarkets-Demo3',
+      server: accountWorker?.server || (heartbeatAccount === accountId ? heartbeat?.server : undefined),
       lastHeartbeatAt: heartbeat?.timestamp || null,
-      secondsSinceHeartbeat: heartbeat?.received_at ? Math.max(0, Math.round((Date.now() - heartbeat.received_at) / 1000)) : null,
+      secondsSinceHeartbeat: heartbeatAge,
       staleAfterSeconds: STALE_AFTER_SECONDS,
-      reason: isBridgeLive ? undefined : 'The VPS MT5 bridge could not be reached.',
+      reason: fallbackStatus === 'UNAVAILABLE' ? 'No isolated MT5 worker is reporting this member account.' : 'The VPS status API could not be reached.',
     });
   }
 }

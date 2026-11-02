@@ -74,6 +74,7 @@ export async function POST(req: NextRequest) {
       timestamp,
       mt5_connected,
       active_account,
+      accounts,
       server,
       trading_mode,
       uptime_seconds,
@@ -96,10 +97,41 @@ export async function POST(req: NextRequest) {
       updateActiveTunnelUrl(cleanTunnel);
     }
 
+    const cleanAccounts = Array.isArray(accounts)
+      ? accounts.slice(0, 500).flatMap((entry: unknown) => {
+          if (!entry || typeof entry !== 'object') return [];
+          const item = entry as Record<string, unknown>;
+          const accountId = typeof item.account_id === 'string' || typeof item.account_id === 'number'
+            ? String(item.account_id).trim()
+            : '';
+          if (!/^\d{5,12}$/.test(accountId)) return [];
+
+          const lastQuoteAt = typeof item.last_quote_at === 'string' && Number.isFinite(Date.parse(item.last_quote_at))
+            ? new Date(Date.parse(item.last_quote_at)).toISOString()
+            : undefined;
+          const connected = Boolean(item.mt5_connected ?? item.is_connected);
+          const allowedStatuses = ['CONNECTED', 'STALE', 'DISCONNECTED', 'RECONNECTING', 'UNAVAILABLE'];
+          const status = typeof item.status === 'string' && allowedStatuses.includes(item.status.toUpperCase())
+            ? item.status.toUpperCase()
+            : connected ? 'CONNECTED' : 'DISCONNECTED';
+          const ping = Number(item.ping_ms);
+
+          return [{
+            account_id: accountId,
+            server: typeof item.server === 'string' ? item.server.trim().slice(0, 120) || undefined : undefined,
+            mt5_connected: connected,
+            status,
+            last_quote_at: lastQuoteAt,
+            ping_ms: Number.isFinite(ping) ? Math.min(600_000, Math.max(0, ping)) : undefined,
+          }];
+        })
+      : undefined;
+
     const recorded = recordVpsHeartbeat({
       timestamp,
       mt5_connected,
       active_account,
+      accounts: cleanAccounts,
       server,
       trading_mode,
       uptime_seconds,

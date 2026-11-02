@@ -63,26 +63,28 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             init_kwargs["password"] = settings.mt5.password
         if settings.mt5.server:
             init_kwargs["server"] = settings.mt5.server
+        if settings.mt5.portable:
+            init_kwargs["portable"] = True
 
         try:
-            initialized = False
-            # 1. First: attach directly to any already running MT5 terminal session
-            initialized = mt5.initialize(path=target_path) if target_path else mt5.initialize()
+            # Connect to terminal path / credentials if configured, or attach to running terminal
+            initialized = mt5.initialize(**init_kwargs) if init_kwargs else mt5.initialize()
 
-            # 2. If attach failed and explicit credentials provided, attempt explicit connection
-            if not initialized and init_kwargs:
-                mt5.shutdown()
-                initialized = mt5.initialize(**init_kwargs)
-
-            # 3. Final fallback: retry bare initialize
-            if not initialized:
-                mt5.shutdown()
-                initialized = mt5.initialize()
+            # If the configured terminal is already open under a different login,
+            # shut it down and retry with this worker's explicit credentials.
+            if initialized and not self.matches_configured_account():
+                if init_kwargs:
+                    mt5.shutdown()
+                    initialized = mt5.initialize(**init_kwargs)
 
             if not initialized:
                 code, desc = mt5.last_error()
                 self._last_error = f"MT5 initialization failed: ({code}) {desc}"
                 logger.warning(self._last_error)
+                self._connected = False
+                return False
+
+            if not self.matches_configured_account():
                 self._connected = False
                 return False
 
@@ -126,68 +128,6 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         if found_symbol:
             self._symbol = found_symbol
         return self._symbol
-
-    def connect_account(self, login: int, password: str, server: str, min_deposit_usd: float = 100.0) -> Dict[str, Any]:
-        """
-        Authenticate and switch to a client JustMarkets account.
-        Validates minimum deposit requirement ($100.00).
-        """
-        if not MT5_AVAILABLE:
-            return {"success": False, "message": "MetaTrader5 library not installed."}
-
-        # Attempt login
-        success = mt5.login(login=int(login), password=str(password), server=str(server))
-        if not success:
-            init_kwargs = {"login": int(login), "password": str(password), "server": str(server)}
-            if settings.mt5.path:
-                init_kwargs["path"] = settings.mt5.path
-            success = mt5.initialize(**init_kwargs)
-
-        if not success:
-            code, desc = mt5.last_error()
-            return {
-                "success": False,
-                "message": f"JustMarkets authentication failed: ({code}) {desc}. Please verify your Account ID, Password, and Server."
-            }
-
-        acc = mt5.account_info()
-        if acc is None:
-            return {
-                "success": False,
-                "message": "Failed to retrieve account details after authentication."
-            }
-
-        balance = float(acc.balance)
-        equity = float(acc.equity)
-
-        # Deposit validation ($100+ requirement)
-        if balance < min_deposit_usd and equity < min_deposit_usd:
-            return {
-                "success": False,
-                "message": f"Minimum deposit requirement not met: Current account equity is ${equity:.2f} (Balance: ${balance:.2f}). A minimum deposit of ${min_deposit_usd:.2f} is required to activate automated trading for this account.",
-                "deposit_required": min_deposit_usd,
-                "current_equity": equity,
-                "current_balance": balance,
-                "login": login
-            }
-
-        # Update active settings
-        settings.mt5.login = int(login)
-        settings.mt5.server = str(server)
-        self._connected = True
-
-        self._detect_and_select_symbol()
-
-        return {
-            "success": True,
-            "message": f"Account #{login} successfully connected! Verified Equity: ${equity:.2f}. Minimum deposit requirement validated.",
-            "login": login,
-            "server": server,
-            "equity": equity,
-            "balance": balance,
-            "leverage": acc.leverage,
-            "currency": acc.currency
-        }
 
     def disconnect(self) -> None:
         if MT5_AVAILABLE and self._connected:
@@ -235,6 +175,38 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         except Exception as e:
             logger.debug(f"Error checking MT5 account trade mode: {e}")
             return "UNKNOWN"
+
+    def matches_configured_account(self) -> bool:
+        """Return true only when MT5 is logged into this worker's configured account."""
+        if not MT5_AVAILABLE:
+            self._last_error = "MetaTrader5 Python library is not installed"
+            return False
+
+        expected_login = getattr(settings.mt5, "login", None)
+        expected_server = str(getattr(settings.mt5, "server", None) or "").strip()
+        try:
+            expected = int(expected_login) if expected_login else None
+            account = mt5.account_info()
+            actual = int(getattr(account, "login", 0)) if account else None
+            actual_server = str(getattr(account, "server", "") or "").strip()
+        except Exception:
+            expected = None
+            actual = None
+            actual_server = ""
+
+        if not expected:
+            self._last_error = "No expected MT5 login is configured for this worker"
+            return False
+        if not expected_server:
+            self._last_error = "No expected MT5 server is configured for this worker"
+            return False
+        if actual != expected:
+            self._last_error = f"Connected MT5 account does not match this worker (expected #{expected})"
+            return False
+        if actual_server.casefold() != expected_server.casefold():
+            self._last_error = f"Connected MT5 server does not match this worker (expected '{expected_server}')"
+            return False
+        return True
 
     def get_account_info(self) -> Dict[str, Any]:
         if not self.is_connected():
@@ -331,42 +303,30 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             logger.debug(f"Error querying filling mode: {e}")
         return getattr(mt5, "ORDER_FILLING_FOK", getattr(mt5, "ORDER_FILLING_IOC", 0))
 
-    def submit_order(
-        self,
-        order: Order,
-        login: Optional[int] = None,
-        password: Optional[str] = None,
-        server: Optional[str] = None
-    ) -> Order:
+    def submit_order(self, order: Order) -> Order:
         if not self.is_connected():
             order.status = OrderStatus.REJECTED
             order.error_message = f"MT5 terminal disconnected: {self._last_error}"
             db.record_order(order)
             return order
 
-        # Handle dynamic account rotation if target account differs from current terminal session
-        if MT5_AVAILABLE and login is not None and password:
-            try:
-                acc_info = mt5.account_info()
-                current_login = acc_info.login if acc_info else None
-                if current_login != int(login):
-                    logger.info(f"[ACCOUNT ROTATION] Switching MT5 terminal session to account #{login} ({server})...")
-                    switched = mt5.login(login=int(login), password=str(password), server=str(server or "JustMarkets-Live"))
-                    if not switched:
-                        code, desc = mt5.last_error()
-                        order.status = OrderStatus.REJECTED
-                        order.error_message = f"Account rotation failed for #{login}: ({code}) {desc}"
-                        logger.warning(order.error_message)
-                        db.record_order(order)
-                        return order
-                    self._detect_and_select_symbol()
-            except Exception as e:
-                logger.error(f"Account rotation exception for #{login}: {e}")
-
         if not self.is_trade_allowed():
             order.status = OrderStatus.REJECTED
             order.error_message = "Automated trading is disabled in MT5 terminal. Please toggle 'Algo Trading' (Ctrl+E) in MT5 toolbar."
             logger.warning(f"MT5 order rejected: {order.error_message}")
+            db.record_order(order)
+            return order
+
+        if not self.matches_configured_account():
+            order.status = OrderStatus.REJECTED
+            order.error_message = self._last_error or "Connected MT5 account is not authorized for this worker"
+            logger.error("MT5 order rejected: %s", order.error_message)
+            db.record_order(order)
+            return order
+
+        if not settings.execution_enabled:
+            order.status = OrderStatus.REJECTED
+            order.error_message = "Order refused: execution is disabled for this worker."
             db.record_order(order)
             return order
 
@@ -435,14 +395,14 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             error_code = result.retcode if result else mt5.last_error()[0]
             order.status = OrderStatus.REJECTED
             order.error_message = f"MT5 order_send rejected: retcode {error_code}"
-            logger.error(f"MT5 order execution failed for account #{login or 'default'}: {order.error_message}")
+            logger.error("MT5 order execution failed for configured account #%s: %s", settings.mt5.login, order.error_message)
         else:
             order.status = OrderStatus.FILLED
             order.ticket = result.order
             order.filled_price = result.price
             order.slippage_points = round(abs(result.price - price) / settings.contract.point_size, 1)
             order.executed_at = datetime.now(timezone.utc)
-            logger.info(f"MT5 order filled for #{login or 'default'}! Ticket={result.order}, FillPrice={result.price}")
+            logger.info("MT5 order filled for configured account #%s. Ticket=%s, FillPrice=%s", settings.mt5.login, result.order, result.price)
 
         db.record_order(order)
         return order
@@ -495,7 +455,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         return positions
 
     def close_position(self, ticket: int, reason: str = "MANUAL") -> Optional[TradeRecord]:
-        if not self.is_connected():
+        if not self.is_connected() or not self.matches_configured_account():
             return None
 
         positions = mt5.positions_get(ticket=ticket)
@@ -543,7 +503,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         return trade
 
     def modify_position(self, ticket: int, stop_loss: float, take_profit: float) -> bool:
-        if not self.is_connected():
+        if not self.is_connected() or not self.matches_configured_account():
             return False
 
         positions = mt5.positions_get(ticket=ticket)

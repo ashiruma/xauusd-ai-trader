@@ -63,7 +63,7 @@ export default function WhyGoldPage() {
               Launch 200-Pip Growth Engine
             </Link>
             <Link href="/academy" className="herbaria-btn-underline" style={{ marginLeft: '8px' }}>
-              Read 30-Lesson Curriculum Folio &rarr;
+              View School Preview &rarr;
             </Link>
           </div>
         </header>
@@ -261,7 +261,7 @@ export default function WhyGoldPage() {
                 </tr>
                 <tr style={{ borderBottom: '1px dotted var(--hb-hairline-amber)' }}>
                   <td style={{ padding: '12px 14px 12px 0', color: 'var(--text-primary)' }}>Broker Custody</td>
-                  <td style={{ padding: '12px 14px', color: 'var(--hb-accent-citron)', fontWeight: 700 }}>100% Regulated Broker (JustMarkets)</td>
+                  <td style={{ padding: '12px 14px', color: 'var(--hb-accent-citron)', fontWeight: 700 }}>Broker services by JustMarkets</td>
                   <td style={{ padding: '12px 14px', color: 'var(--text-secondary)' }}>Broker Dependent</td>
                   <td style={{ padding: '12px 0 12px 14px', color: 'var(--hb-accent-vermillion)' }}>Unregulated Offshore Exchanges</td>
                 </tr>
@@ -289,7 +289,7 @@ export default function WhyGoldPage() {
               Execute Systematic Gold Strategies on JustMarkets MT5
             </h3>
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-              Traders maintain 100% direct custody over all deposits, equity, and withdrawals through regulated broker partner JustMarkets. Velarion Markets never touches client capital.
+              JustMarkets handles its own client accounts, deposits, and withdrawals under its terms. Velarion is an independent education and affiliate platform.
             </p>
           </div>
 

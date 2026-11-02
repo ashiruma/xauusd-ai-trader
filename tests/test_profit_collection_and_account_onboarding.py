@@ -198,66 +198,34 @@ def test_trailing_stop_sell(test_coordinator):
 
 def test_account_connect_rejects_under_100_deposit(monkeypatch):
     """
-    Verifies the strict $100.00 USD deposit policy:
-    An external user connecting an account with < $100 equity is REJECTED.
+    Verifies that the retired /api/account/connect endpoint fails closed with HTTP 410.
     """
     client = TestClient(app)
-
-    # Mock mt5.login and account_info returning $45.00 equity
-    fake_mt5 = SimpleNamespace(
-        login=lambda **kwargs: True,
-        initialize=lambda **kwargs: True,
-        account_info=lambda: SimpleNamespace(balance=45.0, equity=45.0, margin_free=45.0, leverage=500, currency="USD"),
-        symbols_get=lambda: [SimpleNamespace(name="XAUUSD.m")],
-        symbol_select=lambda sym, en: True
-    )
-    import execution.mt5_adapter as mt5_mod
-    monkeypatch.setattr(mt5_mod, "mt5", fake_mt5)
-    monkeypatch.setattr(mt5_mod, "MT5_AVAILABLE", True)
 
     resp = client.post("/api/account/connect", json={
         "login": 9991234,
         "password": "guestPassword123",
         "server": "JustMarkets-Demo3"
     })
+    assert resp.status_code == 410
     data = resp.json()
-
-    assert data["success"] is False
-    assert "Minimum deposit requirement not met" in data["message"]
-    assert data["deposit_required"] == 100.0
-    assert data["current_equity"] == 45.0
+    assert "retired" in data["detail"].lower()
 
 
 def test_account_connect_accepts_100_plus_deposit(monkeypatch):
     """
-    Verifies that an external account with >= $100.00 deposit is approved and activated.
+    Verifies that the retired /api/account/connect endpoint refuses credentials with HTTP 410.
     """
     client = TestClient(app)
-
-    fake_mt5 = SimpleNamespace(
-        login=lambda **kwargs: True,
-        initialize=lambda **kwargs: True,
-        account_info=lambda: SimpleNamespace(balance=250.0, equity=250.0, margin_free=250.0, leverage=500, currency="USD"),
-        symbols_get=lambda: [SimpleNamespace(name="XAUUSD.m")],
-        symbol_info=lambda s: SimpleNamespace(name=s, visible=True),
-        symbol_select=lambda sym, en: True,
-        terminal_info=lambda: SimpleNamespace(connected=True, trade_allowed=True)
-    )
-    import execution.mt5_adapter as mt5_mod
-    monkeypatch.setattr(mt5_mod, "mt5", fake_mt5)
-    monkeypatch.setattr(mt5_mod, "MT5_AVAILABLE", True)
 
     resp = client.post("/api/account/connect", json={
         "login": 9995678,
         "password": "guestPassword123",
         "server": "JustMarkets-Live"
     })
+    assert resp.status_code == 410
     data = resp.json()
-
-    assert data["success"] is True
-    assert data["equity"] == 250.0
-    assert data["login"] == 9995678
-    assert "successfully connected" in data["message"]
+    assert "do not submit broker passwords" in data["detail"].lower()
 
 
 def test_profit_manager_and_account_info_endpoints():

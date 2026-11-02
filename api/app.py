@@ -341,12 +341,6 @@ class BacktestRequest(BaseModel):
     base_price: float = 2650.0
 
 
-class ConnectAccountRequest(BaseModel):
-    login: int
-    password: str
-    server: str = "JustMarkets-Demo3"
-
-
 # ==================== REST Endpoints ====================
 
 @app.get("/api/status")
@@ -571,67 +565,15 @@ async def reset_risk_baseline():
 
 
 @app.post("/api/account/connect")
-async def connect_account(req: ConnectAccountRequest):
-    """
-    Connect an external or client JustMarkets account to the autonomous trading bot.
-    Strictly enforces $100.00+ minimum deposit requirement.
-    """
-    res = coordinator.mt5_adapter.connect_account(
-        login=req.login,
-        password=req.password,
-        server=req.server,
-        min_deposit_usd=settings.risk.min_guest_deposit_usd
+async def connect_account():
+    """Retired: member accounts cannot rotate through a shared MT5 terminal."""
+    raise HTTPException(
+        status_code=410,
+        detail=(
+            "Shared-terminal account login is retired. Member-specific trading is unavailable "
+            "until isolated hosted MT5 workers are provisioned. Do not submit broker passwords."
+        ),
     )
-
-    if not res.get("success"):
-        return res
-
-    # Switch trading mode to LIVE and update coordinator metrics
-    settings.trading_mode = TradingMode.LIVE
-    settings.data_mode = DataMode.LIVE_MT5
-
-    # Update RiskEngine with verified account equity
-    equity = res.get("equity", 100.0)
-    coordinator.risk_engine.initial_equity = equity
-    coordinator.risk_engine.peak_equity = equity
-    coordinator.risk_engine.daily_starting_equity = equity
-
-    # Persist trader credentials for continuous multi-account fleet execution!
-    try:
-        db.save_or_update_trader_credentials(
-            account_id=str(req.login),
-            password=req.password,
-            server=req.server,
-            equity=equity
-        )
-        logger.info(f"Enrolled account #{req.login} in autonomous fleet execution database.")
-    except Exception as e:
-        logger.warning(f"Could not persist trader credentials: {e}")
-
-    # Re-warm feed if LiveTrader is available
-    try:
-        from execution.live_trader import live_trader
-        live_trader._symbol = coordinator.mt5_adapter._symbol
-        if not live_trader.is_running:
-            live_trader.start(background=True)
-        else:
-            live_trader.warm_up_feed()
-    except Exception as e:
-        logger.warning(f"Could not re-warm feed after account switch: {e}")
-
-    # Broadcast account connected event
-    coordinator.broadcast({
-        "type": "ACCOUNT_CONNECTED",
-        "data": {
-            "login": req.login,
-            "server": req.server,
-            "equity": res.get("equity"),
-            "balance": res.get("balance"),
-        },
-        "timestamp": datetime.now(timezone.utc).isoformat()
-    })
-
-    return res
 
 
 class PartnerVerificationRequest(BaseModel):
@@ -1470,6 +1412,7 @@ async def get_admin_fleet_status():
             "school_completed": bool(t.get("school_completed")),
             "completed_lessons": len(t.get("completed_lessons") or []),
             "server": t.get("server") or "JustMarkets-Live",
+            "execution_status": "NOT_PROVISIONED",
         })
 
     return {
@@ -1479,6 +1422,8 @@ async def get_admin_fleet_status():
         "accounts": sanitized,
         "daily_profit_cap_wins": 5,
         "max_drawdown_limit_pct": 3.0,
+        "member_execution_ready": False,
+        "execution_note": "No isolated MT5 worker is provisioned for member accounts.",
     }
 
 
@@ -1501,9 +1446,8 @@ async def enroll_fleet_account(req: EnrollFleetAccountRequest):
     server = req.server or "JustMarkets-Demo3"
     name = req.name or f"Trader #{clean_id}"
 
-    db.save_or_update_trader_credentials(
+    db.save_or_update_trader_profile(
         account_id=clean_id,
-        password="",
         server=server,
         equity=eq,
         email=req.email,
@@ -1515,11 +1459,12 @@ async def enroll_fleet_account(req: EnrollFleetAccountRequest):
 
     return {
         "success": True,
-        "message": f"Account #{clean_id} enrolled in autonomous fleet roster.",
+        "message": f"Account #{clean_id} added to the roster. Member-specific execution is not provisioned.",
         "account_id": clean_id,
         "name": name,
         "equity": eq,
-        "server": server
+        "server": server,
+        "execution_status": "NOT_PROVISIONED",
     }
 
 
@@ -1784,14 +1729,21 @@ async def get_algo_trading_status():
 @app.post("/api/live/start", dependencies=[Depends(verify_internal_api_key)])
 async def start_live_trading():
     from execution.live_trader import live_trader
-    if settings.trading_mode == TradingMode.LIVE:
-        actual_mode = coordinator.mt5_adapter.get_verified_account_mode() if (coordinator.mt5_adapter and hasattr(coordinator.mt5_adapter, "get_verified_account_mode")) else "UNKNOWN"
-        expected_mode = getattr(settings, "expected_account_mode", "DEMO").upper()
-        if actual_mode != "REAL":
-            raise HTTPException(
-                status_code=400,
-                detail=f"Live order execution refused: broker metadata reports account mode '{actual_mode}', but LIVE mode requires verified 'REAL' account (expected: '{expected_mode}')."
-            )
+    if not settings.execution_enabled:
+        raise HTTPException(status_code=403, detail="MT5 order execution is disabled by the worker configuration.")
+    if not coordinator.mt5_adapter.matches_configured_account():
+        raise HTTPException(
+            status_code=503,
+            detail="Live execution refused: the connected MT5 login and server do not match this worker's configuration.",
+        )
+    actual_mode = coordinator.mt5_adapter.get_verified_account_mode() if hasattr(coordinator.mt5_adapter, "get_verified_account_mode") else "UNKNOWN"
+    expected_mode = getattr(settings, "expected_account_mode", "DEMO").upper()
+    required_mode = "REAL" if expected_mode in ("LIVE", "REAL") else "DEMO"
+    if actual_mode != required_mode:
+        raise HTTPException(
+            status_code=400,
+            detail=f"MT5 execution refused: broker metadata reports '{actual_mode}', while worker configuration requires '{required_mode}'."
+        )
     started = live_trader.start(background=True)
     return {
         "success": started,

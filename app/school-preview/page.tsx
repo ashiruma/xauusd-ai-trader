@@ -83,7 +83,7 @@ export default function SchoolPreviewPage() {
             Velarion Forex School Preview
           </h1>
           <p style={{ fontSize: '15px', color: 'var(--text-secondary)', maxWidth: '720px', marginTop: '8px', lineHeight: 1.6 }}>
-            Explore the essential risk checkpoints required before unlocking automated strategy execution. Planned Velarion access is 100% free on condition that you register through the JustMarkets link on this website and referral attribution is verified. Broker fees, deposits and trading losses remain yours. Only summaries are available here; lessons and quizzes are disabled.
+            Preview the curriculum summaries. Full lessons, quizzes, broker account linking, and automated trading are not available in this release. If you use our JustMarkets link, Velarion may receive compensation under the applicable partner agreement.
           </p>
         </div>
       </section>
@@ -95,7 +95,7 @@ export default function SchoolPreviewPage() {
             Core Risk &amp; Strategy Checkpoints
           </h2>
           <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            The intended journey starts with a demo MT5 account, then five lessons, followed by verified live-account evidence of at least USD 50 deposited before lessons 6–30. All 30 lessons and authoritative assessments remain required to graduate. The checkpoint is planned, not active; no enrollment or completion is enabled here.
+            Start with the curriculum preview, then review the affiliate and risk disclosures. JustMarkets handles any account registration and broker services. Velarion does not currently link member accounts or execute trades.
           </p>
         </div>
 
@@ -171,13 +171,13 @@ export default function SchoolPreviewPage() {
           }}
         >
           <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase' }}>
-            ENROLLMENT INCLUDED VIA BROKER PARTNERSHIP
+            PREVIEW ONLY
           </span>
           <h3 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '8px 0 10px' }}>
-            Ready to Begin the Interactive Curriculum?
+            What is available now?
           </h3>
           <p style={{ fontSize: '14px', color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto 24px', lineHeight: 1.6 }}>
-            Register through the link below using partner code <strong className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong> and create a demo MT5 account. Return with the same email and a separate Velarion password; the trading account ID is mandatory for the planned verification step but does not prove eligibility alone. Registration does not currently unlock protected content or trading. <Link href="/how-it-works">Review the full planned journey</Link>, <Link href="/legal/ib-disclosure">IB conflict disclosure</Link> and <Link href="/legal/risk-disclosure">risks</Link>. Kenya regulatory review remains required before launch.
+            Curriculum summaries and risk disclosures are available. Full lessons, account linking, and trading are not. The JustMarkets link is optional; Velarion may receive compensation under the applicable partner agreement. <Link href="/how-it-works">See how it works</Link>, read the <Link href="/legal/ib-disclosure">affiliate disclosure</Link>, and review the <Link href="/legal/risk-disclosure">risks</Link>.
           </p>
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <a
@@ -194,7 +194,7 @@ export default function SchoolPreviewPage() {
                 textDecoration: 'none',
               }}
             >
-              Create an account &rarr;
+              Visit JustMarkets &rarr;
             </a>
             <Link
               href="/login"

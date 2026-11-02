@@ -201,7 +201,7 @@ export default function Page() {
       )}
       <div className={styles.referral}>
         <a className={styles.partnerLink} href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">New here? Join JustMarkets <span aria-hidden="true">↗</span><span className={styles.srOnly}> (opens in a new tab)</span></a>
-        <p>Create a demo MT5 account, then return. Free Velarion access requires verified partner registration; broker costs, deposits and losses are separate.</p>
+        <p>Sign-in gives access to Velarion member pages. This release provides curriculum summaries only; broker linking and trading are unavailable. The JustMarkets affiliate link is optional.</p>
         <Link className={styles.detailLink} href="/how-it-works">A demo MT5 trading account ID is mandatory — see steps</Link>
       </div>
       <div className={styles.preview}>

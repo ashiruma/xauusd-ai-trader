@@ -1,11 +1,16 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
+import { verifyAdminOrInternalAuth } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: Request) {
+  if (!await verifyAdminOrInternalAuth(req)) {
+    return NextResponse.json({ success: false, error: 'Administrator authorization required.' }, { status: 401 });
+  }
+
   const apiBase = getTradingApiBase(req);
   const apiHeaders = getTradingApiHeaders();
 
@@ -70,6 +75,7 @@ export async function GET(req: Request) {
           school_completed: false,
           completed_lessons: 0,
           server: isLiveMatch ? connectedServer : 'JustMarkets-Demo3',
+          execution_status: 'NOT_PROVISIONED',
         };
       });
 
@@ -83,16 +89,19 @@ export async function GET(req: Request) {
         school_completed: false,
         completed_lessons: 2,
         server: connectedServer,
+        execution_status: 'NOT_PROVISIONED',
       });
     }
 
     return NextResponse.json({
       success: true,
       fleet_size: accounts.length,
-      trading_mode: 'LIVE',
+      trading_mode: 'OFFLINE',
       accounts: accounts,
       daily_profit_cap_wins: 5,
       max_drawdown_limit_pct: 3.0,
+      member_execution_ready: false,
+      execution_note: 'No isolated MT5 worker is provisioned for member accounts.',
     });
   } catch {
     // Database fallback
@@ -105,10 +114,16 @@ export async function GET(req: Request) {
     accounts: [],
     daily_profit_cap_wins: 5,
     max_drawdown_limit_pct: 3.0,
+    member_execution_ready: false,
+    execution_note: 'No isolated MT5 worker is provisioned for member accounts.',
   });
 }
 
 export async function POST(req: Request) {
+  if (!await verifyAdminOrInternalAuth(req)) {
+    return NextResponse.json({ success: false, error: 'Administrator authorization required.' }, { status: 401 });
+  }
+
   const apiBase = getTradingApiBase(req);
   if (!apiBase) {
     return NextResponse.json({ success: false, error: 'Trading gateway unavailable: no active tunnel or gateway URL configured.' }, { status: 503 });

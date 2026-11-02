@@ -5,6 +5,7 @@ TRADE -> ORDER -> RISK DECISION -> SIGNAL -> STRATEGY -> AI ANALYSIS -> MARKET S
 """
 
 import json
+import logging
 import os
 import sqlite3
 import uuid
@@ -14,6 +15,14 @@ from config.settings import settings
 from data.models import (
     Candle, MarketState, CandidateSetup, AISignalDecision,
     FusedSignal, RiskDecision, Order, TradeRecord
+)
+
+logger = logging.getLogger(__name__)
+
+USER_COLUMNS = (
+    "id, user_id, full_name, email, justmarkets_account_id, server, referral_code, "
+    "is_referral_verified, registered_at, last_login_at, equity, status, notes, "
+    "completed_lessons, school_completed, is_automation_enabled"
 )
 
 
@@ -264,13 +273,25 @@ class DatabaseStorage:
             except Exception:
                 pass
             try:
-                cursor.execute("ALTER TABLE users ADD COLUMN broker_password TEXT DEFAULT NULL")
+                cursor.execute("ALTER TABLE users ADD COLUMN is_automation_enabled INTEGER DEFAULT 0")
             except Exception:
                 pass
-            try:
-                cursor.execute("ALTER TABLE users ADD COLUMN is_automation_enabled INTEGER DEFAULT 1")
-            except Exception:
-                pass
+
+            # Old releases stored broker trading passwords in this table. Clear
+            # and drop that legacy field before any user rows can be returned.
+            user_columns = {str(row[1]) for row in cursor.execute("PRAGMA table_info(users)").fetchall()}
+            if "broker_password" in user_columns:
+                cursor.execute("PRAGMA secure_delete = ON")
+                cursor.execute("UPDATE users SET broker_password = NULL")
+                try:
+                    cursor.execute("ALTER TABLE users DROP COLUMN broker_password")
+                except sqlite3.OperationalError as exc:
+                    # Older SQLite builds may not support DROP COLUMN. The
+                    # value remains cleared, and all reads use an allowlist.
+                    logger.warning("Legacy broker_password column was cleared but could not be dropped: %s", exc)
+
+            # Legacy rows had implicit automation opt-in, not auditable consent.
+            cursor.execute("UPDATE users SET is_automation_enabled = 0 WHERE is_automation_enabled IS NULL OR is_automation_enabled != 0")
 
             # 11. Partner Settings & Referral Configuration (Primary: tohstb0d83, Secondary: p4cui0wkfz with 10 partner drip)
             cursor.execute("""
@@ -627,7 +648,7 @@ class DatabaseStorage:
     def get_user_by_account_id(self, account_id: str) -> Optional[Dict[str, Any]]:
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM users WHERE justmarkets_account_id = ? ORDER BY id DESC LIMIT 1", (account_id,))
+            cursor.execute(f"SELECT {USER_COLUMNS} FROM users WHERE justmarkets_account_id = ? ORDER BY id DESC LIMIT 1", (account_id,))
             row = cursor.fetchone()
             return dict(row) if row else None
 
@@ -635,7 +656,7 @@ class DatabaseStorage:
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT * FROM users WHERE LOWER(email) = LOWER(?) ORDER BY id DESC LIMIT 1",
+                f"SELECT {USER_COLUMNS} FROM users WHERE LOWER(email) = LOWER(?) ORDER BY id DESC LIMIT 1",
                 (email.strip(),)
             )
             row = cursor.fetchone()
@@ -652,14 +673,14 @@ class DatabaseStorage:
     def get_all_users(self) -> List[Dict[str, Any]]:
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM users ORDER BY id DESC")
+            cursor.execute(f"SELECT {USER_COLUMNS} FROM users ORDER BY id DESC")
             return [dict(row) for row in cursor.fetchall()]
 
     def get_active_traders(self) -> List[Dict[str, Any]]:
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT * FROM users WHERE status IN ('ACTIVE_VERIFIED', 'ACTIVE_TRADER') AND justmarkets_account_id IS NOT NULL AND justmarkets_account_id != '' ORDER BY id DESC"
+                f"SELECT {USER_COLUMNS} FROM users WHERE status IN ('ACTIVE_VERIFIED', 'ACTIVE_TRADER') AND justmarkets_account_id IS NOT NULL AND justmarkets_account_id != '' ORDER BY id DESC"
             )
             return [dict(row) for row in cursor.fetchall()]
 
@@ -691,16 +712,15 @@ class DatabaseStorage:
             conn.commit()
             return cursor.rowcount > 0
 
-    def save_or_update_trader_credentials(
+    def save_or_update_trader_profile(
         self,
         account_id: str,
-        password: str,
         server: str = "JustMarkets-Demo3",
         equity: Optional[float] = None,
         email: Optional[str] = None,
         full_name: Optional[str] = None
     ) -> bool:
-        """Stores or updates trader's MT5 credentials for autonomous fleet execution."""
+        """Stores account metadata only; never stores broker credentials or enables execution."""
         clean_id = str(account_id).strip()
         with self.get_connection() as conn:
             cursor = conn.cursor()
@@ -710,13 +730,13 @@ class DatabaseStorage:
             if existing:
                 if equity is not None:
                     cursor.execute(
-                        "UPDATE users SET broker_password = ?, server = ?, equity = ?, is_automation_enabled = 1, status = 'ACTIVE_VERIFIED', last_login_at = ? WHERE justmarkets_account_id = ?",
-                        (password, server, float(equity), now_iso, clean_id)
+                        "UPDATE users SET server = ?, equity = ?, is_automation_enabled = 0, status = 'ACTIVE_VERIFIED', last_login_at = ? WHERE justmarkets_account_id = ?",
+                        (server, float(equity), now_iso, clean_id)
                     )
                 else:
                     cursor.execute(
-                        "UPDATE users SET broker_password = ?, server = ?, is_automation_enabled = 1, status = 'ACTIVE_VERIFIED', last_login_at = ? WHERE justmarkets_account_id = ?",
-                        (password, server, now_iso, clean_id)
+                        "UPDATE users SET server = ?, is_automation_enabled = 0, status = 'ACTIVE_VERIFIED', last_login_at = ? WHERE justmarkets_account_id = ?",
+                        (server, now_iso, clean_id)
                     )
             else:
                 user_id = f"USR_{uuid.uuid4().hex[:10].upper()}"
@@ -728,13 +748,13 @@ class DatabaseStorage:
                     """
                     INSERT INTO users (
                         user_id, full_name, email, justmarkets_account_id, server,
-                        broker_password, referral_code, is_referral_verified,
-                        registered_at, last_login_at, equity, status, is_automation_enabled
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 'ACTIVE_VERIFIED', 1)
+                        referral_code, is_referral_verified, registered_at,
+                        last_login_at, equity, status, is_automation_enabled
+                    ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 'ACTIVE_VERIFIED', 0)
                     """,
                     (
                         user_id, name, user_email, clean_id, server,
-                        password, partner_code, now_iso, now_iso, float(equity or 100.0)
+                        partner_code, now_iso, now_iso, float(equity or 100.0)
                     )
                 )
             conn.commit()
@@ -968,7 +988,7 @@ class DatabaseStorage:
 
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM users ORDER BY id DESC")
+            cursor.execute(f"SELECT {USER_COLUMNS} FROM users ORDER BY id DESC")
             all_users = [dict(row) for row in cursor.fetchall()]
 
         total_registered = len(all_users)

@@ -182,6 +182,7 @@ class MT5Config(BaseModel):
     password: Optional[str] = None
     server: Optional[str] = None
     path: Optional[str] = None
+    portable: bool = False
     magic_number: int = 108824
     timeout_ms: int = 60000
     symbol: str = "XAUUSD.m"
@@ -205,6 +206,7 @@ class Settings(BaseSettings):
     trading_mode: TradingMode = TradingMode.PAPER
     data_mode: DataMode = DataMode.PAPER_FEED
     expected_account_mode: str = "DEMO"
+    execution_enabled: bool = False
     
     # Emergency switch (fails closed by default until operator confirms setup)
     emergency_stop: bool = True

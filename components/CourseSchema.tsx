@@ -7,8 +7,8 @@ export default function CourseSchema() {
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Course',
-    name: '30-Lesson Institutional Forex & Spot Gold Trading School',
-    description: 'Comprehensive 30-lesson structured curriculum covering currency mechanics, pip calculations, margin leverage, session liquidity pools, and institutional risk management with interactive knowledge gating.',
+    name: 'Velarion Trading Education Preview',
+    description: 'Curriculum summaries about market mechanics, analysis, and trading risk. Full lessons, quizzes, and broker execution are unavailable in this release.',
     provider: {
       '@type': 'Organization',
       name: 'Velarion Markets',

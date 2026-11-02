@@ -7,6 +7,8 @@ import { getAllLessons } from '@/lib/curriculum';
 import { COURSE_PROGRESS_CHANGED_EVENT, COURSE_PROGRESS_STORAGE_KEY, nextCourseLesson, parseCourseProgress } from '@/lib/courseProgress';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 import CelebrationTriggerButton from '@/components/celebration/CelebrationTriggerButton';
+import { RELEASE_POLICY } from '@/lib/release-policy';
+import ConnectionPending from '@/components/ConnectionPending';
 
 export default function AcademyPage() {
   const [selectedLevel, setSelectedLevel] = useState<'all' | 'beginner' | 'intermediate' | 'advanced'>('all');
@@ -38,6 +40,10 @@ export default function AcademyPage() {
   const progressPercent = totalLessons > 0 ? Math.round((passedCount / totalLessons) * 100) : 0;
   const firstIncompleteLesson = useMemo(() => nextCourseLesson(completedLessons, totalLessons), [completedLessons, totalLessons]);
   const courseComplete = firstIncompleteLesson > totalLessons;
+
+  if (!RELEASE_POLICY.courseDeliveryEnabled) {
+    return <ConnectionPending title="Full lesson delivery is unavailable" />;
+  }
 
   return (
     <div className="herbaria-page" style={{ minHeight: '100vh', padding: '48px 24px 96px', borderTop: '1px solid var(--hb-hairline-amber)' }}>

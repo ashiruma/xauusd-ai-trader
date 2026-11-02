@@ -1,65 +1,34 @@
-# VELARION: PRODUCTION READINESS REPORT
+# Production Readiness
 
-**Date:** 2026-11-01  
-**Assessment:** CODE COMPLETE / PENDING OPERATOR VPS & CLOUDFLARE PROVISIONING  
+**Assessment date:** 2026-11-02  
+**Status:** NOT READY for public member execution or unattended real-money operation
 
----
+## Current release behavior
 
-## 1. System Inventory
+- The web release policy keeps account linking, course delivery, automation, and trading disabled (`lib/release-policy.ts`).
+- The engine starts in PAPER mode with the emergency stop enabled.
+- The Cloudflare gateway code uses the named API hostname and loopback-bound engine. A healthy VPS connector and actual remote heartbeat were not verified in this review.
+- The account roster is metadata only. It does not mean that an MT5 worker exists or that an account can receive orders.
 
-- **Frontend / BFF:** Next.js 16.4.1 (React 19, TypeScript 5.7), hosted on Vercel.
-- **Database & Identity:** Supabase PostgreSQL with RLS and managed Supabase Auth.
-- **Execution Engine:** Python FastAPI service with MT5 integration, running on a dedicated Windows VPS bound strictly to `127.0.0.1:8000`.
-- **Gateway & Connectivity:** Dedicated canonical hostname (`api.velarion.co.ke` via `TRADING_API_URL`) behind named Cloudflare Tunnel, with heartbeat watchdog and bridge nonces. Quick Tunnel URLs are excluded from production fallback.
+## Changes in this readiness pass
 
----
+- Removed the legacy path that rotated a single MT5 terminal through multiple member logins.
+- Retired `/api/account/connect`; it no longer accepts member credentials, switches the terminal, or enables LIVE mode.
+- Removed broker passwords from user reads and new writes. On startup, the SQLite migration clears and attempts to drop the legacy `broker_password` column. Users must rotate any broker password previously entered into this system; old database backups and copies are outside that migration.
+- Order submission, position close, and stop modification now require the connected terminal login to match the login configured for that worker.
+- Account status now requires an exact account match. A shared terminal's heartbeat cannot make another member appear connected.
+- The member terminal and admin roster now report that member execution is unavailable until isolated workers are provisioned.
+- Restricted the fleet roster API to administrators and internal callers.
+- Replaced the affiliate-rate placeholder with wording that points to Velarion's current written JustMarkets partner agreement.
 
-## 2. Changes Made & Remediations Applied
+## Blockers before member trading
 
-1. **Persistent Gateway & Quick-Tunnel Fallback Removal (`lib/tradingApi.ts`):**
-   - Removed hardcoded `morning-exchange-...` trycloudflare fallback.
-   - Unified around canonical `TRADING_API_URL` (`api.velarion.co.ke`) and verified heartbeat.
-   - Fails closed and reports the gateway as unavailable if neither an explicit hostname nor a verified heartbeat exists.
-   - Guarded all Next.js API route handlers to return HTTP 503 / disconnected payloads when the engine gateway is unavailable.
-2. **Server-Side Secret Centralization & Fallback Token Removal (SEC-04):**
-   - Removed hardcoded fallback admin secret (`0c6b7ba4...`) across all page components (`app/**/page.tsx`), API route handlers (`app/api/**/route.ts`), launcher scripts, and helper modules.
-   - Centralized authentication server-side; requests fail closed with HTTP 401/403 when required secrets are absent.
-   - Secrets are never sent to browser code or serialized in client bundles.
-3. **Fail-Closed Startup Safety:**
-   - Tracked environment templates (`.env.example`, `deploy/vps/vps.env.example`, `config/settings.py`) default to `TRADING_MODE=PAPER`, `DATA_MODE=PAPER_FEED`, `EXPECTED_ACCOUNT_MODE=DEMO`, and active `EMERGENCY_STOP=true`.
-   - Hardened `deploy/vps/start_daemon.bat`, `deploy/vps/install_autostart_task.ps1`, `scripts/launch_vps_bridge.ps1`, and `public/launch_vps_bridge.ps1`: eliminated automatic `git pull`, removed blind process killing on port 8000, and enforced `VELARION_VPS_AUTO_LIVE=false`.
-   - Bound engine strictly to loopback `127.0.0.1:8000`; never exposed directly to 0.0.0.0.
-4. **MT5 Account Mode Verification (`execution/mt5_adapter.py`, `api/app.py`):**
-   - Inspects broker account metadata (`acc.trade_mode`: 0=DEMO, 1=CONTEST, 2=REAL) directly, rather than inferring mode solely from server strings.
-   - Defaults `EXPECTED_ACCOUNT_MODE=DEMO`. Refuses live startup and order submission when the actual account mode is unknown or does not match expectation.
-   - Exposes `verified_account_mode` in `/api/status`, `/api/live/status`, and heartbeat telemetry.
+1. **Isolated workers are not implemented.** Each member needs a separate worker process and MT5 terminal data directory, a configured expected account ID, independent risk state, and its own heartbeat. The current engine has one shared coordinator and one MT5 adapter.
+2. **Credential authorization is unresolved.** This release rejects broker passwords and does not provide a broker-approved delegated trading credential flow. Do not enable a member worker until the chosen credential method is supported by JustMarkets and stored only in the dedicated worker's protected Windows credential store.
+3. **Per-member consent and eligibility are not complete.** The existing `is_automation_enabled` flag was implicitly enabled in old data and has no auditable consent record. It is now forced off. A durable consent record, eligibility checks, and member-scoped authorization are needed before orders can be sent.
+4. **VPS deployment is unverified.** Deploy this reviewed code to the VPS, confirm the named Cloudflare Tunnel is healthy, confirm the engine key and exact MT5 login configuration, and confirm the engine is still PAPER with the emergency stop active.
+5. **Execution validation has not been performed on this change.** No test or build suite was run in this pass. Validate isolated account identity, account-level heartbeat, order rejection on login mismatch, kill switch behavior, and the full demo flow before considering a real account.
 
----
+## Affiliate rate wording
 
-## 3. Test & Verification Results
-
-| Verification Check | Result | Evidence / Details |
-|---|---|---|
-| **TypeScript Typecheck** | PASS | `npm run typecheck` (`tsc --noEmit`) exited 0 with zero type errors. |
-| **Python Automated Tests** | PASS | 287 tests passed in 22.79s (`pytest tests/`). |
-| **Security Negative Tests** | PASS | 39 test cases verifying 401 Unauthorized on unauthenticated access (`tests/test_engine_api_auth.py`). |
-| **E2E Tier Execution Suites** | PASS | 60 tests passed across tier 1 (features), tier 2 (boundaries), tier 3 (combinations), and tier 4 (scenarios). |
-
----
-
-## 4. Remaining External Prerequisites & Manual Operator Actions
-
-The following tasks cannot be performed from this repository checkout and require manual operator action:
-
-1. **Cloudflare Named Tunnel Provisioning:**
-   - The connected Cloudflare account currently returns no active DNS zones and lacks tunnel management permissions.
-   - Operator must ensure `velarion.co.ke` is an active zone in Cloudflare, create a named tunnel `velarion-vps`, and route `api.velarion.co.ke` to `http://127.0.0.1:8000`.
-   - Run `deploy\vps\setup_cloudflare_tunnel.ps1` on the VPS to install the connector token into Windows Service credentials.
-2. **VPS Deployment & Demo Verification:**
-   - Operator must deploy the reviewed commit to the Windows VPS.
-   - Verify MetaTrader 5 is logged into the intended JustMarkets Demo account (`JustMarkets-Demo3`) and Algo Trading is enabled.
-   - Start the daemon (`deploy\vps\start_daemon.bat`), verifying that the engine starts on `127.0.0.1:8000` in PAPER mode with emergency stop active until operator review is complete.
-3. **Controlled 14-Day Demo Forward Pilot:**
-   - Execute a forward demo testing pilot on JustMarkets Demo under live market conditions to validate execution quality, spread monitoring, and trade journal records.
-4. **Compliance & Legal Sign-off:**
-   - Formalize affiliate disclosures and advisory disclaimers for Kenyan regulatory standards (CMA) prior to any real-capital operation.
+The public disclosure does not state an invented commission percentage. It says that applicable rates and qualifying activity come from Velarion's current written JustMarkets agreement. Do not replace that wording with a numeric rate until the signed agreement confirms it.

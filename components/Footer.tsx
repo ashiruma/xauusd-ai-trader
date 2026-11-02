@@ -51,7 +51,7 @@ export default function Footer() {
               </div>
             </Link>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '340px' }}>
-              Quantitative Spot Gold (XAUUSD) execution technology and 30-lesson structured academy. Planned Velarion access is 100% free conditional on registration through this website’s JustMarkets link and verified referral attribution. Lessons, automation and trading remain disabled in this release.
+              Independent XAUUSD education and affiliate platform. Curriculum summaries are available; full lessons, account linking, and trading are unavailable in this release.
             </p>
             <div style={{ marginTop: '16px' }}>
               <span className="status-badge status-neutral" style={{ fontSize: '10.5px' }}>
@@ -73,7 +73,7 @@ export default function Footer() {
                 <Link href="/strategies" style={{ color: 'var(--text-secondary)' }}>Quantitative Models</Link>
               </li>
               <li>
-                <Link href="/academy" style={{ color: 'var(--text-secondary)' }}>30-Lesson Forex School</Link>
+                <Link href="/school-preview" style={{ color: 'var(--text-secondary)' }}>School Preview</Link>
               </li>
               <li>
                 <Link href="/tools/growth-calculator" style={{ color: 'var(--text-secondary)' }}>200-Pip Growth Calculator</Link>
@@ -103,7 +103,7 @@ export default function Footer() {
                 <Link href="/legal/risk-disclosure" style={{ color: 'var(--text-secondary)' }}>Risk Disclosure</Link>
               </li>
               <li>
-                <Link href="/legal/ib-disclosure" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>IB &amp; Conflict Disclosure</Link>
+                <Link href="/legal/ib-disclosure" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Affiliate Disclosure</Link>
               </li>
               <li>
                 <Link href="/legal/privacy" style={{ color: 'var(--text-secondary)' }}>Privacy &amp; Security Policy</Link>
@@ -117,10 +117,10 @@ export default function Footer() {
           {/* Official Broker Partner Column */}
           <div>
             <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
-              Broker Sponsorship
+              Optional partner link
             </div>
             <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '14px' }}>
-              Partner-sponsored access via JustMarkets with code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>. Velarion access is 100% free only on the partner-link and verified-attribution condition. Broker fees, deposits, market losses and eligibility requirements remain your responsibility; no earnings are guaranteed. Funds staying with your broker does not protect against trading losses.
+              Use JustMarkets link/code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code> if you choose. Velarion may receive compensation under the applicable partner agreement. JustMarkets handles its broker services; trading carries risk.
             </p>
             <a
               href={partnerLink}
@@ -129,7 +129,7 @@ export default function Footer() {
               className="btn btn-primary"
               style={{ fontSize: '12px', padding: '8px 14px', display: 'inline-block' }}
             >
-              Create an account &rarr;
+              Visit JustMarkets &rarr;
             </a>
           </div>
         </div>
@@ -146,13 +146,10 @@ export default function Footer() {
             <strong>High-Risk Investment Warning:</strong> Trading foreign exchange and Spot Gold (XAUUSD) Contracts for Difference (CFDs) with leverage carries a high degree of risk and can result in the loss of your entire deposited capital. Spreads, overnight financing swaps, and market execution slippage apply to all broker orders. Past performance, hypothetical backtests, and growth compounding simulations are not indicative of future results.
           </p>
           <p style={{ marginBottom: '10px' }}>
-            <strong>Introducing Broker (IB) Relationship &amp; Conflict Notice:</strong> Velarion Markets acts as an independent technology affiliate and Introducing Broker for JustMarkets. Velarion Markets receives volume-based commission rebates and referral compensation when clients register with partner code <strong>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong> and execute trades. This commercial structure represents an inherent conflict of interest. Risk controls, including lot caps, daily loss limits, and emergency stops, do not guarantee protection from loss; availability and execution readiness require verification.
-          </p>
-          <p>
-            <strong>Regulatory Jurisdiction Notice:</strong> Velarion Markets has not yet obtained an algorithmic trading license or retail investment advisor approval from the Capital Markets Authority (CMA) of Kenya. A formal legal and regulatory compliance review is designated as an essential pre-launch requirement prior to commercial deployment of the referral-plus-automated-execution model in Kenya.
+            <strong>Affiliate relationship:</strong> Velarion is an independent education and affiliate platform. We may receive compensation under the applicable JustMarkets partner agreement when you use partner code <strong>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong>. This may create a commercial incentive. JustMarkets manages its own client accounts and broker services. Trading carries risk.
           </p>
           <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <span>&copy; {new Date().getFullYear()} Velarion Markets. All rights reserved. Non-Custodial Algorithmic Technology.</span>
+            <span>&copy; {new Date().getFullYear()} Velarion Markets. All rights reserved. Education &amp; affiliate platform.</span>
             <span className="mono-nums">PARTNER: JUSTMARKETS (CODE: {DEFAULT_PARTNER_CONFIG.primaryCode})</span>
           </div>
         </div>
