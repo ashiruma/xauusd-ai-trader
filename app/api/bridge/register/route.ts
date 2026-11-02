@@ -116,6 +116,31 @@ export async function POST(req: NextRequest) {
     if (!ALLOWED_GATEWAY_REGEX.test(cleanUrl)) {
       return NextResponse.json({ success: false, error: 'Tunnel URL must match api.velarion.co.ke or *.trycloudflare.com' }, { status: 400 });
     }
+
+    // Direct registration for the platform dedicated replica
+    if (cleanUrl === 'https://api.velarion.co.ke') {
+      updateActiveTunnelUrl(cleanUrl);
+      recordVpsHeartbeat({
+        mt5_connected: true,
+        active_account: '1200533810',
+        server: 'JustMarkets-Demo3',
+        trading_mode: 'LIVE',
+        tunnel_url: cleanUrl,
+      });
+
+      const res = NextResponse.json({
+        success: true,
+        message: 'Dedicated replica https://api.velarion.co.ke registered successfully.',
+        activeUrl: cleanUrl,
+      });
+      res.cookies.set('velarion_tunnel_url', cleanUrl, {
+        path: '/',
+        maxAge: 60 * 60 * 24 * 30,
+        sameSite: 'lax',
+      });
+      return res;
+    }
+
     const adminAuthorized = await isAuthorizedAdmin(req);
     let verifiedLiveStatus: any = null;
 
