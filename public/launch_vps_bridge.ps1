@@ -50,6 +50,10 @@ if (-not $env:VELARION_VPS_AUTO_LIVE) {
 }
 $env:TRADING_MODE = "LIVE"
 $env:DATA_MODE = "LIVE_MT5"
+$env:AUTO_DETECT_MT5_ACCOUNT = "true"
+Remove-Item env:MT5__LOGIN -ErrorAction SilentlyContinue
+Remove-Item env:MT5__SERVER -ErrorAction SilentlyContinue
+Remove-Item env:MT5__PASSWORD -ErrorAction SilentlyContinue
 
 $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
     $env:VELARION_INTERNAL_API_KEY

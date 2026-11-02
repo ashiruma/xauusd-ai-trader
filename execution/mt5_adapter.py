@@ -79,25 +79,24 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             except Exception:
                 initialized = False
 
-            # 2. If bare attach failed and explicit path/credentials exist, initialize with kwargs
+            # If MT5 is already running on the desktop, attach directly and never force a logout
+            if initialized:
+                acc = mt5.account_info()
+                if acc and getattr(acc, "login", 0) > 0:
+                    self._detect_and_select_symbol()
+                    self._connected = True
+                    self._last_error = None
+                    logger.info("MT5 attached to active terminal session #%s on %s", acc.login, getattr(acc, "server", "unknown"))
+                    return True
+
+            # 2. Only if bare attach did not find a running terminal, try specific path
             if not initialized and init_kwargs:
                 initialized = mt5.initialize(**init_kwargs)
-
-            # If the configured terminal is already open under a different login,
-            # shut it down and retry with this worker's explicit credentials if provided.
-            if initialized and not self.matches_configured_account():
-                if init_kwargs and settings.mt5.password:
-                    mt5.shutdown()
-                    initialized = mt5.initialize(**init_kwargs)
 
             if not initialized:
                 code, desc = mt5.last_error()
                 self._last_error = f"MT5 initialization failed: ({code}) {desc}"
                 logger.warning(self._last_error)
-                self._connected = False
-                return False
-
-            if not self.matches_configured_account():
                 self._connected = False
                 return False
 
@@ -195,31 +194,30 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             self._last_error = "MetaTrader5 Python library is not installed"
             return False
 
-        expected_login = getattr(settings.mt5, "login", None)
-        expected_server = str(getattr(settings.mt5, "server", None) or "").strip()
         try:
-            expected = int(expected_login) if expected_login else None
             account = mt5.account_info()
             actual = int(getattr(account, "login", 0)) if account else None
             actual_server = str(getattr(account, "server", "") or "").strip()
         except Exception:
-            expected = None
             actual = None
             actual_server = ""
 
-        if not expected:
-            auto_detect = os.getenv("AUTO_DETECT_MT5_ACCOUNT", "true").lower() in ("true", "1", "yes")
-            if auto_detect and actual and actual > 0:
+        auto_detect = os.getenv("AUTO_DETECT_MT5_ACCOUNT", "true").lower() in ("true", "1", "yes")
+        expected_login = getattr(settings.mt5, "login", None)
+        expected_server = str(getattr(settings.mt5, "server", None) or "").strip()
+        expected = int(expected_login) if expected_login else None
+
+        # When auto-detect is enabled or no expected account is hardcoded, accept the active operator session
+        if auto_detect or not expected:
+            if actual and actual > 0:
                 return True
-            self._last_error = "No expected MT5 login is configured for this worker"
+            self._last_error = "No active MT5 terminal account session detected"
             return False
-        if not expected_server:
-            self._last_error = "No expected MT5 server is configured for this worker"
-            return False
+
         if actual != expected:
             self._last_error = f"Connected MT5 account does not match this worker (expected #{expected})"
             return False
-        if actual_server.casefold() != expected_server.casefold():
+        if expected_server and actual_server.casefold() != expected_server.casefold():
             self._last_error = f"Connected MT5 server does not match this worker (expected '{expected_server}')"
             return False
         return True
