@@ -117,15 +117,37 @@ if (Test-Path (Join-Path $root ".venv\Scripts\python.exe")) {
     $pythonExe = Join-Path $root ".venv\Scripts\python.exe"
 }
 
-# 5. Start Uvicorn backend bound to 0.0.0.0:8000
-Write-Host "`n[2/4] Starting Python Trading Engine on 0.0.0.0:$enginePort..." -ForegroundColor Yellow
-$pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 0.0.0.0 --port $enginePort" -PassThru -WindowStyle Minimized
-Write-Host " -> Python Uvicorn engine started (PID: $($pythonProcess.Id)) on 0.0.0.0:$enginePort" -ForegroundColor Green
+# 5. Start Uvicorn backend bound to 127.0.0.1:8000
+Write-Host "`n[2/4] Starting Python Trading Engine on 127.0.0.1:$enginePort..." -ForegroundColor Yellow
+
+$uvOut = Join-Path $root "data\uvicorn_out.log"
+$uvErr = Join-Path $root "data\uvicorn_err.log"
+$dataDir = Join-Path $root "data"
+if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir -Force | Out-Null }
+if (Test-Path $uvOut) { Remove-Item $uvOut -Force -ErrorAction SilentlyContinue }
+if (Test-Path $uvErr) { Remove-Item $uvErr -Force -ErrorAction SilentlyContinue }
+
+$pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 127.0.0.1 --port $enginePort" -RedirectStandardOutput $uvOut -RedirectStandardError $uvErr -PassThru -WindowStyle Minimized
+Write-Host " -> Python Uvicorn engine launched (PID: $($pythonProcess.Id)) on 127.0.0.1:$enginePort" -ForegroundColor Green
+
+Start-Sleep -Seconds 2
+if ($pythonProcess.HasExited) {
+    Write-Host "`n[ERROR] Python engine exited immediately! Log details:" -ForegroundColor Red
+    if (Test-Path $uvErr) { Get-Content $uvErr | Write-Host -ForegroundColor Red }
+    if (Test-Path $uvOut) { Get-Content $uvOut | Write-Host -ForegroundColor Yellow }
+    exit 1
+}
 
 # 6. Verify Engine Status (Probe /api/live/status with headers, fallback to public /api/status)
 $liveStatus = $null
 for ($w = 0; $w -lt 15; $w++) {
     Start-Sleep -Seconds 1
+    if ($pythonProcess.HasExited) {
+        Write-Host "`n[ERROR] Python engine exited during initialization!" -ForegroundColor Red
+        if (Test-Path $uvErr) { Get-Content $uvErr | Write-Host -ForegroundColor Red }
+        if (Test-Path $uvOut) { Get-Content $uvOut | Write-Host -ForegroundColor Yellow }
+        exit 1
+    }
     try {
         $liveStatus = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Method Get -Headers $localHeaders -TimeoutSec 3
         if ($liveStatus) { break }
@@ -138,6 +160,13 @@ for ($w = 0; $w -lt 15; $w++) {
             }
         } catch {}
     }
+}
+
+if (-not $liveStatus) {
+    Write-Host "`n[ERROR] Engine did not respond on 127.0.0.1:$enginePort within 15 seconds!" -ForegroundColor Red
+    if (Test-Path $uvErr) { Write-Host "--- STDERR ---" -ForegroundColor Red; Get-Content $uvErr | Write-Host -ForegroundColor Red }
+    if (Test-Path $uvOut) { Write-Host "--- STDOUT ---" -ForegroundColor Yellow; Get-Content $uvOut | Write-Host -ForegroundColor Yellow }
+    exit 1
 }
 
 if ($liveStatus) {
