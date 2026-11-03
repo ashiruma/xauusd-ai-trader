@@ -13,7 +13,7 @@ from typing import Optional, Dict, Any
 from config.settings import settings, TradingMode, DataMode
 from data.models import Tick, Candle, TimeFrame, OrderSide
 from data.feed import feed
-from execution.mt5_adapter import mt5_lock
+from execution.mt5_adapter import run_on_mt5_thread
 from service import coordinator
 
 logger = logging.getLogger(__name__)
@@ -36,22 +36,27 @@ class LiveTrader:
         self._trade_allowed_warned = False
 
     def warm_up_feed(self) -> bool:
-        """Download latest 300 M15 candles from MT5 to initialize technical indicators."""
+        """Download latest 300 M15 candles from MT5 on MT5SingleThread to initialize technical indicators."""
         if not MT5_AVAILABLE:
             logger.error("MetaTrader5 library is not available.")
             return False
 
         logger.info(f"Warming up market feed with historical M15 candles for '{self._symbol}'...")
         rates = None
+        last_err = None
         try:
-            with mt5_lock(timeout=3.0):
-                rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M15, 0, 300)
+            def _fetch_m15():
+                r_m15 = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M15, 0, 300)
+                err = mt5.last_error() if (r_m15 is None or len(r_m15) == 0) else None
+                return r_m15, err
+
+            rates, last_err = run_on_mt5_thread(_fetch_m15, timeout=4.0)
         except Exception as e:
             logger.warning(f"Could not fetch M15 rates for '{self._symbol}': {e}")
             return False
 
         if rates is None or len(rates) == 0:
-            logger.warning(f"Could not fetch M15 rates for '{self._symbol}': {mt5.last_error()}")
+            logger.warning(f"Could not fetch M15 rates for '{self._symbol}': {last_err}")
             return False
 
         candles = []
@@ -73,41 +78,42 @@ class LiveTrader:
 
         # Also prime D1 candles (for accurate PDH/PDL) and M1 candles (for impulse velocity)
         try:
-            with mt5_lock(timeout=2.0):
-                if hasattr(mt5, "TIMEFRAME_D1"):
-                    d1_rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_D1, 0, 30)
-                    if d1_rates is not None and len(d1_rates) > 0:
-                        d1_candles = [
-                            Candle(
-                                symbol="XAUUSD",
-                                timeframe=TimeFrame.D1,
-                                timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
-                                open=float(r['open']),
-                                high=float(r['high']),
-                                low=float(r['low']),
-                                close=float(r['close']),
-                                volume=float(r['tick_volume'])
-                            )
-                            for r in d1_rates
-                        ]
-                        coordinator.feed.load_historical_candles(TimeFrame.D1, d1_candles)
-                if hasattr(mt5, "TIMEFRAME_M1"):
-                    m1_rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M1, 0, 60)
-                    if m1_rates is not None and len(m1_rates) > 0:
-                        m1_candles = [
-                            Candle(
-                                symbol="XAUUSD",
-                                timeframe=TimeFrame.M1,
-                                timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
-                                open=float(r['open']),
-                                high=float(r['high']),
-                                low=float(r['low']),
-                                close=float(r['close']),
-                                volume=float(r['tick_volume'])
-                            )
-                            for r in m1_rates
-                        ]
-                        coordinator.feed.load_historical_candles(TimeFrame.M1, m1_candles)
+            def _fetch_aux():
+                d1_r = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_D1, 0, 30) if hasattr(mt5, "TIMEFRAME_D1") else None
+                m1_r = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M1, 0, 60) if hasattr(mt5, "TIMEFRAME_M1") else None
+                return d1_r, m1_r
+
+            d1_rates, m1_rates = run_on_mt5_thread(_fetch_aux, timeout=3.0)
+            if d1_rates is not None and len(d1_rates) > 0:
+                d1_candles = [
+                    Candle(
+                        symbol="XAUUSD",
+                        timeframe=TimeFrame.D1,
+                        timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
+                        open=float(r['open']),
+                        high=float(r['high']),
+                        low=float(r['low']),
+                        close=float(r['close']),
+                        volume=float(r['tick_volume'])
+                    )
+                    for r in d1_rates
+                ]
+                coordinator.feed.load_historical_candles(TimeFrame.D1, d1_candles)
+            if m1_rates is not None and len(m1_rates) > 0:
+                m1_candles = [
+                    Candle(
+                        symbol="XAUUSD",
+                        timeframe=TimeFrame.M1,
+                        timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
+                        open=float(r['open']),
+                        high=float(r['high']),
+                        low=float(r['low']),
+                        close=float(r['close']),
+                        volume=float(r['tick_volume'])
+                    )
+                    for r in m1_rates
+                ]
+                coordinator.feed.load_historical_candles(TimeFrame.M1, m1_candles)
         except Exception as e:
             logger.debug(f"Auxiliary D1/M1 warm-up note: {e}")
 
@@ -137,6 +143,20 @@ class LiveTrader:
                 self._trade_allowed_warned = False
             return True
 
+    def _bootstrap_connected_session(self) -> None:
+        """Initialize symbol, deal history, caches, and indicator candles after MT5 attachment."""
+        self._symbol = coordinator.mt5_adapter._symbol
+        settings.trading_mode = TradingMode.LIVE
+        settings.data_mode = DataMode.LIVE_MT5
+        coordinator.execution_adapter = coordinator.mt5_adapter
+        if hasattr(coordinator.mt5_adapter, "refresh_runtime_caches"):
+            coordinator.mt5_adapter.refresh_runtime_caches()
+        coordinator.sync_broker_closed_deals(bootstrap=True)
+        print(f"[LIVE TRADER] Connected to MT5 in LIVE mode. Active Symbol: '{self._symbol}'")
+        self.check_algo_trading_status()
+        self.warm_up_feed()
+        coordinator.prime_initial_state()
+
     def start(self, background: bool = False) -> bool:
         """Start the live market data and execution loop."""
         if self.is_running:
@@ -146,37 +166,35 @@ class LiveTrader:
             print("ERROR: MetaTrader5 Python package not available.")
             return False
 
-        # Attempt initial connection
-        connected = coordinator.mt5_adapter.connect()
-        if connected:
-            self._symbol = coordinator.mt5_adapter._symbol
+        if background:
+            # Non-blocking background launch so FastAPI/Uvicorn binds its HTTP port in <1s
             settings.trading_mode = TradingMode.LIVE
             settings.data_mode = DataMode.LIVE_MT5
             coordinator.execution_adapter = coordinator.mt5_adapter
-            coordinator.sync_broker_closed_deals(bootstrap=True)
-            print(f"[LIVE TRADER] Connected to MT5 in LIVE mode. Active Symbol: '{self._symbol}'")
-            self.check_algo_trading_status()
-            self.warm_up_feed()
-        else:
-            print(f"[LIVE TRADER] MT5 initial connection note: {coordinator.mt5_adapter._last_error}")
-            if not background:
-                return False
-            print("[LIVE TRADER] Background watchdog active. Will attempt MT5 connection every 5s.")
-
-        self.is_running = True
-
-        if background:
-            self._thread = threading.Thread(target=self._run_loop, daemon=True)
+            coordinator.mt5_adapter._background_managed = True
+            self.is_running = True
+            self._thread = threading.Thread(target=self._run_loop, name="LiveTraderLoop", daemon=True)
             self._thread.start()
-            print("[LIVE TRADER] Running in background thread.")
+            print("[LIVE TRADER] Background engine loop launched.")
             return True
-        else:
-            self._run_loop()
-            return True
+
+        # Synchronous foreground mode (CLI / member_worker)
+        connected = coordinator.mt5_adapter.connect()
+        if not connected:
+            print(f"[LIVE TRADER] MT5 initial connection note: {coordinator.mt5_adapter._last_error}")
+            return False
+
+        coordinator.mt5_adapter._background_managed = True
+        self._bootstrap_connected_session()
+        self.is_running = True
+        self._run_loop()
+        return True
 
     def stop(self):
         """Stop the live loop gracefully."""
         self.is_running = False
+        if coordinator.mt5_adapter:
+            coordinator.mt5_adapter._background_managed = False
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=3.0)
         print("[LIVE TRADER] Stopped.")
@@ -185,8 +203,10 @@ class LiveTrader:
         """Core real-time ingestion and execution loop."""
         last_logged_time = 0.0
         last_heartbeat_time = time.time()
+        last_cache_refresh_time = 0.0
         last_candle_sync_time = time.time()
         last_connect_attempt = 0.0
+        session_bootstrapped = False
         last_bid = 0.0
         last_ask = 0.0
 
@@ -197,26 +217,46 @@ class LiveTrader:
         print("=" * 60 + "\n")
 
         try:
+            # Immediate initial attachment on background thread startup
+            if coordinator.mt5_adapter.is_connected():
+                self._bootstrap_connected_session()
+                session_bootstrapped = True
+                last_candle_sync_time = time.time()
+            else:
+                last_connect_attempt = time.time()
+                if coordinator.mt5_adapter.connect():
+                    self._bootstrap_connected_session()
+                    session_bootstrapped = True
+                    last_candle_sync_time = time.time()
+                else:
+                    print(f"[LIVE TRADER] MT5 initial connection note: {coordinator.mt5_adapter._last_error}")
+                    print("[LIVE TRADER] Background watchdog active. Will attempt MT5 connection every 5s.")
+
             while self.is_running:
                 now_sec = time.time()
 
                 # 0. Ensure MT5 adapter is connected; retry automatically if offline
                 if not coordinator.mt5_adapter.is_connected():
+                    session_bootstrapped = False
                     if now_sec - last_connect_attempt >= 5.0:
                         last_connect_attempt = now_sec
                         if coordinator.mt5_adapter.connect():
-                            self._symbol = coordinator.mt5_adapter._symbol
-                            settings.trading_mode = TradingMode.LIVE
-                            settings.data_mode = DataMode.LIVE_MT5
-                            coordinator.execution_adapter = coordinator.mt5_adapter
-                            coordinator.sync_broker_closed_deals(bootstrap=True)
-                            self.check_algo_trading_status()
-                            self.warm_up_feed()
-                            print(f"[LIVE TRADER] MT5 connected successfully. Active Symbol: '{self._symbol}'")
+                            self._bootstrap_connected_session()
+                            session_bootstrapped = True
+                            last_candle_sync_time = time.time()
                     time.sleep(self.poll_interval)
                     continue
 
-                # 1. Periodically check terminal trade allowed
+                if not session_bootstrapped:
+                    self._bootstrap_connected_session()
+                    session_bootstrapped = True
+                    last_candle_sync_time = time.time()
+
+                # 1. Periodically refresh adapter telemetry caches so HTTP APIs read directly from RAM
+                if (now_sec - last_cache_refresh_time) >= 1.5 and hasattr(coordinator.mt5_adapter, "refresh_runtime_caches"):
+                    coordinator.mt5_adapter.refresh_runtime_caches()
+                    last_cache_refresh_time = now_sec
+
                 if now_sec - last_heartbeat_time >= 5.0:
                     self.check_algo_trading_status()
                     last_heartbeat_time = now_sec
@@ -225,11 +265,13 @@ class LiveTrader:
                     self.warm_up_feed()
                     last_candle_sync_time = now_sec
 
-                # 2. Fetch live tick from MT5 under lock
+                # 2. Fetch live tick from MT5 on dedicated single thread
                 tick_info = None
                 try:
-                    with mt5_lock(timeout=0.4):
-                        tick_info = mt5.symbol_info_tick(self._symbol)
+                    tick_info = run_on_mt5_thread(
+                        lambda: mt5.symbol_info_tick(self._symbol),
+                        timeout=0.6,
+                    )
                 except Exception:
                     time.sleep(self.poll_interval)
                     continue
@@ -320,6 +362,8 @@ class LiveTrader:
             print(f"\n[LIVE TRADER ERROR] {e}")
         finally:
             self.is_running = False
+            if coordinator.mt5_adapter:
+                coordinator.mt5_adapter._background_managed = False
 
 
 # Global LiveTrader singleton instance

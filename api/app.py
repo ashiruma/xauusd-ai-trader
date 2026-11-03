@@ -190,6 +190,9 @@ async def _vps_remote_heartbeat_loop():
     heartbeat_url = f"{web_url}/api/bridge/heartbeat"
     start_time = time.time()
 
+    # Brief initial delay so LiveTraderLoop completes background MT5 attachment first
+    await asyncio.sleep(3)
+
     while True:
         try:
             mt5_conn = False
@@ -263,11 +266,10 @@ async def lifespan(app: FastAPI):
     )
 
     if env_live:
-        logger.info("[STARTUP] LIVE trading mode requested. Connecting to MT5...")
+        logger.info("[STARTUP] LIVE trading mode requested. Launching background MT5 loop...")
         settings.trading_mode = TradingMode.LIVE
         settings.data_mode = DataMode.LIVE_MT5
         coordinator.execution_adapter = coordinator.mt5_adapter
-        coordinator.mt5_adapter.connect()
         try:
             from execution.live_trader import live_trader
             if not live_trader.is_running:
@@ -279,9 +281,8 @@ async def lifespan(app: FastAPI):
         settings.trading_mode = TradingMode.PAPER
         settings.data_mode = DataMode.PAPER_FEED
         coordinator.execution_adapter = coordinator.paper_adapter
-
-    if coordinator.latest_market_state is None:
-        coordinator.prime_initial_state()
+        if coordinator.latest_market_state is None:
+            coordinator.prime_initial_state()
 
     # Launch background VPS remote heartbeat task
     heartbeat_task = asyncio.create_task(_vps_remote_heartbeat_loop())

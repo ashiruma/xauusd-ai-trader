@@ -24,6 +24,7 @@ INCLUDE_DIRS = [
     "state",
     "strategy",
     "fusion",
+    "legacy_oct19",
     "ai",
     "news",
     "performance",
@@ -56,7 +57,7 @@ def build_zip(target_path):
                         continue
                     file_path = os.path.join(root, file)
                     rel_path = os.path.relpath(file_path, ROOT).replace("\\", "/")
-                    if rel_path.startswith("data/") and ext in {".json", ".db", ".db-shm", ".db-wal", ".sqlite", ".sqlite3", ".db-journal"}:
+                    if rel_path.startswith("data/") and ext in {".json", ".txt", ".db", ".db-shm", ".db-wal", ".sqlite", ".sqlite3", ".db-journal"}:
                         continue
                     z.write(file_path, rel_path)
 

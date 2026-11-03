@@ -48,9 +48,12 @@ async function isAuthorizedViaTunnelNonce(tunnelUrl?: unknown, bridgeNonce?: unk
   }
 
   try {
+    const pingHeaders: Record<string, string> = {};
+    if (INTERNAL_KEY) pingHeaders['x-velarion-key'] = INTERNAL_KEY;
     const res = await fetch(`${cleanUrl}/api/live/status`, {
       cache: 'no-store',
       redirect: 'error',
+      headers: pingHeaders,
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) {

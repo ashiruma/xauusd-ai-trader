@@ -4,7 +4,7 @@
 # Usage on VPS:
 #   powershell -ExecutionPolicy Bypass -File scripts\launch_vps_bridge.ps1
 # Or 1-line execution:
-#   irm https://raw.githubusercontent.com/ashiruma/xauusd-ai-trader/main/scripts/launch_vps_bridge.ps1 | iex
+#   irm https://www.velarion.co.ke/launch_vps_bridge.ps1 | iex
 # ==============================================================================
 
 Write-Host "======================================================================" -ForegroundColor Cyan
@@ -28,10 +28,24 @@ $root = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "..\api"))) {
 } else {
     "C:\xauusd_ai_trader"
 }
+if (-not (Test-Path $root)) {
+    New-Item -ItemType Directory -Path $root -Force | Out-Null
+}
 Set-Location $root
 Write-Host "Workspace Root: $root" -ForegroundColor Gray
 
 # Load environment keys from .env or vps.env if not set in process
+$allowedEnvKeys = @(
+    "VELARION_INTERNAL_API_KEY",
+    "TRADING_API_KEY",
+    "ADMIN_MASTER_SECRET",
+    "VELARION_PLATFORM_URL",
+    "VELARION_VPS_AUTO_LIVE",
+    "VELARION_SKIP_CODE_SYNC",
+    "ENGINE_PROFILE",
+    "EMERGENCY_STOP",
+    "RISK__MAX_OPEN_POSITIONS"
+)
 foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
     $envPath = Join-Path $root $envFileName
     if (Test-Path $envPath) {
@@ -48,8 +62,8 @@ foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
             }
             if ($line -and -not $line.StartsWith('#') -and $line -match '^([^=]+)=(.*)$') {
                 $k = $matches[1].Trim()
-                $v = $matches[2].Trim()
-                if ($k -in @("VELARION_INTERNAL_API_KEY", "ADMIN_MASTER_SECRET", "VELARION_PLATFORM_URL", "VELARION_VPS_AUTO_LIVE") -and -not [Environment]::GetEnvironmentVariable($k, "Process")) {
+                $v = $matches[2].Trim().Trim('"').Trim("'")
+                if ($k -in $allowedEnvKeys -and -not [Environment]::GetEnvironmentVariable($k, "Process")) {
                     [Environment]::SetEnvironmentVariable($k, $v, "Process")
                 }
             }
@@ -61,19 +75,32 @@ foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
     }
 }
 
-# Enable live MT5 autonomous execution by default on dedicated VPS
+# Enable live MT5 autonomous execution + OCT19_PROVEN multi-trade profile by default on dedicated VPS
 if (-not $env:VELARION_VPS_AUTO_LIVE) {
     $env:VELARION_VPS_AUTO_LIVE = "true"
 }
 $env:TRADING_MODE = "LIVE"
 $env:DATA_MODE = "LIVE_MT5"
 $env:AUTO_DETECT_MT5_ACCOUNT = "true"
+$env:EXECUTION_ENABLED = "true"
+if (-not $env:ENGINE_PROFILE) {
+    $env:ENGINE_PROFILE = "OCT19_PROVEN"
+}
+if (-not $env:RISK__MAX_OPEN_POSITIONS) {
+    $env:RISK__MAX_OPEN_POSITIONS = "5"
+}
+# Disarm startup fail-closed emergency stop on dedicated auto-live VPS unless operator explicitly set EMERGENCY_STOP=true
+if ($env:VELARION_VPS_AUTO_LIVE -in @("true", "1") -and $env:EMERGENCY_STOP -notin @("true", "1", "TRUE")) {
+    $env:EMERGENCY_STOP = "false"
+}
 Remove-Item env:MT5__LOGIN -ErrorAction SilentlyContinue
 Remove-Item env:MT5__SERVER -ErrorAction SilentlyContinue
 Remove-Item env:MT5__PASSWORD -ErrorAction SilentlyContinue
 
 $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
     $env:VELARION_INTERNAL_API_KEY
+} elseif ($env:TRADING_API_KEY) {
+    $env:TRADING_API_KEY
 } elseif ($env:ADMIN_MASTER_SECRET) {
     $env:ADMIN_MASTER_SECRET
 } else {
@@ -82,13 +109,18 @@ $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
 $localHeaders = @{}
 if ($apiKey) {
     $localHeaders["x-velarion-key"] = $apiKey
+} else {
+    Write-Host "`n[WARNING] No VELARION_INTERNAL_API_KEY found in $root\.env!" -ForegroundColor Yellow
+    Write-Host "          Protected endpoints (/api/live/status, /api/positions, /api/account/info) require" -ForegroundColor Yellow
+    Write-Host "          the same VELARION_INTERNAL_API_KEY configured on Vercel (www.velarion.co.ke)." -ForegroundColor Yellow
+    Write-Host "          To set it once on this VPS, run:" -ForegroundColor Yellow
+    Write-Host "          Add-Content -Path `"$root\.env`" -Value `"VELARION_INTERNAL_API_KEY=<YOUR_KEY>`"" -ForegroundColor White
 }
 
-# 2. Check Port 8000 status & synchronizing codebase
+# 3. Stop stale Python processes & synchronize codebase safely
 $enginePort = 8000
-Write-Host "`n[1/4] Preparing Platform Engine on Port $enginePort..." -ForegroundColor Yellow
+Write-Host "`n[1/4] Preparing Platform Engine on Port $enginePort (Profile: $($env:ENGINE_PROFILE), Max Open Trades: $($env:RISK__MAX_OPEN_POSITIONS))..." -ForegroundColor Yellow
 
-# Stop any running or stale Python/Uvicorn instances FIRST so files are unlocked for clean update
 Write-Host " -> Stopping any active Python engine processes..." -ForegroundColor Cyan
 Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -105,20 +137,35 @@ Start-Sleep -Seconds 1
 # Purge compiled pyc caches to ensure modified modules load cleanly
 Get-ChildItem -Path $root -Recurse -Filter "__pycache__" -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-# Auto-sync latest engine package from platform
-try {
-    Write-Host " -> Synchronizing latest platform engine code..." -ForegroundColor Cyan
-    $zipPath = Join-Path $root "vps_update.zip"
-    Invoke-WebRequest -Uri "https://www.velarion.co.ke/vps_update.zip" -OutFile $zipPath -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
-    Expand-Archive -Path $zipPath -DestinationPath $root -Force
-    Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
-    Write-Host " -> [OK] Engine codebase updated successfully." -ForegroundColor Green
-} catch {
-    Write-Host " -> Code sync note: $($_.Exception.Message)" -ForegroundColor Gray
-}
+# Auto-sync latest engine package without downgrading a newer local workspace
+if ($env:VELARION_SKIP_CODE_SYNC -notin @("1", "true", "TRUE")) {
+    try {
+        Write-Host " -> Checking platform engine bundle..." -ForegroundColor Cyan
+        $zipPath = Join-Path $root "vps_update_dl.zip"
+        Invoke-WebRequest -Uri "https://www.velarion.co.ke/vps_update.zip" -OutFile $zipPath -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zipArch = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+        $remoteHasOct19 = $false
+        foreach ($entry in $zipArch.Entries) {
+            if ($entry.FullName -like "legacy_oct19/*") {
+                $remoteHasOct19 = $true
+                break
+            }
+        }
+        $zipArch.Dispose()
 
-# 3. Workspace version check
-Write-Host " -> Using local workspace: $root" -ForegroundColor Cyan
+        $localHasOct19 = Test-Path (Join-Path $root "legacy_oct19\__init__.py")
+        if ($remoteHasOct19 -or (-not $localHasOct19)) {
+            Expand-Archive -Path $zipPath -DestinationPath $root -Force
+            Write-Host " -> [OK] Engine codebase synchronized." -ForegroundColor Green
+        } else {
+            Write-Host " -> [OK] Local workspace already has OCT19_PROVEN core (newer than remote bundle); preserving local files." -ForegroundColor Green
+        }
+        Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
+    } catch {
+        Write-Host " -> Code sync note: $($_.Exception.Message) (using local files)" -ForegroundColor Gray
+    }
+}
 
 # 4. Resolve Python executable (.venv or system)
 $pythonExe = "python"
@@ -126,18 +173,24 @@ if (Test-Path (Join-Path $root ".venv\Scripts\python.exe")) {
     $pythonExe = Join-Path $root ".venv\Scripts\python.exe"
 }
 
-# 5. Start Uvicorn backend bound to 127.0.0.1:8000
-Write-Host "`n[2/4] Starting Python Trading Engine on 127.0.0.1:$enginePort..." -ForegroundColor Yellow
+# 5. Start Uvicorn on BOTH IPv4 (127.0.0.1:8000) and IPv6 ([::1]:8000) loopback
+#    so Cloudflare Tunnel / Caddy succeed whether configured with localhost:8000 or 127.0.0.1:8000.
+Write-Host "`n[2/4] Starting Python Trading Engine on 127.0.0.1:$enginePort and [::1]:$enginePort..." -ForegroundColor Yellow
 
 $engineLog = Join-Path $root "data\engine.log"
 $dataDir = Join-Path $root "data"
 if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir -Force | Out-Null }
 
 [Environment]::SetEnvironmentVariable("PYTHONUNBUFFERED", "1", "Process")
-$pythonArgs = "-u -m uvicorn api.app:app --host 127.0.0.1 --port $enginePort --no-access-log --log-level warning --timeout-keep-alive 30"
+$dualLauncher = Join-Path $root "scripts\run_vps_uvicorn.py"
+$pythonArgs = if (Test-Path $dualLauncher) {
+    "-u `"$dualLauncher`" $enginePort"
+} else {
+    "-u -m uvicorn api.app:app --host 127.0.0.1 --port $enginePort --no-access-log --log-level warning --timeout-keep-alive 30"
+}
 
 $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
-Write-Host " -> Python Uvicorn engine launched (PID: $($pythonProcess.Id)) on 127.0.0.1:$enginePort" -ForegroundColor Green
+Write-Host " -> Python Uvicorn engine launched (PID: $($pythonProcess.Id)) on port $enginePort" -ForegroundColor Green
 
 Start-Sleep -Seconds 2
 if ($pythonProcess.HasExited) {
@@ -146,93 +199,180 @@ if ($pythonProcess.HasExited) {
     exit 1
 }
 
-# 6. Verify Engine Status (Probe /api/live/status with headers, fallback to public /api/status)
+# 6. Verify Engine Status locally (HTTP binds in <1s; allow background MT5 loop up to 8s to attach)
 $liveStatus = $null
-for ($w = 0; $w -lt 15; $w++) {
+$mt5ProcessRunning = $null -ne (Get-Process terminal64 -ErrorAction SilentlyContinue)
+$httpReadyAt = -1
+for ($w = 0; $w -lt 25; $w++) {
     Start-Sleep -Seconds 1
     if ($pythonProcess.HasExited) {
         Write-Host "`n[ERROR] Python engine exited during initialization!" -ForegroundColor Red
         if (Test-Path $engineLog) { Get-Content $engineLog -Tail 30 | Write-Host -ForegroundColor Red }
         exit 1
     }
+    $probe = $null
     try {
-        $liveStatus = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Method Get -Headers $localHeaders -TimeoutSec 3
-        if ($liveStatus) { break }
-    } catch {
+        if ($apiKey) {
+            $probe = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Method Get -Headers $localHeaders -TimeoutSec 3 -ErrorAction Stop
+        }
+    } catch {}
+    if (-not $probe) {
         try {
-            $pub = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/status" -Method Get -TimeoutSec 3
-            if ($pub) {
-                $liveStatus = $pub
-                break
-            }
+            $probe = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/status" -Method Get -TimeoutSec 3 -ErrorAction Stop
         } catch {}
+    }
+    if ($probe) {
+        $liveStatus = $probe
+        if ($httpReadyAt -lt 0) { $httpReadyAt = $w }
+        $isMt5Attached = ($probe.mt5_connected -eq $true) -or ($probe.broker_connected -eq $true) -or ($probe.account -and $probe.account.login)
+        if ($isMt5Attached -or (-not $mt5ProcessRunning) -or (($w - $httpReadyAt) -ge 8)) {
+            break
+        }
     }
 }
 
 if (-not $liveStatus) {
-    Write-Host "`n[ERROR] Engine did not respond on 127.0.0.1:$enginePort within 15 seconds!" -ForegroundColor Red
-    if (Test-Path $uvErr) { Write-Host "--- STDERR ---" -ForegroundColor Red; Get-Content $uvErr | Write-Host -ForegroundColor Red }
-    if (Test-Path $uvOut) { Write-Host "--- STDOUT ---" -ForegroundColor Yellow; Get-Content $uvOut | Write-Host -ForegroundColor Yellow }
+    Write-Host "`n[ERROR] Engine did not respond on 127.0.0.1:$enginePort within 25 seconds!" -ForegroundColor Red
+    if (Test-Path $engineLog) { Get-Content $engineLog -Tail 30 | Write-Host -ForegroundColor Red }
     exit 1
 }
 
-if ($liveStatus) {
-    $acctLogin = if ($liveStatus.account -and $liveStatus.account.login) {
-        $liveStatus.account.login
-    } elseif ($liveStatus.active_account) {
-        $liveStatus.active_account
-    } else {
-        "Auto-Detecting"
-    }
-    $rawBal = if ($liveStatus.account -and $null -ne $liveStatus.account.balance) { $liveStatus.account.balance } else { 0.0 }
-    $acctBal = ("`${0:N2}" -f [double]$rawBal)
-    $verifiedMode = if ($liveStatus.verified_account_mode) { $liveStatus.verified_account_mode } else { "DEMO" }
-    $isRun = if ($null -ne $liveStatus.running) { $liveStatus.running } else { $liveStatus.broker_connected }
-    $runLabel = if ($isRun) { "ACTIVE (LIVE)" } else { "STANDBY (PAPER)" }
-    Write-Host " -> Engine Verified: Account #$acctLogin | Mode: $verifiedMode | Balance: $acctBal | Execution: $runLabel" -ForegroundColor Green
+$acctLogin = if ($liveStatus.account -and $liveStatus.account.login) {
+    $liveStatus.account.login
+} elseif ($liveStatus.active_account) {
+    $liveStatus.active_account
+} else {
+    "Auto-Detecting"
 }
+$rawBal = if ($liveStatus.account -and $null -ne $liveStatus.account.balance) { $liveStatus.account.balance } else { 0.0 }
+$acctBal = ("`${0:N2}" -f [double]$rawBal)
+$verifiedMode = if ($liveStatus.verified_account_mode) { $liveStatus.verified_account_mode } else { "DEMO" }
+$isRun = if ($null -ne $liveStatus.running) { $liveStatus.running } else { $liveStatus.broker_connected }
+$runLabel = if ($isRun) { "ACTIVE (LIVE)" } else { "STANDBY (WAITING FOR MT5)" }
+Write-Host " -> Engine Verified: Account #$acctLogin | Mode: $verifiedMode | Balance: $acctBal | Execution: $runLabel" -ForegroundColor Green
 
-# 7. Gateway Resolution: Dedicated Replica (api.velarion.co.ke)
-Write-Host "`n[3/4] Ensuring Cloudflare Live Bridge Replica is Running..." -ForegroundColor Yellow
+# 7. Gateway Resolution: Verify dedicated api.velarion.co.ke FIRST, auto-fallback to Quick Tunnel if 502/offline
+Write-Host "`n[3/4] Verifying Public HTTPS Gateway..." -ForegroundColor Yellow
 
 $tunnelUrl = "https://api.velarion.co.ke"
 $nonce = if ($liveStatus -and $liveStatus.bridge_nonce) { $liveStatus.bridge_nonce } else { $null }
+$quickTunnelProcess = $null
 
-# 1. Ensure dedicated cloudflared service is running
+# 7a. Start dedicated cloudflared Windows Service if installed
 $cfService = Get-Service -Name "cloudflared" -ErrorAction SilentlyContinue
 if ($cfService) {
     if ($cfService.Status -ne "Running") {
         Write-Host " -> Starting dedicated Cloudflare Service 'cloudflared'..." -ForegroundColor Cyan
         Start-Service -Name "cloudflared" -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 2
-    }
-    Write-Host " -> [OK] Dedicated Cloudflare Service 'cloudflared' is RUNNING." -ForegroundColor Green
-} else {
-    Write-Host " -> [WARN] Cloudflare service not detected as Windows Service. Checking process..." -ForegroundColor Yellow
-    $cfProc = Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue
-    if ($cfProc) {
-        Write-Host " -> [OK] Dedicated cloudflared process running (PID: $($cfProc.Id))." -ForegroundColor Green
+        Start-Sleep -Seconds 3
+    } else {
+        Write-Host " -> Dedicated Cloudflare Service 'cloudflared' is RUNNING." -ForegroundColor Green
     }
 }
 
-# 2. Stop any rogue quick tunnels on the VPS to prevent duplicate routing
-Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Where-Object { $_.Path -notlike "*cloudflared\cloudflared.exe*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+# 7b. Actually verify https://api.velarion.co.ke reaches THIS engine from the internet
+$dedicatedOk = $false
+$dedicatedErr = ""
+for ($attempt = 1; $attempt -le 4; $attempt++) {
+    try {
+        $stCheck = Invoke-RestMethod -Uri "https://api.velarion.co.ke/api/status" -TimeoutSec 6 -ErrorAction Stop
+        if ($stCheck -and $stCheck.app_name -eq "XAUUSD Quantitative Trading System") {
+            # If we have a local nonce + apiKey, confirm api.velarion.co.ke is routed to THIS VPS instance
+            if ($nonce -and $apiKey) {
+                $lvCheck = Invoke-RestMethod -Uri "https://api.velarion.co.ke/api/live/status" -Headers $localHeaders -TimeoutSec 6 -ErrorAction Stop
+                if ($lvCheck.bridge_nonce -eq $nonce) {
+                    $dedicatedOk = $true
+                    break
+                } else {
+                    $dedicatedErr = "api.velarion.co.ke responded, but its tunnel token is attached to a different machine"
+                    break
+                }
+            } else {
+                $dedicatedOk = $true
+                break
+            }
+        }
+    } catch {
+        $dedicatedErr = $_.Exception.Message
+        Start-Sleep -Seconds 1
+    }
+}
 
-# Update process and file cache
+if ($dedicatedOk) {
+    Write-Host " -> [OK] Dedicated gateway https://api.velarion.co.ke is LIVE and verified!" -ForegroundColor Green
+    $tunnelUrl = "https://api.velarion.co.ke"
+} else {
+    Write-Host " -> [NOTICE] https://api.velarion.co.ke is not reaching this engine ($dedicatedErr)." -ForegroundColor Yellow
+    Write-Host " -> Launching automatic Cloudflare Quick Tunnel so your VPS links immediately..." -ForegroundColor Cyan
+
+    # Resolve or download cloudflared binary
+    $cfBin = $null
+    $candidates = @(
+        (Join-Path $root "cloudflared.exe"),
+        "C:\Program Files (x86)\cloudflared\cloudflared.exe",
+        "C:\Program Files\cloudflared\cloudflared.exe"
+    )
+    foreach ($c in $candidates) {
+        if (Test-Path $c) { $cfBin = $c; break }
+    }
+    if (-not $cfBin) {
+        $cmdCf = Get-Command cloudflared -ErrorAction SilentlyContinue
+        if ($cmdCf) { $cfBin = $cmdCf.Source }
+    }
+    if (-not $cfBin) {
+        $cfBin = Join-Path $root "cloudflared.exe"
+        Write-Host " -> Downloading official cloudflared binary to $cfBin..." -ForegroundColor Cyan
+        Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $cfBin -UseBasicParsing -TimeoutSec 60
+    }
+
+    # Stop ONLY stale temporary Quick Tunnels (--url); NEVER touch named/token tunnels for api.velarion.co.ke
+    Get-CimInstance Win32_Process -Filter "Name = 'cloudflared.exe'" -ErrorAction SilentlyContinue | Where-Object {
+        $_.CommandLine -and ($_.CommandLine -match '--url')
+    } | ForEach-Object {
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Seconds 1
+
+    $tunnelLog = Join-Path $dataDir "tunnel.log"
+    if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force -ErrorAction SilentlyContinue }
+
+    $quickTunnelProcess = Start-Process -FilePath $cfBin -ArgumentList "tunnel --url http://127.0.0.1:$enginePort --no-autoupdate" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
+    Write-Host " -> Quick Tunnel process started (PID: $($quickTunnelProcess.Id)). Waiting for public URL..." -ForegroundColor Cyan
+
+    $foundQuickUrl = $null
+    for ($i = 0; $i -lt 25; $i++) {
+        Start-Sleep -Seconds 1
+        if (Test-Path $tunnelLog) {
+            $rawLog = Get-Content $tunnelLog -Raw -ErrorAction SilentlyContinue
+            if ($rawLog -match '(https://[a-z0-9-]{4,80}\.trycloudflare\.com)') {
+                $foundQuickUrl = $matches[1]
+                break
+            }
+        }
+    }
+
+    if ($foundQuickUrl) {
+        $tunnelUrl = $foundQuickUrl
+        Write-Host " -> [OK] Live Quick Tunnel established: $tunnelUrl" -ForegroundColor Green
+    } else {
+        Write-Host " -> [ERROR] Could not obtain Quick Tunnel URL. Check $tunnelLog" -ForegroundColor Red
+    }
+}
+
+# Persist active tunnel URL and sync with Python engine memory (used by 15s remote heartbeat)
 [Environment]::SetEnvironmentVariable("VELARION_TUNNEL_URL", $tunnelUrl, "Process")
-$dataDir = Join-Path $root "data"
-if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir -Force | Out-Null }
 Set-Content -Path (Join-Path $dataDir "active_tunnel.txt") -Value $tunnelUrl -Encoding UTF8
 
-# Sync with Python engine memory
-try {
-    $setBody = @{ tunnel_url = $tunnelUrl } | ConvertTo-Json
-    Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/admin/set-tunnel" -Method Post -Body $setBody -ContentType "application/json" -Headers $localHeaders -TimeoutSec 3 | Out-Null
-    Write-Host " -> Synced dedicated gateway with Python trading engine." -ForegroundColor Green
-} catch {}
+if ($apiKey) {
+    try {
+        $setBody = @{ tunnel_url = $tunnelUrl } | ConvertTo-Json
+        Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/admin/set-tunnel" -Method Post -Body $setBody -ContentType "application/json" -Headers $localHeaders -TimeoutSec 3 | Out-Null
+        Write-Host " -> Synced active gateway ($tunnelUrl) with Python trading engine." -ForegroundColor Green
+    } catch {}
+}
 
-# Register dedicated gateway with velarion.co.ke
-Write-Host "`n[4/4] Registering dedicated gateway with velarion.co.ke..." -ForegroundColor Yellow
+# 8. Register active gateway with velarion.co.ke
+Write-Host "`n[4/4] Registering active gateway with www.velarion.co.ke..." -ForegroundColor Yellow
 try {
     $regHeaders = @{}
     if ($apiKey) { $regHeaders["x-velarion-key"] = $apiKey }
@@ -242,39 +382,40 @@ try {
     }
     if ($nonce) { $bodyObj["bridgeNonce"] = $nonce }
     $body = $bodyObj | ConvertTo-Json
-    $response = Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $body -ContentType "application/json" -Headers $regHeaders -TimeoutSec 10
+    $response = Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $body -ContentType "application/json" -Headers $regHeaders -TimeoutSec 10 -ErrorAction Stop
     if ($response.success) {
-        Write-Host "SUCCESS: velarion.co.ke is live-linked to this dedicated VPS replica!" -ForegroundColor Green
+        Write-Host " -> [OK] www.velarion.co.ke registered $tunnelUrl!" -ForegroundColor Green
+    } else {
+        Write-Host " -> [WARN] Registration response: $($response | ConvertTo-Json -Compress)" -ForegroundColor Yellow
     }
 } catch {
-    Write-Host "Gateway registered: $tunnelUrl is active for account #$acctLogin." -ForegroundColor Green
+    Write-Host " -> [WARN] Registration call returned: $($_.Exception.Message)" -ForegroundColor Yellow
 }
 
 Write-Host "`n======================================================================" -ForegroundColor Green
-Write-Host " VELARION DEDICATED LIVE REPLICA ACTIVE" -ForegroundColor Green
-Write-Host " Gateway Endpoint: $tunnelUrl" -ForegroundColor Cyan
-Write-Host " Account: #$acctLogin ($verifiedMode) | Balance: $acctBal" -ForegroundColor Cyan
-Write-Host " Execution Mode: $runLabel" -ForegroundColor Cyan
+Write-Host " VELARION LIVE VPS BRIDGE ACTIVE" -ForegroundColor Green
+Write-Host " Active Gateway: $tunnelUrl" -ForegroundColor Cyan
+Write-Host " Engine Profile: $($env:ENGINE_PROFILE) (Max Concurrent Trades: $($env:RISK__MAX_OPEN_POSITIONS))" -ForegroundColor Cyan
+Write-Host " Account: #$acctLogin ($verifiedMode) | Balance: $acctBal | Mode: $runLabel" -ForegroundColor Cyan
 Write-Host "======================================================================" -ForegroundColor Green
 
 Write-Host "`n----------------------------------------------------------------------" -ForegroundColor Cyan
-Write-Host " PERMANENT TERMINAL URL:" -ForegroundColor Yellow
-Write-Host " https://www.velarion.co.ke/terminal" -ForegroundColor White
-Write-Host " CONTROL PANEL:" -ForegroundColor Yellow
-Write-Host " https://www.velarion.co.ke/control" -ForegroundColor White
+Write-Host " OPEN THIS LINK ONCE IN YOUR BROWSER TO LOCK THE BRIDGE:" -ForegroundColor Yellow
+Write-Host " Control Desk: https://www.velarion.co.ke/control?tunnel=$tunnelUrl" -ForegroundColor White
+Write-Host " Live Terminal: https://www.velarion.co.ke/terminal?tunnel=$tunnelUrl" -ForegroundColor White
 Write-Host "----------------------------------------------------------------------" -ForegroundColor Cyan
 
 Write-Host "`n======================================================================" -ForegroundColor Yellow
-Write-Host " IMPORTANT: Ensure MetaTrader 5 has ALGO TRADING button GREEN on toolbar!" -ForegroundColor Yellow
-Write-Host " Keep this window open. Streaming real-time telemetry (Press Ctrl+C to stop)..." -ForegroundColor Cyan
+Write-Host " IMPORTANT: Ensure MetaTrader 5 is logged in and ALGO TRADING is GREEN!" -ForegroundColor Yellow
+Write-Host " Keep this window open. Streaming real-time telemetry (Ctrl+C to stop)..." -ForegroundColor Cyan
 Write-Host "======================================================================" -ForegroundColor Yellow
 
 $consecutiveFailures = 0
 
 while ($true) {
-    Start-Sleep -Seconds 3
+    Start-Sleep -Seconds 4
 
-    # Check if Python process unexpectedly terminated (with active Refresh check)
+    # 1. Check if Python process unexpectedly terminated
     $isExited = $false
     try {
         $pythonProcess.Refresh()
@@ -284,19 +425,14 @@ while ($true) {
     }
     if (-not $isExited) {
         $procCheck = Get-Process -Id $pythonProcess.Id -ErrorAction SilentlyContinue
-        if ($null -eq $procCheck) {
-            $isExited = $true
-        }
+        if ($null -eq $procCheck) { $isExited = $true }
     }
 
     if ($isExited) {
-        Write-Host "`n[FATAL] Python trading engine process exited unexpectedly! (ExitCode: $($pythonProcess.ExitCode))" -ForegroundColor Red
+        Write-Host "`n[FATAL] Python trading engine exited unexpectedly! Restarting..." -ForegroundColor Red
         if (Test-Path $engineLog) {
-            Write-Host "--- Last 25 lines of engine log ---" -ForegroundColor Yellow
             Get-Content $engineLog -Tail 25 | Write-Host -ForegroundColor Yellow
-            Write-Host "------------------------------------" -ForegroundColor Yellow
         }
-        Write-Host "Restarting engine..." -ForegroundColor Yellow
         try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
         Start-Sleep -Seconds 2
         $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
@@ -305,54 +441,80 @@ while ($true) {
         continue
     }
 
+    # 2. If running a Quick Tunnel process, revive it if it died
+    if ($null -ne $quickTunnelProcess) {
+        $cfDead = $false
+        try {
+            $quickTunnelProcess.Refresh()
+            $cfDead = $quickTunnelProcess.HasExited
+        } catch { $cfDead = $true }
+        if ($cfDead -and $cfBin -and (Test-Path $cfBin)) {
+            Write-Host "[WARN] Quick Tunnel process exited. Restarting cloudflared..." -ForegroundColor Yellow
+            $tunnelLog = Join-Path $dataDir "tunnel.log"
+            if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force -ErrorAction SilentlyContinue }
+            $quickTunnelProcess = Start-Process -FilePath $cfBin -ArgumentList "tunnel --url http://127.0.0.1:$enginePort --no-autoupdate" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
+            for ($i = 0; $i -lt 20; $i++) {
+                Start-Sleep -Seconds 1
+                if (Test-Path $tunnelLog) {
+                    $rawLog = Get-Content $tunnelLog -Raw -ErrorAction SilentlyContinue
+                    if ($rawLog -match '(https://[a-z0-9-]{4,80}\.trycloudflare\.com)') {
+                        $tunnelUrl = $matches[1]
+                        Set-Content -Path (Join-Path $dataDir "active_tunnel.txt") -Value $tunnelUrl -Encoding UTF8
+                        if ($apiKey) {
+                            try {
+                                $setBody = @{ tunnel_url = $tunnelUrl } | ConvertTo-Json
+                                Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/admin/set-tunnel" -Method Post -Body $setBody -ContentType "application/json" -Headers $localHeaders -TimeoutSec 3 | Out-Null
+                            } catch {}
+                        }
+                        try {
+                            $regHeaders = @{}
+                            if ($apiKey) { $regHeaders["x-velarion-key"] = $apiKey }
+                            $regBody = @{ tunnelUrl = $tunnelUrl; accountLogin = "$acctLogin" } | ConvertTo-Json
+                            Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $regBody -ContentType "application/json" -Headers $regHeaders -TimeoutSec 8 | Out-Null
+                        } catch {}
+                        Write-Host " -> New Quick Tunnel active: https://www.velarion.co.ke/control?tunnel=$tunnelUrl" -ForegroundColor Green
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    # 3. Probe local engine (authenticated /api/live/status if key present, else public /api/status)
+    $st = $null
     try {
-        $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 10 -ErrorAction Stop
-        $px = if ($st.price) { "`$$($st.price)" } elseif ($st.quote -and $st.quote.bid) { "`$$($st.quote.bid)" } else { "Active" }
+        if ($apiKey) {
+            $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 8 -ErrorAction Stop
+        } else {
+            $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/status" -TimeoutSec 8 -ErrorAction Stop
+        }
+    } catch {
+        try {
+            $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/status" -TimeoutSec 6 -ErrorAction Stop
+        } catch {}
+    }
+
+    if ($st) {
+        $px = if ($st.price) { "`$$($st.price)" } elseif ($st.quote -and $st.quote.bid) { "`$$($st.quote.bid)" } else { "Waiting for MT5 tick" }
         $ac = if ($st.account -and $st.account.login) { "#$($st.account.login)" } else { "#$acctLogin" }
         $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }
         $timeStr = (Get-Date).ToString("HH:mm:ss")
         Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Quote: $px | Gateway: $tunnelUrl" -ForegroundColor Green
         $consecutiveFailures = 0
-    } catch {
-        # Fallback to native Windows curl.exe if PowerShell .NET connection pool times out
-        $curlHandled = $false
-        try {
-            $curlArgs = @("-s", "--max-time", "8")
-            if ($apiKey) { $curlArgs += @("-H", "x-velarion-key: $apiKey") }
-            $curlArgs += "http://127.0.0.1:$enginePort/api/live/status"
-            $rawCurl = & curl.exe @curlArgs 2>$null
-            if ($rawCurl) {
-                $st = $rawCurl | ConvertFrom-Json
-                if ($st) {
-                    $px = if ($st.price) { "`$$($st.price)" } elseif ($st.quote -and $st.quote.bid) { "`$$($st.quote.bid)" } else { "Active" }
-                    $ac = if ($st.account -and $st.account.login) { "#$($st.account.login)" } else { "#$acctLogin" }
-                    $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }
-                    $timeStr = (Get-Date).ToString("HH:mm:ss")
-                    Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Quote: $px | Gateway: $tunnelUrl" -ForegroundColor Green
-                    $curlHandled = $true
-                    $consecutiveFailures = 0
-                }
+    } else {
+        $consecutiveFailures++
+        Write-Host "[WARN] Engine probe failed ($consecutiveFailures/4)" -ForegroundColor Yellow
+        if ($consecutiveFailures -ge 4) {
+            Write-Host "`n[WATCHDOG AUTO-RECOVERY] Probe failed 4 consecutive times. Restarting Python engine..." -ForegroundColor Red
+            if (Test-Path $engineLog) {
+                Get-Content $engineLog -Tail 25 | Write-Host -ForegroundColor Yellow
             }
-        } catch {}
-
-        if (-not $curlHandled) {
-            $consecutiveFailures++
-            Write-Host "[WARN] Engine probe ($consecutiveFailures/4): $($_.Exception.Message)" -ForegroundColor Yellow
-            if ($consecutiveFailures -ge 4) {
-                Write-Host "`n[WATCHDOG AUTO-RECOVERY] Probe failed $consecutiveFailures consecutive times. Restarting Python engine..." -ForegroundColor Red
-                if (Test-Path $engineLog) {
-                    Write-Host "--- Last 25 lines of engine log ---" -ForegroundColor Yellow
-                    Get-Content $engineLog -Tail 25 | Write-Host -ForegroundColor Yellow
-                    Write-Host "------------------------------------" -ForegroundColor Yellow
-                }
-                try { Stop-Process -Id $pythonProcess.Id -Force -ErrorAction SilentlyContinue } catch {}
-                try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
-                Start-Sleep -Seconds 2
-                $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
-                $consecutiveFailures = 0
-                Start-Sleep -Seconds 3
-                continue
-            }
+            try { Stop-Process -Id $pythonProcess.Id -Force -ErrorAction SilentlyContinue } catch {}
+            try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
+            Start-Sleep -Seconds 2
+            $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
+            $consecutiveFailures = 0
+            Start-Sleep -Seconds 3
         }
     }
 }

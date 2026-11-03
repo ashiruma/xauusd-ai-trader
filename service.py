@@ -25,6 +25,7 @@ from strategy.mean_reversion import MeanReversionStrategy
 from strategy.liquidity_sweep import LiquiditySweepStrategy
 from ai.analyst import AIAnalyst
 from fusion.signal_fusion import SignalFusionEngine
+import legacy_oct19
 from risk.risk_engine import RiskEngine, risk_engine
 from risk.multi_account_governor import multi_account_governor
 from execution.base import BaseExecutionAdapter
@@ -43,17 +44,29 @@ class TradingCoordinator:
         self.feed: MarketDataEngine = feed
         self.state_engine = MarketStateEngine(self.feed)
         
-        self.strategies: List[BaseStrategy] = [
-            IctSmcConfluenceStrategy(),
-            TrendContinuationV2Strategy(),
-            LiquiditySweepStrategy(),
-            TrendPullbackStrategy(),
-            SessionBreakoutStrategy(),
-            MeanReversionStrategy()
-        ]
+        # Engine profile: OCT19_PROVEN restores the decision pipeline that was
+        # filling real broker orders through 2026-10-19 (see legacy_oct19/).
+        self.engine_profile: str = str(getattr(settings, "engine_profile", "OCT19_PROVEN")).upper()
+        self.use_oct19_core: bool = self.engine_profile == "OCT19_PROVEN"
+
+        if self.use_oct19_core:
+            self.strategies: List[BaseStrategy] = legacy_oct19.build_strategies()
+        else:
+            self.strategies: List[BaseStrategy] = [
+                IctSmcConfluenceStrategy(),
+                TrendContinuationV2Strategy(),
+                LiquiditySweepStrategy(),
+                TrendPullbackStrategy(),
+                SessionBreakoutStrategy(),
+                MeanReversionStrategy()
+            ]
         
         self.ai_analyst = AIAnalyst()
-        self.fusion_engine = SignalFusionEngine()
+        if self.use_oct19_core:
+            self.fusion_engine = legacy_oct19.build_fusion_engine()
+        else:
+            self.fusion_engine = SignalFusionEngine()
+        logger.info(f"Trading engine profile: {self.engine_profile} ({len(self.strategies)} strategies)")
         self.risk_engine: RiskEngine = risk_engine
 
         # Select execution adapter according to configured trading mode
@@ -64,7 +77,11 @@ class TradingCoordinator:
         # Connect adapter
         if settings.trading_mode == TradingMode.LIVE:
             self.execution_adapter: BaseExecutionAdapter = self.mt5_adapter
-            self.mt5_adapter.connect()
+            # Defer real MT5 IPC attachment to LiveTraderLoop / explicit connect()
+            # so module import and Uvicorn HTTP bind complete in <1s.
+            from execution.mt5_adapter import _is_mock_mt5
+            if _is_mock_mt5():
+                self.mt5_adapter.connect()
         else:
             self.execution_adapter: BaseExecutionAdapter = self.paper_adapter
             self.paper_adapter.connect()
@@ -81,8 +98,14 @@ class TradingCoordinator:
         self._last_state_record_ts: float = 0.0
         self._governor_state_path: Path = Path("data/daily_governor_state.json")
 
-        # Prime market state and risk metrics from live broker / active adapter
-        self.prime_initial_state()
+        # Prime market state and risk metrics without blocking import on live MT5 IPC
+        if settings.trading_mode != TradingMode.LIVE or self.mt5_adapter._connected:
+            self.prime_initial_state()
+        else:
+            self.latest_market_state = self.state_engine.build_current_state(
+                open_positions_count=0,
+                is_news_active=False
+            )
 
     def _load_governor_state(self) -> Dict[str, Any]:
         try:
@@ -402,7 +425,8 @@ class TradingCoordinator:
         be_lock = settings.risk.break_even_lock_points
         trailing_trigger = settings.risk.trailing_trigger_points
         trailing_dist = settings.risk.trailing_distance_points
-        pos_lock_enabled = getattr(settings.risk, "enable_immediate_positive_lock", True)
+        # The Oct 19 core had no immediate positive lock; only BE + trailing.
+        pos_lock_enabled = getattr(settings.risk, "enable_immediate_positive_lock", True) and not self.use_oct19_core
         pos_lock_trigger = getattr(settings.risk, "positive_lock_trigger_points", 35.0)
         pos_lock_points = getattr(settings.risk, "positive_lock_points", 15.0)
         tier_label = "STANDARD"
@@ -580,7 +604,36 @@ class TradingCoordinator:
         # 5. Deterministic Risk Evaluation & Single Configured Account Execution
         order_result = None
 
-        if self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
+        if self.use_oct19_core and self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
+            # Oct 19 proven path: risk engine gate -> submit the fused signal's own SL/TP.
+            # No multi-account governor gate and no $2.00 stop clamp (both added after Oct 19).
+            acc_info = adapter.get_account_info()
+            equity = acc_info.get("equity") or 50.0
+            risk_decision = legacy_oct19.legacy_evaluate(
+                self.risk_engine,
+                signal=self.latest_fused_signal,
+                market_state=self.latest_market_state,
+                account_equity=equity,
+                open_positions_count=len(open_positions),
+                is_broker_connected=adapter.is_connected()
+            )
+            if risk_decision.approved and risk_decision.lot_size > 0:
+                order = Order(
+                    order_id=f"ORD_{uuid.uuid4().hex[:12]}",
+                    signal_id=self.latest_fused_signal.signal_id,
+                    strategy_id=self.latest_fused_signal.strategy_id,
+                    magic_number=settings.mt5.magic_number,
+                    symbol=self.latest_market_state.symbol,
+                    side=self.latest_fused_signal.side,
+                    lot_size=risk_decision.lot_size,
+                    requested_price=self.latest_fused_signal.entry,
+                    stop_loss=self.latest_fused_signal.stop_loss,
+                    take_profit=self.latest_fused_signal.take_profit,
+                    created_at=datetime.now(timezone.utc)
+                )
+                order_result = adapter.submit_order(order)
+
+        elif self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
             acc_info = adapter.get_account_info()
             primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
             equity = acc_info.get("equity") or 50.0

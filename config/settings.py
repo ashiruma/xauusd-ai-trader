@@ -207,6 +207,8 @@ class Settings(BaseSettings):
     data_mode: DataMode = DataMode.PAPER_FEED
     expected_account_mode: str = "DEMO"
     execution_enabled: bool = True
+    # Decision pipeline: OCT19_PROVEN (restored live-filling core) or CURRENT
+    engine_profile: str = "OCT19_PROVEN"
     
     # Emergency switch (fails closed by default until operator confirms setup)
     emergency_stop: bool = True

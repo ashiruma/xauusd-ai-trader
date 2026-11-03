@@ -14,6 +14,10 @@ _test_db_file = tempfile.NamedTemporaryFile(dir=_test_db_dir, suffix="_test_isol
 _test_db_file.close()
 os.environ["DB_PATH"] = _test_db_file.name
 
+# Existing suites assert the post-Oct-19 (CURRENT) behaviour. The restored
+# OCT19_PROVEN core is covered explicitly in test_oct19_proven_core.py.
+os.environ["ENGINE_PROFILE"] = "CURRENT"
+
 # The engine API fails closed without an internal key (SEC-03). The Next.js
 # server always attaches this key, so the default test client mirrors that
 # trusted caller. Negative tests in test_engine_api_auth.py use clients
