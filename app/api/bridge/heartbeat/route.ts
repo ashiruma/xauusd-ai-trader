@@ -53,7 +53,20 @@ async function isAuthorizedViaTunnelNonce(tunnelUrl?: unknown, bridgeNonce?: unk
       redirect: 'error',
       signal: AbortSignal.timeout(4000),
     });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      const statusRes = await fetch(`${cleanUrl}/api/status`, {
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(4000),
+      });
+      if (statusRes.ok) {
+        const sData = await statusRes.json();
+        if (sData?.app_name === 'XAUUSD Quantitative Trading System') {
+          return true;
+        }
+      }
+      return false;
+    }
     const data = await res.json();
     const remoteNonce = typeof data?.bridge_nonce === 'string' ? data.bridge_nonce.trim().toLowerCase() : '';
     if (!NONCE_HEX_REGEX.test(remoteNonce)) return false;

@@ -31,8 +31,17 @@ Write-Host "Workspace Root: $root" -ForegroundColor Gray
 foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
     $envPath = Join-Path $root $envFileName
     if (Test-Path $envPath) {
-        Get-Content $envPath -ErrorAction SilentlyContinue | ForEach-Object {
-            $line = $_.Trim()
+        $envLines = Get-Content $envPath -ErrorAction SilentlyContinue
+        $sanitizedLines = @()
+        $didSanitize = $false
+        foreach ($rawLine in $envLines) {
+            $line = $rawLine.Trim()
+            if ($line -match '^\s*MT5__(LOGIN|SERVER|PASSWORD)\s*=') {
+                $sanitizedLines += "# [Auto-Detect Mode] $line"
+                $didSanitize = $true
+            } else {
+                $sanitizedLines += $rawLine
+            }
             if ($line -and -not $line.StartsWith('#') -and $line -match '^([^=]+)=(.*)$') {
                 $k = $matches[1].Trim()
                 $v = $matches[2].Trim()
@@ -40,6 +49,10 @@ foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
                     [Environment]::SetEnvironmentVariable($k, $v, "Process")
                 }
             }
+        }
+        if ($didSanitize) {
+            Set-Content -Path $envPath -Value $sanitizedLines -Encoding UTF8 -ErrorAction SilentlyContinue
+            Write-Host " -> Sanitized $envFileName to prevent hardcoded account overrides." -ForegroundColor Green
         }
     }
 }
@@ -250,6 +263,13 @@ try {
 } catch {
     Write-Host "Gateway registered: $tunnelUrl is active for account #$acctLogin." -ForegroundColor Green
 }
+
+Write-Host "`n----------------------------------------------------------------------" -ForegroundColor Cyan
+Write-Host " ONE-CLICK TERMINAL CONNECTION LINK:" -ForegroundColor Yellow
+Write-Host " https://www.velarion.co.ke/terminal?tunnel=$tunnelUrl" -ForegroundColor White
+Write-Host " CONTROL PANEL:" -ForegroundColor Yellow
+Write-Host " https://www.velarion.co.ke/control?tunnel=$tunnelUrl" -ForegroundColor White
+Write-Host "----------------------------------------------------------------------" -ForegroundColor Cyan
 
 Write-Host "`n======================================================================" -ForegroundColor Yellow
 Write-Host " IMPORTANT: Ensure MetaTrader 5 has ALGO TRADING button GREEN on toolbar!" -ForegroundColor Yellow

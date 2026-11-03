@@ -70,6 +70,21 @@ function getSignedColorClass(value: number): string {
   return '';
 }
 
+const isDeadTunnelUrl = (url?: string | null): boolean => {
+  if (!url || typeof url !== 'string') return true;
+  const trimmed = url.trim().toLowerCase();
+  const deadFragments = [
+    'tech-let-theology-bolt',
+    'salvador-ecological-quarters-islamic',
+    'labs-per-mortgage-spa',
+    'jaxen-postaxial-latia',
+    'campus-strings-counted-assumed',
+    'frost-buses-virtual-how',
+    'handles-decorative-introduces-clicking',
+  ];
+  return deadFragments.some(frag => trimmed.includes(frag));
+};
+
 export default function TradingViewTerminal({ accountId = '1200533810' }: { accountId?: string }) {
   const [activeTab, setActiveTab] = useState<'positions' | 'history' | 'signals' | 'governor'>('positions');
   const [activeSymbol, setActiveSymbol] = useState<string>('OANDA:XAUUSD');
@@ -193,16 +208,39 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
     };
   }, [isFullscreen]);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qTunnel = params.get('tunnel');
+        if (qTunnel && qTunnel.startsWith('https://') && !isDeadTunnelUrl(qTunnel)) {
+          const cleanTunnel = qTunnel.trim().replace(/\/$/, '');
+          localStorage.setItem('velarion_tunnel_url', cleanTunnel);
+          document.cookie = `velarion_tunnel_url=${encodeURIComponent(cleanTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
+          fetch('/api/bridge/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tunnelUrl: cleanTunnel }),
+          }).catch(() => {});
+        }
+      } catch {}
+    }
+  }, []);
+
   // Synchronize Live Broker State & AI Quant Intelligence
   const syncLiveState = useCallback(async () => {
     try {
-      const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+      let storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+      if (storedTunnel === 'null' || storedTunnel === 'undefined' || isDeadTunnelUrl(storedTunnel)) {
+        if (typeof window !== 'undefined') localStorage.removeItem('velarion_tunnel_url');
+        storedTunnel = null;
+      }
       const headers: Record<string, string> = {};
       if (storedTunnel) {
         headers['x-velarion-tunnel-url'] = storedTunnel;
-      }
-      if (typeof document !== 'undefined' && !document.cookie.includes('velarion_tunnel_url')) {
-        document.cookie = `velarion_tunnel_url=${encodeURIComponent(storedTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
+        if (typeof document !== 'undefined') {
+          document.cookie = `velarion_tunnel_url=${encodeURIComponent(storedTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
+        }
       }
       const res = await fetch('/api/trades/live', { cache: 'no-store', headers });
       if (res.ok) {

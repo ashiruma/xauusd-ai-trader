@@ -206,6 +206,25 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
           setTunnelInput(saved);
         }
       });
+
+    if (typeof window !== 'undefined') {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qTunnel = params.get('tunnel');
+        if (qTunnel && qTunnel.startsWith('https://') && !isDeadTunnelUrl(qTunnel)) {
+          const cleanTunnel = qTunnel.trim().replace(/\/$/, '');
+          localStorage.setItem('velarion_tunnel_url', cleanTunnel);
+          document.cookie = `velarion_tunnel_url=${encodeURIComponent(cleanTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
+          setTunnelUrl(cleanTunnel);
+          setTunnelInput(cleanTunnel);
+          fetch('/api/bridge/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tunnelUrl: cleanTunnel }),
+          }).catch(() => {});
+        }
+      } catch {}
+    }
   }, [isAdmin]);
 
   useEffect(() => {
