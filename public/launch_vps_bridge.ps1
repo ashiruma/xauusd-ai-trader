@@ -269,16 +269,39 @@ Write-Host " IMPORTANT: Ensure MetaTrader 5 has ALGO TRADING button GREEN on too
 Write-Host " Keep this window open. Streaming real-time telemetry (Press Ctrl+C to stop)..." -ForegroundColor Cyan
 Write-Host "======================================================================" -ForegroundColor Yellow
 
+$consecutiveFailures = 0
+
 while ($true) {
     Start-Sleep -Seconds 3
 
-    # Check if Python process unexpectedly terminated
-    if ($pythonProcess.HasExited) {
+    # Check if Python process unexpectedly terminated (with active Refresh check)
+    $isExited = $false
+    try {
+        $pythonProcess.Refresh()
+        $isExited = $pythonProcess.HasExited
+    } catch {
+        $isExited = $true
+    }
+    if (-not $isExited) {
+        $procCheck = Get-Process -Id $pythonProcess.Id -ErrorAction SilentlyContinue
+        if ($null -eq $procCheck) {
+            $isExited = $true
+        }
+    }
+
+    if ($isExited) {
         Write-Host "`n[FATAL] Python trading engine process exited unexpectedly! (ExitCode: $($pythonProcess.ExitCode))" -ForegroundColor Red
-        if (Test-Path $engineLog) { Get-Content $engineLog -Tail 20 | Write-Host -ForegroundColor Red }
+        if (Test-Path $engineLog) {
+            Write-Host "--- Last 25 lines of engine log ---" -ForegroundColor Yellow
+            Get-Content $engineLog -Tail 25 | Write-Host -ForegroundColor Yellow
+            Write-Host "------------------------------------" -ForegroundColor Yellow
+        }
         Write-Host "Restarting engine..." -ForegroundColor Yellow
-        $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
+        try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
         Start-Sleep -Seconds 2
+        $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
+        $consecutiveFailures = 0
+        Start-Sleep -Seconds 3
         continue
     }
 
@@ -289,6 +312,7 @@ while ($true) {
         $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }
         $timeStr = (Get-Date).ToString("HH:mm:ss")
         Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Quote: $px | Gateway: $tunnelUrl" -ForegroundColor Green
+        $consecutiveFailures = 0
     } catch {
         # Fallback to native Windows curl.exe if PowerShell .NET connection pool times out
         $curlHandled = $false
@@ -306,12 +330,29 @@ while ($true) {
                     $timeStr = (Get-Date).ToString("HH:mm:ss")
                     Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Quote: $px | Gateway: $tunnelUrl" -ForegroundColor Green
                     $curlHandled = $true
+                    $consecutiveFailures = 0
                 }
             }
         } catch {}
 
         if (-not $curlHandled) {
-            Write-Host "[WARN] Engine probe: $($_.Exception.Message)" -ForegroundColor Yellow
+            $consecutiveFailures++
+            Write-Host "[WARN] Engine probe ($consecutiveFailures/4): $($_.Exception.Message)" -ForegroundColor Yellow
+            if ($consecutiveFailures -ge 4) {
+                Write-Host "`n[WATCHDOG AUTO-RECOVERY] Probe failed $consecutiveFailures consecutive times. Restarting Python engine..." -ForegroundColor Red
+                if (Test-Path $engineLog) {
+                    Write-Host "--- Last 25 lines of engine log ---" -ForegroundColor Yellow
+                    Get-Content $engineLog -Tail 25 | Write-Host -ForegroundColor Yellow
+                    Write-Host "------------------------------------" -ForegroundColor Yellow
+                }
+                try { Stop-Process -Id $pythonProcess.Id -Force -ErrorAction SilentlyContinue } catch {}
+                try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
+                Start-Sleep -Seconds 2
+                $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
+                $consecutiveFailures = 0
+                Start-Sleep -Seconds 3
+                continue
+            }
         }
     }
 }

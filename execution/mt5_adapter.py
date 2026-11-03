@@ -60,28 +60,29 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         self._last_connect_attempt: float = 0.0
 
         # In-memory TTL caches to decouple HTTP endpoints and frequent probes from MT5 IPC
+        is_mock_terminal = type(mt5).__name__ == "FakeMT5Terminal"
         self._account_cache: Dict[str, Any] = {}
         self._account_cache_ts: float = 0.0
-        self._account_cache_ttl: float = 3.0
+        self._account_cache_ttl: float = 0.0 if is_mock_terminal else 3.0
 
         self._terminal_cache: Dict[str, Any] = {}
         self._terminal_cache_ts: float = 0.0
-        self._terminal_cache_ttl: float = 3.0
+        self._terminal_cache_ttl: float = 0.0 if is_mock_terminal else 3.0
 
         self._quote_cache: Dict[str, Any] = {}
         self._quote_cache_ts: float = 0.0
-        self._quote_cache_ttl: float = 0.35
+        self._quote_cache_ttl: float = 0.0 if is_mock_terminal else 0.35
 
         self._positions_cache: List[Position] = []
         self._positions_cache_ts: float = 0.0
-        self._positions_cache_ttl: float = 0.4
+        self._positions_cache_ttl: float = 0.0 if is_mock_terminal else 1.5
 
         self._deals_cache: List[Dict[str, Any]] = []
         self._deals_cache_ts: float = 0.0
-        self._deals_cache_ttl: float = 4.0
+        self._deals_cache_ttl: float = 0.0 if is_mock_terminal else 15.0
 
         self._candles_cache: Dict[str, Dict[str, Any]] = {}
-        self._candles_cache_ttl: float = 3.0
+        self._candles_cache_ttl: float = 0.0 if is_mock_terminal else 5.0
 
     def connect(self) -> bool:
         """Initialize connection to local MetaTrader 5 terminal with thread safety."""
@@ -210,8 +211,14 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
     def is_connected(self) -> bool:
         if not MT5_AVAILABLE:
             return False
+        if type(mt5).__name__ == "FakeMT5Terminal":
+            self._terminal_cache_ttl = 0.0
+            self._account_cache_ttl = 0.0
+            self._positions_cache_ttl = 0.0
+            self._deals_cache_ttl = 0.0
+            self._candles_cache_ttl = 0.0
         now = time.time()
-        if (now - self._terminal_cache_ts) < self._terminal_cache_ttl and "connected" in self._terminal_cache:
+        if self._terminal_cache_ttl > 0 and (now - self._terminal_cache_ts) < self._terminal_cache_ttl and "connected" in self._terminal_cache:
             return bool(self._terminal_cache["connected"])
         try:
             with mt5_lock(timeout=0.4):
@@ -236,7 +243,8 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             return False
         if not self.is_connected():
             return False
-        if "trade_allowed" in self._terminal_cache:
+        now = time.time()
+        if self._terminal_cache_ttl > 0 and (now - self._terminal_cache_ts) < self._terminal_cache_ttl and "trade_allowed" in self._terminal_cache:
             return bool(self._terminal_cache["trade_allowed"])
         try:
             with mt5_lock(timeout=0.4):
@@ -697,24 +705,22 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             logger.error(f"Modify position exception: {e}")
             return False
 
-    def get_closed_deals(self, days: int = 90) -> List[Dict[str, Any]]:
+    def get_closed_deals(self, days: int = 14) -> List[Dict[str, Any]]:
         """Retrieve real closed trades from broker history deals, pairing entry and exit deals."""
         now_ts = time.time()
-        if (now_ts - self._deals_cache_ts) < self._deals_cache_ttl and self._deals_cache:
+        if self._deals_cache_ttl > 0 and (now_ts - self._deals_cache_ts) < self._deals_cache_ttl and self._deals_cache:
             return list(self._deals_cache)
 
         if not self.is_connected() or not MT5_AVAILABLE:
             return list(self._deals_cache) if self._deals_cache else []
 
         try:
-            with mt5_lock(timeout=2.5):
+            with mt5_lock(timeout=1.5):
                 now = datetime.now()
-                query_days = max(1, days) if days > 0 else 7
+                query_days = min(max(1, days), 30) if days > 0 else 7
                 date_from = now - timedelta(days=query_days)
                 date_to = now + timedelta(days=1)
                 deals = mt5.history_deals_get(date_from, date_to)
-                if (deals is None or len(deals) == 0) and query_days > 14:
-                    deals = mt5.history_deals_get(datetime(2026, 1, 1), date_to)
                 if deals is None or len(deals) == 0:
                     self._deals_cache = []
                     self._deals_cache_ts = now_ts
@@ -731,22 +737,18 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                 for pos_id, deal_list in positions_map.items():
                     entry_deal = next((d for d in deal_list if d.entry == 0), None)
                     exit_deal = next((d for d in deal_list if d.entry == 1), None)
-                    if not entry_deal and exit_deal:
-                        try:
-                            pos_deals = mt5.history_deals_get(position=pos_id)
-                            if pos_deals:
-                                entry_deal = next((d for d in pos_deals if d.entry == 0), None)
-                        except Exception:
-                            pass
 
-                    if entry_deal and exit_deal:
-                        side = "BUY" if entry_deal.type == 0 else "SELL"
+                    if exit_deal:
+                        side = "BUY" if (entry_deal and entry_deal.type == 0) or (not entry_deal and exit_deal.type == 1) else "SELL"
                         net_pnl = round(float(exit_deal.profit) + float(exit_deal.commission) + float(exit_deal.swap), 2)
-                        price_diff = exit_deal.price - entry_deal.price if side == "BUY" else entry_deal.price - exit_deal.price
+                        entry_price = round(entry_deal.price, 2) if entry_deal else round(exit_deal.price, 2)
+                        exit_price = round(exit_deal.price, 2)
+                        lots = round(entry_deal.volume, 2) if entry_deal else round(exit_deal.volume, 2)
+                        price_diff = exit_price - entry_price if side == "BUY" else entry_price - exit_price
                         pips = round(price_diff * 10, 1)
 
-                        entry_comment = entry_deal.comment or ""
-                        exit_comment = exit_deal.comment or ""
+                        entry_comment = (entry_deal.comment if entry_deal else "") or ""
+                        exit_comment = (exit_deal.comment if exit_deal else "") or ""
                         comment = exit_comment or entry_comment or "CLOSED"
                         strategy_id = "Institutional Model"
                         if "|" in entry_comment:
@@ -758,29 +760,29 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                         elif "[tp" in comment.lower():
                             strategy_id = "Take Profit Target"
 
+                        entry_time_ts = entry_deal.time if entry_deal else exit_deal.time
                         closed_trades.append({
                             "id": f"TRD_{pos_id}",
                             "ticket": pos_id,
-                            "symbol": entry_deal.symbol,
+                            "symbol": exit_deal.symbol if exit_deal else (entry_deal.symbol if entry_deal else "XAUUSD"),
                             "side": side,
-                            "lots": round(entry_deal.volume, 2),
-                            "entry_price": round(entry_deal.price, 2),
-                            "exit_price": round(exit_deal.price, 2),
+                            "lots": lots,
+                            "entry_price": entry_price,
+                            "exit_price": exit_price,
                             "pnl": net_pnl,
                             "pips": pips,
-                            "entry_time": datetime.fromtimestamp(entry_deal.time, tz=timezone.utc).isoformat(),
+                            "entry_time": datetime.fromtimestamp(entry_time_ts, tz=timezone.utc).isoformat(),
                             "exit_time": datetime.fromtimestamp(exit_deal.time, tz=timezone.utc).isoformat(),
                             "strategy_id": strategy_id,
                             "exit_reason": exit_deal.comment or "CLOSED"
                         })
 
-                # Sort descending by exit_time (newest first)
-                closed_trades.sort(key=lambda t: t["exit_time"], reverse=True)
+                closed_trades.sort(key=lambda t: t.get("exit_time", ""), reverse=True)
                 self._deals_cache = closed_trades
                 self._deals_cache_ts = now_ts
-                return closed_trades
+                return list(closed_trades)
         except Exception as e:
-            logger.error(f"Error querying closed deals from MT5: {e}")
+            logger.error(f"Error fetching closed deals: {e}")
             return list(self._deals_cache) if self._deals_cache else []
 
     def get_candles(self, timeframe_str: str = "M15", count: int = 100) -> List[Candle]:

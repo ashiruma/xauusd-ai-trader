@@ -87,12 +87,12 @@ export async function GET(req: Request) {
 
   try {
     const [quoteRes, accRes, posRes, journalRes, signalsRes, statusRes] = await Promise.all([
-      fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4000) }).catch(() => null),
-      fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4000) }).catch(() => null),
-      fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4000) }).catch(() => null),
-      fetch(`${apiBase}/api/trades/history?days=90&limit=100`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4000) }).catch(() => null),
-      fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4000) }).catch(() => null),
-      fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4000) }).catch(() => null)
+      fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
+      fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
+      fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
+      fetch(`${apiBase}/api/trades/history?days=14&limit=50`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
+      fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
+      fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null)
     ]);
 
     const quoteData = quoteRes && quoteRes.ok ? await quoteRes.json() : null;

@@ -523,7 +523,7 @@ def get_market_quote():
 
 
 @app.get("/api/market/ticks")
-async def get_market_ticks():
+def get_market_ticks():
     """Recent high-frequency ticks returned strictly from broker feed."""
     mt5_conn = bool(coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected())
     adapter = coordinator.mt5_adapter if mt5_conn else coordinator.get_active_adapter()
@@ -569,7 +569,7 @@ async def get_market_stream():
 
 
 @app.get("/api/signals/latest")
-async def get_latest_signals():
+def get_latest_signals():
     return {
         "candidate_setups": [s.model_dump() for s in coordinator.latest_candidate_setups],
         "fused_signal": coordinator.latest_fused_signal.model_dump() if coordinator.latest_fused_signal else None,
@@ -578,7 +578,7 @@ async def get_latest_signals():
 
 
 @app.get("/api/risk/status")
-async def get_risk_status():
+def get_risk_status():
     emergency_active, reason = coordinator.risk_engine.is_emergency_stop_active()
     return {
         "emergency_stop": emergency_active,
@@ -632,7 +632,7 @@ class PartnerVerificationRequest(BaseModel):
 
 
 @app.get("/api/account/info")
-async def get_account_info():
+def get_account_info():
     """Returns verified broker account info or disconnected state."""
     # 1. Prioritize real MetaTrader 5 broker session if available on host
     if coordinator.mt5_adapter.is_connected():
@@ -1448,7 +1448,7 @@ async def toggle_trading_mode(req: ToggleModeRequest):
 
 
 @app.get("/api/admin/fleet/status")
-async def get_admin_fleet_status():
+def get_admin_fleet_status():
     """Returns real-time telemetry for all onboarded member accounts with privacy protection."""
     raw_traders = db.get_active_traders()
     sanitized = []
@@ -1649,7 +1649,7 @@ async def get_risk_tiers():
 
 
 @app.get("/api/profit-manager/status")
-async def get_profit_manager_status():
+def get_profit_manager_status():
     """Returns active profit collection (Break-Even & Trailing Stop) configuration."""
     point_size = settings.contract.point_size
     return {
@@ -1668,7 +1668,7 @@ async def get_profit_manager_status():
 
 
 @app.get("/api/trading/active-traders-status")
-async def get_active_traders_status():
+def get_active_traders_status():
     """
     Returns real-time status of all active traders, enforcing:
     1. Maximum 5 profitable trades per account per day.
@@ -1844,7 +1844,7 @@ async def close_position_by_ticket(ticket: int):
 
 
 @app.get("/api/candles/history")
-async def get_candles_history(timeframe: str = "M15", count: int = 300):
+def get_candles_history(timeframe: str = "M15", count: int = 300):
     from data.models import TimeFrame, Candle
     tf_upper = timeframe.upper()
     tf_map = {
@@ -1859,18 +1859,19 @@ async def get_candles_history(timeframe: str = "M15", count: int = 300):
     is_live = (settings.trading_mode == TradingMode.LIVE)
     broker_symbol = getattr(coordinator.mt5_adapter, "_symbol", "XAUUSD.m") or "XAUUSD.m"
 
-    # Fetch directly from MT5 if connected (offloaded to thread with TTL caching)
+    # Fetch directly from MT5 if connected (synchronously in threadpool with TTL caching)
     candles_list: List[Candle] = []
     if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
         try:
-            candles_list = await asyncio.to_thread(coordinator.mt5_adapter.get_candles, tf_upper, count)
+            candles_list = coordinator.mt5_adapter.get_candles(tf_upper, count)
         except Exception as e:
             logger.debug(f"Direct MT5 candle pull: {e}")
 
     # In live mode, MT5 is the single source of truth. Do not substitute historical CSV if disconnected.
     if is_live and not coordinator.mt5_adapter.is_connected():
         return {
-            "symbol": broker_symbol,
+            "symbol": "XAUUSD",
+            "broker_symbol": broker_symbol,
             "timeframe": tf_upper,
             "count": 0,
             "candles": [],
@@ -1923,7 +1924,9 @@ async def get_candles_history(timeframe: str = "M15", count: int = 300):
         "symbol": "XAUUSD",
         "timeframe": tf_upper,
         "count": len(formatted),
-        "candles": formatted
+        "candles": formatted,
+        "is_connected": True,
+        "status": "CONNECTED"
     }
 
 
@@ -1960,7 +1963,7 @@ async def websocket_terminal_endpoint(websocket: WebSocket):
 
 
 @app.get("/api/performance")
-async def get_performance():
+def get_performance():
     trades = db.get_all_trades(limit=200)
     from data.models import TradeRecord
     typed = [TradeRecord.model_validate(t) for t in trades]
@@ -1968,7 +1971,7 @@ async def get_performance():
 
 
 @app.get("/api/reports/client-daily")
-async def get_client_daily_report(date: Optional[str] = None, format: str = "json"):
+def get_client_daily_report(date: Optional[str] = None, format: str = "json"):
     """
     Client Daily Performance Statement & Pip Compounding Telemetry.
     Computes itemized daily trades, realized pips ($0.10 price movement per pip on XAUUSD),
@@ -2141,13 +2144,13 @@ async def get_client_daily_report(date: Optional[str] = None, format: str = "jso
 
 
 @app.get("/api/watchdog/status")
-async def get_watchdog_status():
+def get_watchdog_status():
     """Returns 24/5 production watchdog and socket health status."""
     return coordinator.watchdog.get_status(coordinator)
 
 
 @app.get("/api/trades/history")
-async def get_trades_history(days: int = 90, limit: int = 100):
+def get_trades_history(days: int = 14, limit: int = 50):
     """Retrieve verified closed broker trades directly from MT5 if live, or local journal."""
     if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
         deals = coordinator.mt5_adapter.get_closed_deals(days=days)
@@ -2157,7 +2160,7 @@ async def get_trades_history(days: int = 90, limit: int = 100):
 
 
 @app.get("/api/journal")
-async def get_journal_entries(limit: int = 100, days: int = 90):
+def get_journal_entries(limit: int = 50, days: int = 14):
     if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
         deals = coordinator.mt5_adapter.get_closed_deals(days=days)
         if deals:
@@ -2166,7 +2169,7 @@ async def get_journal_entries(limit: int = 100, days: int = 90):
 
 
 @app.get("/api/journal/{trade_id}")
-async def get_trade_audit_lineage(trade_id: str):
+def get_trade_audit_lineage(trade_id: str):
     res = TradeJournal.get_trade_audit(trade_id)
     if "error" in res:
         raise HTTPException(status_code=404, detail=res["error"])
