@@ -210,16 +210,21 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
     def is_connected(self) -> bool:
         if not MT5_AVAILABLE:
             return False
+        now = time.time()
+        if (now - self._terminal_cache_ts) < 2.0 and "connected" in self._terminal_cache:
+            return bool(self._terminal_cache["connected"])
         try:
-            with mt5_lock(timeout=1.0):
+            with mt5_lock(timeout=0.4):
                 terminal_info = mt5.terminal_info()
                 if terminal_info is None:
-                    now = time.time()
                     if now - self._last_connect_attempt > 15.0:
                         self._last_connect_attempt = now
                         if self.connect():
                             terminal_info = mt5.terminal_info()
-                self._connected = terminal_info is not None and getattr(terminal_info, "connected", False)
+                is_conn = terminal_info is not None and getattr(terminal_info, "connected", False)
+                self._terminal_cache["connected"] = is_conn
+                self._terminal_cache_ts = now
+                self._connected = is_conn
                 return self._connected
         except Exception:
             return self._connected
@@ -231,7 +236,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         if not self.is_connected():
             return False
         try:
-            with mt5_lock(timeout=1.0):
+            with mt5_lock(timeout=0.4):
                 terminal_info = mt5.terminal_info()
                 return bool(terminal_info and getattr(terminal_info, "trade_allowed", False))
         except Exception:

@@ -14,6 +14,10 @@ Write-Host "====================================================================
 # 1. Disable Windows Console QuickEdit mode to prevent mouse clicks from freezing execution
 Set-ItemProperty -Path "HKCU:\Console" -Name "QuickEdit" -Value 0 -ErrorAction SilentlyContinue
 
+# Ensure high connection limit and prevent .NET keep-alive connection starvation
+[System.Net.ServicePointManager]::DefaultConnectionLimit = 100
+[System.Net.ServicePointManager]::Expect100Continue = $false
+
 # 2. Resolve root workspace directory
 $root = if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "..\api"))) {
     (Get-Item $PSScriptRoot).Parent.FullName
@@ -75,7 +79,9 @@ $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
 } else {
     ""
 }
-$localHeaders = @{}
+$localHeaders = @{
+    "Connection" = "close"
+}
 if ($apiKey) {
     $localHeaders["x-velarion-key"] = $apiKey
 }
@@ -264,14 +270,46 @@ Write-Host "====================================================================
 
 while ($true) {
     Start-Sleep -Seconds 5
+
+    # Check if Python process unexpectedly terminated
+    if ($pythonProcess.HasExited) {
+        Write-Host "`n[FATAL] Python trading engine process exited unexpectedly! (ExitCode: $($pythonProcess.ExitCode))" -ForegroundColor Red
+        if (Test-Path $uvErr) { Get-Content $uvErr -Tail 15 | Write-Host -ForegroundColor Red }
+        Write-Host "Restarting engine..." -ForegroundColor Yellow
+        $pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 127.0.0.1 --port $enginePort" -RedirectStandardOutput $uvOut -RedirectStandardError $uvErr -PassThru -WindowStyle Minimized
+        Start-Sleep -Seconds 2
+        continue
+    }
+
     try {
-        $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 10 -ErrorAction Stop
+        $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 5 -ErrorAction Stop
         $px = if ($st.price) { "`$$($st.price)" } elseif ($st.quote -and $st.quote.bid) { "`$$($st.quote.bid)" } else { "Active" }
         $ac = if ($st.account -and $st.account.login) { "#$($st.account.login)" } else { "#$acctLogin" }
         $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }
         $timeStr = (Get-Date).ToString("HH:mm:ss")
         Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Quote: $px | Gateway: $tunnelUrl" -ForegroundColor Green
     } catch {
-        Write-Host "[WARN] Engine probe: $($_.Exception.Message)" -ForegroundColor Yellow
+        # Fallback to native Windows curl.exe if PowerShell .NET connection pool times out
+        $curlHandled = $false
+        try {
+            $curlArgs = @("-s", "--max-time", "3")
+            if ($apiKey) { $curlArgs += @("-H", "x-velarion-key: $apiKey") }
+            $curlArgs += "http://127.0.0.1:$enginePort/api/live/status"
+            $rawCurl = & curl.exe @curlArgs 2>$null
+            if ($rawCurl) {
+                $st = $rawCurl | ConvertFrom-Json
+                if ($st) {
+                    $ac = if ($st.account -and $st.account.login) { "#$($st.account.login)" } else { "#$acctLogin" }
+                    $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }
+                    $timeStr = (Get-Date).ToString("HH:mm:ss")
+                    Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Quote: Active | Gateway: $tunnelUrl" -ForegroundColor Green
+                    $curlHandled = $true
+                }
+            }
+        } catch {}
+
+        if (-not $curlHandled) {
+            Write-Host "[WARN] Engine probe: $($_.Exception.Message)" -ForegroundColor Yellow
+        }
     }
 }

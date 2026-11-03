@@ -78,6 +78,7 @@ class TradingCoordinator:
         self._deals_bootstrapped: bool = False
         self._bootstrapped_day: Optional[Any] = None
         self._last_deal_sync_ts: float = 0.0
+        self._last_state_record_ts: float = 0.0
         self._governor_state_path: Path = Path("data/daily_governor_state.json")
 
         # Prime market state and risk metrics from live broker / active adapter
@@ -539,9 +540,12 @@ class TradingCoordinator:
             is_news_active=is_news_active
         )
         
-        # Persist market state snapshot
-        state_id = f"ST_{uuid.uuid4().hex[:10]}"
-        db.record_market_state(state_id, self.latest_market_state)
+        # Persist market state snapshot throttled (every 15s or on valid signal/order) to prevent SQLite disk I/O lock
+        now_ts = time.time()
+        if (now_ts - getattr(self, "_last_state_record_ts", 0.0)) >= 15.0 or (self.latest_fused_signal and self.latest_fused_signal.is_valid):
+            state_id = f"ST_{uuid.uuid4().hex[:10]}"
+            db.record_market_state(state_id, self.latest_market_state)
+            self._last_state_record_ts = now_ts
 
         # 2. Strategy Engine Evaluation
         self.latest_candidate_setups = []
