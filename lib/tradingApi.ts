@@ -100,11 +100,16 @@ export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any
   // 5. Check explicitly configured stable hostname in environment or default to dedicated gateway
   const configuredUrl = process.env.TRADING_API_URL || process.env.ACTIVE_TUNNEL_URL || process.env.NEXT_PUBLIC_TRADING_API_URL || 'https://api.velarion.co.ke';
   if (configuredUrl && isUsableTunnelUrl(configuredUrl)) {
-    return configuredUrl.trim().replace(/\/$/, '');
+    const cleaned = configuredUrl.trim().replace(/\/$/, '');
+    // In production on Vercel, never let a stale temporary quick-tunnel break the dedicated gateway
+    if (process.env.VERCEL === '1' && cleaned.includes('trycloudflare.com')) {
+      return 'https://api.velarion.co.ke';
+    }
+    return cleaned;
   }
 
-  // In production, do not silently fall back to temporary quick tunnels. Fail closed to null.
-  return null;
+  // Dedicated institutional fallback for Velarion production
+  return 'https://api.velarion.co.ke';
 }
 
 export function getTradingApiHeaders(): Record<string, string> {
