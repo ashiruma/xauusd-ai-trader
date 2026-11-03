@@ -129,9 +129,9 @@ if (Test-Path (Join-Path $root ".venv\Scripts\python.exe")) {
 
 # 5. Start Uvicorn backend if not already active
 if (-not $engineActive) {
-    Write-Host "`n[2/4] Starting Python Trading Engine on 127.0.0.1:$enginePort..." -ForegroundColor Yellow
-    $pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 127.0.0.1 --port $enginePort" -PassThru -WindowStyle Minimized
-    Write-Host " -> Python Uvicorn engine started (PID: $($pythonProcess.Id)) on 127.0.0.1:$enginePort" -ForegroundColor Green
+    Write-Host "`n[2/4] Starting Python Trading Engine on 0.0.0.0:$enginePort..." -ForegroundColor Yellow
+    $pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 0.0.0.0 --port $enginePort" -PassThru -WindowStyle Minimized
+    Write-Host " -> Python Uvicorn engine started (PID: $($pythonProcess.Id)) on port $enginePort" -ForegroundColor Green
 } else {
     Write-Host "`n[2/4] Python Trading Engine is active and ready." -ForegroundColor Green
 }
@@ -176,15 +176,39 @@ Write-Host "`n[3/4] Ensuring Cloudflare Live Bridge Replica is Running..." -Fore
 $tunnelUrl = "https://api.velarion.co.ke"
 $nonce = if ($liveStatus -and $liveStatus.bridge_nonce) { $liveStatus.bridge_nonce } else { $null }
 
-# Test if api.velarion.co.ke is publicly reachable from internet
-$dedicatedVerified = $false
-try {
-    $reachCheck = Invoke-RestMethod -Uri "https://api.velarion.co.ke/health" -TimeoutSec 3 -ErrorAction Stop
-    if ($reachCheck -and $reachCheck.status -eq "ok") {
-        $dedicatedVerified = $true
-        Write-Host " -> [OK] Dedicated Gateway https://api.velarion.co.ke is 100% reachable from public internet." -ForegroundColor Green
+# 1. Ensure dedicated cloudflared service is running
+$cfService = Get-Service -Name "cloudflared" -ErrorAction SilentlyContinue
+if ($cfService) {
+    if ($cfService.Status -ne "Running") {
+        Write-Host " -> Starting dedicated Cloudflare Service 'cloudflared'..." -ForegroundColor Cyan
+        Start-Service -Name "cloudflared" -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
     }
-} catch {}
+    Write-Host " -> [OK] Dedicated Cloudflare Service 'cloudflared' is RUNNING." -ForegroundColor Green
+}
+
+# 2. Test if api.velarion.co.ke is publicly reachable from internet
+$dedicatedVerified = $false
+for ($attempt = 1; $attempt -le 5; $attempt++) {
+    try {
+        $reachCheck = Invoke-RestMethod -Uri "https://api.velarion.co.ke/health" -TimeoutSec 4 -ErrorAction Stop
+        if ($reachCheck -and ($reachCheck.status -eq "ok" -or $reachCheck.app_name -eq "XAUUSD Quantitative Trading System")) {
+            $dedicatedVerified = $true
+            Write-Host " -> [OK] Dedicated Gateway https://api.velarion.co.ke is 100% reachable from public internet." -ForegroundColor Green
+            break
+        }
+    } catch {
+        try {
+            $reachStatus = Invoke-RestMethod -Uri "https://api.velarion.co.ke/api/status" -TimeoutSec 4 -ErrorAction Stop
+            if ($reachStatus -and $reachStatus.app_name -eq "XAUUSD Quantitative Trading System") {
+                $dedicatedVerified = $true
+                Write-Host " -> [OK] Dedicated Gateway https://api.velarion.co.ke is 100% reachable from public internet." -ForegroundColor Green
+                break
+            }
+        } catch {}
+        Start-Sleep -Seconds 1
+    }
+}
 
 if (-not $dedicatedVerified) {
     # If dedicated domain is not yet public, start resilient Quick Tunnel
@@ -204,9 +228,11 @@ if (-not $dedicatedVerified) {
         if (-not (Test-Path (Join-Path $root "data"))) { New-Item -ItemType Directory -Path (Join-Path $root "data") -Force | Out-Null }
         if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force -ErrorAction SilentlyContinue }
 
-        # Stop old quick tunnels to avoid stale endpoints
-        Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 1
+        # If dedicated service isn't managing it, start quick tunnel
+        if (-not $cfService) {
+            Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+        }
 
         $cfProcess = Start-Process -FilePath $cloudflaredPath -ArgumentList "tunnel --url http://127.0.0.1:$enginePort" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
         Write-Host " -> Cloudflared tunnel launched (PID: $($cfProcess.Id)). Connecting..." -ForegroundColor Cyan

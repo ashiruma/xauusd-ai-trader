@@ -287,6 +287,7 @@ app = FastAPI(
 # ---------------------------------------------------------------------------
 PUBLIC_GET_PATHS = {
     "/",
+    "/health",
     "/api/status",
     "/api/live/status",
     "/api/account/info",
@@ -365,6 +366,11 @@ class BacktestRequest(BaseModel):
 
 
 # ==================== REST Endpoints ====================
+
+@app.get("/health")
+async def get_health_status():
+    return {"status": "ok", "app_name": settings.app_name, "version": settings.app_version}
+
 
 @app.get("/api/status")
 async def get_system_status():
