@@ -265,7 +265,7 @@ Write-Host "====================================================================
 while ($true) {
     Start-Sleep -Seconds 5
     try {
-        $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 3 -ErrorAction Stop
+        $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 10 -ErrorAction Stop
         $px = if ($st.price) { "`$$($st.price)" } elseif ($st.quote -and $st.quote.bid) { "`$$($st.quote.bid)" } else { "Active" }
         $ac = if ($st.account -and $st.account.login) { "#$($st.account.login)" } else { "#$acctLogin" }
         $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }

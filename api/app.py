@@ -289,10 +289,6 @@ PUBLIC_GET_PATHS = {
     "/",
     "/health",
     "/api/status",
-    "/api/live/status",
-    "/api/account/info",
-    "/api/positions",
-    "/api/trades/history",
     "/api/signals/latest",
     "/api/market/state",
     "/api/market/quote",
@@ -1696,27 +1692,19 @@ async def get_live_status():
     trade_allowed = False
     symbol_str = "XAUUSD"
     acc_info = {}
+    verified_mode = "UNKNOWN"
     if coordinator.mt5_adapter:
         mt5_conn = coordinator.mt5_adapter.is_connected()
         trade_allowed = coordinator.mt5_adapter.is_trade_allowed()
         symbol_str = getattr(coordinator.mt5_adapter, "_symbol", "XAUUSD")
         if hasattr(coordinator.mt5_adapter, "get_account_info"):
             try:
-                raw_info = coordinator.mt5_adapter.get_account_info()
-                if isinstance(raw_info, dict):
-                    acc_info = raw_info
-                elif raw_info:
-                    acc_info = {
-                        "login": getattr(raw_info, "login", None),
-                        "server": getattr(raw_info, "server", None),
-                        "balance": getattr(raw_info, "balance", 0.0),
-                        "equity": getattr(raw_info, "equity", 0.0),
-                    }
+                acc_info = coordinator.mt5_adapter.get_account_info()
+                verified_mode = acc_info.get("verified_account_mode", "UNKNOWN")
             except Exception as e:
                 logger.debug(f"Account info fetch error: {e}")
 
     tunnel_val = get_current_tunnel_url()
-    verified_mode = coordinator.mt5_adapter.get_verified_account_mode() if (coordinator.mt5_adapter and hasattr(coordinator.mt5_adapter, "get_verified_account_mode")) else "UNKNOWN"
     return {
         "running": live_trader.is_running,
         "trading_mode": settings.trading_mode.value,
@@ -1846,34 +1834,11 @@ async def get_candles_history(timeframe: str = "M15", count: int = 300):
     is_live = (settings.trading_mode == TradingMode.LIVE)
     broker_symbol = getattr(coordinator.mt5_adapter, "_symbol", "XAUUSD.m") or "XAUUSD.m"
 
-    # Fetch directly from MT5 if connected
+    # Fetch directly from MT5 if connected (offloaded to thread with TTL caching)
     candles_list: List[Candle] = []
-    if coordinator.mt5_adapter.is_connected():
+    if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
         try:
-            import MetaTrader5 as mt5
-            mt5_tf_map = {
-                "M1": mt5.TIMEFRAME_M1,
-                "M5": mt5.TIMEFRAME_M5,
-                "M15": mt5.TIMEFRAME_M15,
-                "H1": mt5.TIMEFRAME_H1,
-                "H4": mt5.TIMEFRAME_H4,
-                "D1": mt5.TIMEFRAME_D1
-            }
-            target_mt5_tf = mt5_tf_map.get(tf_upper, mt5.TIMEFRAME_M15)
-            rates = mt5.copy_rates_from_pos(broker_symbol, target_mt5_tf, 0, count)
-            if rates is not None and len(rates) > 0:
-                for r in rates:
-                    dt = datetime.fromtimestamp(int(r['time']), tz=timezone.utc)
-                    candles_list.append(Candle(
-                        symbol=broker_symbol,
-                        timeframe=selected_tf,
-                        timestamp=dt,
-                        open=float(r['open']),
-                        high=float(r['high']),
-                        low=float(r['low']),
-                        close=float(r['close']),
-                        volume=float(r['tick_volume'])
-                    ))
+            candles_list = await asyncio.to_thread(coordinator.mt5_adapter.get_candles, tf_upper, count)
         except Exception as e:
             logger.debug(f"Direct MT5 candle pull: {e}")
 
@@ -1903,7 +1868,8 @@ async def get_candles_history(timeframe: str = "M15", count: int = 300):
 
     if not candles_list:
         return {
-            "symbol": broker_symbol,
+            "symbol": "XAUUSD",
+            "broker_symbol": broker_symbol,
             "timeframe": tf_upper,
             "count": 0,
             "candles": [],

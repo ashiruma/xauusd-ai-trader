@@ -13,6 +13,7 @@ from typing import Optional, Dict, Any
 from config.settings import settings, TradingMode, DataMode
 from data.models import Tick, Candle, TimeFrame, OrderSide
 from data.feed import feed
+from execution.mt5_adapter import mt5_lock
 from service import coordinator
 
 logger = logging.getLogger(__name__)
@@ -41,7 +42,14 @@ class LiveTrader:
             return False
 
         logger.info(f"Warming up market feed with historical M15 candles for '{self._symbol}'...")
-        rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M15, 0, 300)
+        rates = None
+        try:
+            with mt5_lock(timeout=3.0):
+                rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M15, 0, 300)
+        except Exception as e:
+            logger.warning(f"Could not fetch M15 rates for '{self._symbol}': {e}")
+            return False
+
         if rates is None or len(rates) == 0:
             logger.warning(f"Could not fetch M15 rates for '{self._symbol}': {mt5.last_error()}")
             return False
@@ -65,40 +73,41 @@ class LiveTrader:
 
         # Also prime D1 candles (for accurate PDH/PDL) and M1 candles (for impulse velocity)
         try:
-            if hasattr(mt5, "TIMEFRAME_D1"):
-                d1_rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_D1, 0, 30)
-                if d1_rates is not None and len(d1_rates) > 0:
-                    d1_candles = [
-                        Candle(
-                            symbol="XAUUSD",
-                            timeframe=TimeFrame.D1,
-                            timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
-                            open=float(r['open']),
-                            high=float(r['high']),
-                            low=float(r['low']),
-                            close=float(r['close']),
-                            volume=float(r['tick_volume'])
-                        )
-                        for r in d1_rates
-                    ]
-                    coordinator.feed.load_historical_candles(TimeFrame.D1, d1_candles)
-            if hasattr(mt5, "TIMEFRAME_M1"):
-                m1_rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M1, 0, 60)
-                if m1_rates is not None and len(m1_rates) > 0:
-                    m1_candles = [
-                        Candle(
-                            symbol="XAUUSD",
-                            timeframe=TimeFrame.M1,
-                            timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
-                            open=float(r['open']),
-                            high=float(r['high']),
-                            low=float(r['low']),
-                            close=float(r['close']),
-                            volume=float(r['tick_volume'])
-                        )
-                        for r in m1_rates
-                    ]
-                    coordinator.feed.load_historical_candles(TimeFrame.M1, m1_candles)
+            with mt5_lock(timeout=2.0):
+                if hasattr(mt5, "TIMEFRAME_D1"):
+                    d1_rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_D1, 0, 30)
+                    if d1_rates is not None and len(d1_rates) > 0:
+                        d1_candles = [
+                            Candle(
+                                symbol="XAUUSD",
+                                timeframe=TimeFrame.D1,
+                                timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
+                                open=float(r['open']),
+                                high=float(r['high']),
+                                low=float(r['low']),
+                                close=float(r['close']),
+                                volume=float(r['tick_volume'])
+                            )
+                            for r in d1_rates
+                        ]
+                        coordinator.feed.load_historical_candles(TimeFrame.D1, d1_candles)
+                if hasattr(mt5, "TIMEFRAME_M1"):
+                    m1_rates = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M1, 0, 60)
+                    if m1_rates is not None and len(m1_rates) > 0:
+                        m1_candles = [
+                            Candle(
+                                symbol="XAUUSD",
+                                timeframe=TimeFrame.M1,
+                                timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
+                                open=float(r['open']),
+                                high=float(r['high']),
+                                low=float(r['low']),
+                                close=float(r['close']),
+                                volume=float(r['tick_volume'])
+                            )
+                            for r in m1_rates
+                        ]
+                        coordinator.feed.load_historical_candles(TimeFrame.M1, m1_candles)
         except Exception as e:
             logger.debug(f"Auxiliary D1/M1 warm-up note: {e}")
 
@@ -110,11 +119,8 @@ class LiveTrader:
         """Check if Algo Trading is enabled in MT5 and warn operator if not."""
         if not MT5_AVAILABLE:
             return False
-        terminal_info = mt5.terminal_info()
-        if not terminal_info:
-            return False
-
-        if not terminal_info.trade_allowed:
+        trade_allowed = coordinator.mt5_adapter.is_trade_allowed()
+        if not trade_allowed:
             if not self._trade_allowed_warned:
                 print("\n" + "=" * 70)
                 print(">>> ATTENTION: MT5 ALGO TRADING IS DISABLED IN TERMINAL <<<")
@@ -219,11 +225,26 @@ class LiveTrader:
                     self.warm_up_feed()
                     last_candle_sync_time = now_sec
 
-                # 2. Fetch live tick from MT5
-                tick_info = mt5.symbol_info_tick(self._symbol)
-                if tick_info is None:
+                # 2. Fetch live tick from MT5 under lock
+                tick_info = None
+                try:
+                    with mt5_lock(timeout=0.4):
+                        tick_info = mt5.symbol_info_tick(self._symbol)
+                except Exception:
                     time.sleep(self.poll_interval)
                     continue
+
+                if tick_info is None or getattr(tick_info, "bid", 0) <= 0 or getattr(tick_info, "ask", 0) <= 0:
+                    time.sleep(self.poll_interval)
+                    continue
+
+                # Update adapter's quote cache immediately so web API reads it from RAM
+                if hasattr(coordinator.mt5_adapter, "update_quote_cache"):
+                    coordinator.mt5_adapter.update_quote_cache(
+                        bid=float(tick_info.bid),
+                        ask=float(tick_info.ask),
+                        time_val=int(tick_info.time)
+                    )
 
                 # 3. Only process if quote has moved or at least 1 second passed
                 tick_time = float(tick_info.time)
