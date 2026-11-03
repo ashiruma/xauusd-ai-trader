@@ -79,9 +79,7 @@ $apiKey = if ($env:VELARION_INTERNAL_API_KEY) {
 } else {
     ""
 }
-$localHeaders = @{
-    "Connection" = "close"
-}
+$localHeaders = @{}
 if ($apiKey) {
     $localHeaders["x-velarion-key"] = $apiKey
 }
@@ -299,10 +297,11 @@ while ($true) {
             if ($rawCurl) {
                 $st = $rawCurl | ConvertFrom-Json
                 if ($st) {
+                    $px = if ($st.price) { "`$$($st.price)" } elseif ($st.quote -and $st.quote.bid) { "`$$($st.quote.bid)" } else { "Active" }
                     $ac = if ($st.account -and $st.account.login) { "#$($st.account.login)" } else { "#$acctLogin" }
                     $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }
                     $timeStr = (Get-Date).ToString("HH:mm:ss")
-                    Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Quote: Active | Gateway: $tunnelUrl" -ForegroundColor Green
+                    Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Quote: $px | Gateway: $tunnelUrl" -ForegroundColor Green
                     $curlHandled = $true
                 }
             }
