@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-title Velarion Markets - Live Trading Engine & Bridge Daemon
+title Velarion Markets - Live Trading Engine
 
 :: 0. Disable Windows Console QuickEdit mode
 reg add HKCU\Console /v QuickEdit /t REG_DWORD /d 0 /f >nul 2>&1
@@ -8,7 +8,7 @@ reg add HKCU\Console /v QuickEdit /t REG_DWORD /d 0 /f >nul 2>&1
 cd /d "%~dp0..\.."
 
 echo ======================================================================
-echo   VELARION MARKETS - LIVE TRADING ENGINE & BRIDGE DAEMON
+echo   VELARION MARKETS - LIVE TRADING ENGINE AND BRIDGE DAEMON
 echo ======================================================================
 echo Current Working Directory: %CD%
 echo.
