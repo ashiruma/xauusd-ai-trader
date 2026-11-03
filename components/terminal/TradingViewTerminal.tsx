@@ -235,6 +235,26 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
         if (typeof window !== 'undefined') localStorage.removeItem('velarion_tunnel_url');
         storedTunnel = null;
       }
+
+      // If no tunnel URL is in local storage, automatically discover it from live VPS heartbeat
+      if (!storedTunnel) {
+        try {
+          const hbRes = await fetch('/api/bridge/heartbeat', { cache: 'no-store' });
+          if (hbRes.ok) {
+            const hb = await hbRes.json();
+            if (hb?.heartbeat?.tunnel_url && !isDeadTunnelUrl(hb.heartbeat.tunnel_url)) {
+              storedTunnel = hb.heartbeat.tunnel_url.trim().replace(/\/$/, '');
+              if (typeof window !== 'undefined') {
+                localStorage.setItem('velarion_tunnel_url', storedTunnel);
+              }
+              if (typeof document !== 'undefined') {
+                document.cookie = `velarion_tunnel_url=${encodeURIComponent(storedTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
+              }
+            }
+          }
+        } catch {}
+      }
+
       const headers: Record<string, string> = {};
       if (storedTunnel) {
         headers['x-velarion-tunnel-url'] = storedTunnel;

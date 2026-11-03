@@ -216,7 +216,7 @@ try {
 
     $nonce = $null
     try {
-        $engineStatus = Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/live/status" -TimeoutSec 2 -ErrorAction SilentlyContinue
+        $engineStatus = Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/live/status" -Headers $headers -TimeoutSec 2 -ErrorAction SilentlyContinue
         if ($engineStatus -and $engineStatus.bridge_nonce) {
             $nonce = $engineStatus.bridge_nonce
         }
