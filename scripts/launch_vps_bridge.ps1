@@ -124,21 +124,20 @@ if (Test-Path (Join-Path $root ".venv\Scripts\python.exe")) {
 # 5. Start Uvicorn backend bound to 127.0.0.1:8000
 Write-Host "`n[2/4] Starting Python Trading Engine on 127.0.0.1:$enginePort..." -ForegroundColor Yellow
 
-$uvOut = Join-Path $root "data\uvicorn_out.log"
-$uvErr = Join-Path $root "data\uvicorn_err.log"
+$engineLog = Join-Path $root "data\engine.log"
 $dataDir = Join-Path $root "data"
 if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir -Force | Out-Null }
-if (Test-Path $uvOut) { Remove-Item $uvOut -Force -ErrorAction SilentlyContinue }
-if (Test-Path $uvErr) { Remove-Item $uvErr -Force -ErrorAction SilentlyContinue }
 
-$pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 127.0.0.1 --port $enginePort" -RedirectStandardOutput $uvOut -RedirectStandardError $uvErr -PassThru -WindowStyle Minimized
+[Environment]::SetEnvironmentVariable("PYTHONUNBUFFERED", "1", "Process")
+$pythonArgs = "-u -m uvicorn api.app:app --host 127.0.0.1 --port $enginePort --no-access-log --log-level warning"
+
+$pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
 Write-Host " -> Python Uvicorn engine launched (PID: $($pythonProcess.Id)) on 127.0.0.1:$enginePort" -ForegroundColor Green
 
 Start-Sleep -Seconds 2
 if ($pythonProcess.HasExited) {
     Write-Host "`n[ERROR] Python engine exited immediately! Log details:" -ForegroundColor Red
-    if (Test-Path $uvErr) { Get-Content $uvErr | Write-Host -ForegroundColor Red }
-    if (Test-Path $uvOut) { Get-Content $uvOut | Write-Host -ForegroundColor Yellow }
+    if (Test-Path $engineLog) { Get-Content $engineLog -Tail 30 | Write-Host -ForegroundColor Red }
     exit 1
 }
 
@@ -148,8 +147,7 @@ for ($w = 0; $w -lt 15; $w++) {
     Start-Sleep -Seconds 1
     if ($pythonProcess.HasExited) {
         Write-Host "`n[ERROR] Python engine exited during initialization!" -ForegroundColor Red
-        if (Test-Path $uvErr) { Get-Content $uvErr | Write-Host -ForegroundColor Red }
-        if (Test-Path $uvOut) { Get-Content $uvOut | Write-Host -ForegroundColor Yellow }
+        if (Test-Path $engineLog) { Get-Content $engineLog -Tail 30 | Write-Host -ForegroundColor Red }
         exit 1
     }
     try {
@@ -272,9 +270,9 @@ while ($true) {
     # Check if Python process unexpectedly terminated
     if ($pythonProcess.HasExited) {
         Write-Host "`n[FATAL] Python trading engine process exited unexpectedly! (ExitCode: $($pythonProcess.ExitCode))" -ForegroundColor Red
-        if (Test-Path $uvErr) { Get-Content $uvErr -Tail 15 | Write-Host -ForegroundColor Red }
+        if (Test-Path $engineLog) { Get-Content $engineLog -Tail 20 | Write-Host -ForegroundColor Red }
         Write-Host "Restarting engine..." -ForegroundColor Yellow
-        $pythonProcess = Start-Process $pythonExe -ArgumentList "-m uvicorn api.app:app --host 127.0.0.1 --port $enginePort" -RedirectStandardOutput $uvOut -RedirectStandardError $uvErr -PassThru -WindowStyle Minimized
+        $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
         Start-Sleep -Seconds 2
         continue
     }

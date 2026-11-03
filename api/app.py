@@ -11,10 +11,12 @@ import csv
 import io
 import json
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 import random
 import re
 import secrets
+import sys
 import time
 from pathlib import Path
 from typing import Dict, Any, Optional, List
@@ -39,6 +41,25 @@ from data.storage import db
 from backtest.engine import BacktestEngine
 from performance.metrics import PerformanceEngine
 from performance.trade_journal import TradeJournal
+
+# Configure centralized rotating file logging to data/engine.log
+_data_dir = Path(__file__).resolve().parent.parent / "data"
+_data_dir.mkdir(parents=True, exist_ok=True)
+_engine_log_file = _data_dir / "engine.log"
+
+root_logger = logging.getLogger()
+if not any(isinstance(h, RotatingFileHandler) for h in root_logger.handlers):
+    try:
+        rfh = RotatingFileHandler(
+            _engine_log_file,
+            maxBytes=10 * 1024 * 1024,
+            backupCount=3,
+            encoding="utf-8"
+        )
+        rfh.setFormatter(logging.Formatter("[%(asctime)s] [%(levelname)s] [%(name)s]: %(message)s"))
+        root_logger.addHandler(rfh)
+    except Exception:
+        pass
 
 logger = logging.getLogger(__name__)
 
@@ -120,11 +141,13 @@ class ConnectionManager:
             self.active_connections.remove(websocket)
 
     async def broadcast(self, message: Dict[str, Any]):
+        if not self.active_connections:
+            return
         dead = []
         payload = jsonable_encoder(message)
         for connection in list(self.active_connections):
             try:
-                await connection.send_json(payload)
+                await asyncio.wait_for(connection.send_json(payload), timeout=1.0)
             except Exception:
                 dead.append(connection)
         for d in dead:
@@ -135,6 +158,8 @@ manager = ConnectionManager()
 
 
 def _ws_broadcast_callback(data: Dict[str, Any]):
+    if not manager.active_connections:
+        return
     try:
         loop = manager.loop
         if loop is None or loop.is_closed():
@@ -369,12 +394,12 @@ async def get_health_status():
 
 
 @app.get("/api/status")
-async def get_system_status():
+def get_system_status():
     return coordinator.get_system_status()
 
 
 @app.get("/api/market/state")
-async def get_market_state():
+def get_market_state():
     coordinator.refresh_market_quote()
     if not coordinator.latest_market_state:
         coordinator.step()
@@ -387,7 +412,7 @@ _recent_real_ticks: List[Dict[str, Any]] = []
 
 
 @app.get("/api/market/quote")
-async def get_market_quote():
+def get_market_quote():
     """Broker-sourced XAUUSD spot market quote with verified connection telemetry."""
     global _last_known_broker_tick, _recent_real_ticks
     coordinator.refresh_market_quote()
@@ -1686,7 +1711,7 @@ async def set_emergency_stop(req: EmergencyStopRequest):
 
 
 @app.get("/api/live/status")
-async def get_live_status():
+def get_live_status():
     from execution.live_trader import live_trader
     mt5_conn = False
     trade_allowed = False
@@ -1732,7 +1757,7 @@ async def set_tunnel_endpoint(req: SetTunnelPayload):
 
 
 @app.get("/api/algo-trading/status")
-async def get_algo_trading_status():
+def get_algo_trading_status():
     from execution.live_trader import live_trader
     allowed = coordinator.mt5_adapter.is_trade_allowed()
     return {
@@ -1784,7 +1809,7 @@ async def stop_live_trading():
 
 
 @app.get("/api/positions")
-async def get_positions():
+def get_positions():
     adapter = coordinator.get_active_adapter()
     is_live = (settings.trading_mode == TradingMode.LIVE)
     is_connected = bool(adapter and adapter.is_connected())
@@ -1928,7 +1953,9 @@ async def websocket_terminal_endpoint(websocket: WebSocket):
             data = await websocket.receive_text()
             if data == "ping":
                 await websocket.send_text("pong")
-    except WebSocketDisconnect:
+    except Exception:
+        pass
+    finally:
         manager.disconnect(websocket)
 
 

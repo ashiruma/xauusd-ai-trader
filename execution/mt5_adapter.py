@@ -704,10 +704,11 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         try:
             with mt5_lock(timeout=2.5):
                 now = datetime.now()
-                date_from = now - timedelta(days=max(days, 90))
-                date_to = now + timedelta(days=2)
+                query_days = max(1, days) if days > 0 else 7
+                date_from = now - timedelta(days=query_days)
+                date_to = now + timedelta(days=1)
                 deals = mt5.history_deals_get(date_from, date_to)
-                if deals is None or len(deals) == 0:
+                if (deals is None or len(deals) == 0) and query_days > 14:
                     deals = mt5.history_deals_get(datetime(2026, 1, 1), date_to)
                 if deals is None or len(deals) == 0:
                     self._deals_cache = []
