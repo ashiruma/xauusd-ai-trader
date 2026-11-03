@@ -88,19 +88,10 @@ if ($apiKey) {
 $enginePort = 8000
 Write-Host "`n[1/4] Preparing Platform Engine on Port $enginePort..." -ForegroundColor Yellow
 
-# Auto-sync latest engine package from platform
-try {
-    Write-Host " -> Synchronizing latest platform engine code..." -ForegroundColor Cyan
-    $zipPath = Join-Path $root "vps_update.zip"
-    Invoke-WebRequest -Uri "https://www.velarion.co.ke/vps_update.zip" -OutFile $zipPath -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop
-    Expand-Archive -Path $zipPath -DestinationPath $root -Force
-    Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
-    Write-Host " -> [OK] Engine codebase updated successfully." -ForegroundColor Green
-} catch {
-    Write-Host " -> Code sync note: $($_.Exception.Message)" -ForegroundColor Gray
-}
-
-# Stop any disconnected or stale Python instances to reload fresh code & terminal attachment
+# Stop any running or stale Python/Uvicorn instances FIRST so files are unlocked for clean update
+Write-Host " -> Stopping any active Python engine processes..." -ForegroundColor Cyan
+Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $staleListeners = Get-NetTCPConnection -LocalPort $enginePort -State Listen -ErrorAction SilentlyContinue
 if ($staleListeners) {
     foreach ($conn in $staleListeners) {
@@ -109,8 +100,22 @@ if ($staleListeners) {
         }
     }
 }
-Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
+
+# Purge compiled pyc caches to ensure modified modules load cleanly
+Get-ChildItem -Path $root -Recurse -Filter "__pycache__" -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+# Auto-sync latest engine package from platform
+try {
+    Write-Host " -> Synchronizing latest platform engine code..." -ForegroundColor Cyan
+    $zipPath = Join-Path $root "vps_update.zip"
+    Invoke-WebRequest -Uri "https://www.velarion.co.ke/vps_update.zip" -OutFile $zipPath -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+    Expand-Archive -Path $zipPath -DestinationPath $root -Force
+    Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
+    Write-Host " -> [OK] Engine codebase updated successfully." -ForegroundColor Green
+} catch {
+    Write-Host " -> Code sync note: $($_.Exception.Message)" -ForegroundColor Gray
+}
 
 # 3. Workspace version check
 Write-Host " -> Using local workspace: $root" -ForegroundColor Cyan
@@ -129,7 +134,7 @@ $dataDir = Join-Path $root "data"
 if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir -Force | Out-Null }
 
 [Environment]::SetEnvironmentVariable("PYTHONUNBUFFERED", "1", "Process")
-$pythonArgs = "-u -m uvicorn api.app:app --host 127.0.0.1 --port $enginePort --no-access-log --log-level warning"
+$pythonArgs = "-u -m uvicorn api.app:app --host 127.0.0.1 --port $enginePort --no-access-log --log-level warning --timeout-keep-alive 30"
 
 $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
 Write-Host " -> Python Uvicorn engine launched (PID: $($pythonProcess.Id)) on 127.0.0.1:$enginePort" -ForegroundColor Green
@@ -265,7 +270,7 @@ Write-Host " Keep this window open. Streaming real-time telemetry (Press Ctrl+C 
 Write-Host "======================================================================" -ForegroundColor Yellow
 
 while ($true) {
-    Start-Sleep -Seconds 5
+    Start-Sleep -Seconds 3
 
     # Check if Python process unexpectedly terminated
     if ($pythonProcess.HasExited) {
@@ -278,7 +283,7 @@ while ($true) {
     }
 
     try {
-        $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 5 -ErrorAction Stop
+        $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 10 -ErrorAction Stop
         $px = if ($st.price) { "`$$($st.price)" } elseif ($st.quote -and $st.quote.bid) { "`$$($st.quote.bid)" } else { "Active" }
         $ac = if ($st.account -and $st.account.login) { "#$($st.account.login)" } else { "#$acctLogin" }
         $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }
@@ -288,7 +293,7 @@ while ($true) {
         # Fallback to native Windows curl.exe if PowerShell .NET connection pool times out
         $curlHandled = $false
         try {
-            $curlArgs = @("-s", "--max-time", "3")
+            $curlArgs = @("-s", "--max-time", "8")
             if ($apiKey) { $curlArgs += @("-H", "x-velarion-key: $apiKey") }
             $curlArgs += "http://127.0.0.1:$enginePort/api/live/status"
             $rawCurl = & curl.exe @curlArgs 2>$null

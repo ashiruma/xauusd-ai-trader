@@ -62,11 +62,11 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         # In-memory TTL caches to decouple HTTP endpoints and frequent probes from MT5 IPC
         self._account_cache: Dict[str, Any] = {}
         self._account_cache_ts: float = 0.0
-        self._account_cache_ttl: float = 1.5
+        self._account_cache_ttl: float = 3.0
 
         self._terminal_cache: Dict[str, Any] = {}
         self._terminal_cache_ts: float = 0.0
-        self._terminal_cache_ttl: float = 2.0
+        self._terminal_cache_ttl: float = 3.0
 
         self._quote_cache: Dict[str, Any] = {}
         self._quote_cache_ts: float = 0.0
@@ -211,7 +211,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         if not MT5_AVAILABLE:
             return False
         now = time.time()
-        if (now - self._terminal_cache_ts) < 2.0 and "connected" in self._terminal_cache:
+        if (now - self._terminal_cache_ts) < self._terminal_cache_ttl and "connected" in self._terminal_cache:
             return bool(self._terminal_cache["connected"])
         try:
             with mt5_lock(timeout=0.4):
@@ -223,6 +223,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                             terminal_info = mt5.terminal_info()
                 is_conn = terminal_info is not None and getattr(terminal_info, "connected", False)
                 self._terminal_cache["connected"] = is_conn
+                self._terminal_cache["trade_allowed"] = bool(terminal_info and getattr(terminal_info, "trade_allowed", False))
                 self._terminal_cache_ts = now
                 self._connected = is_conn
                 return self._connected
@@ -235,10 +236,14 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             return False
         if not self.is_connected():
             return False
+        if "trade_allowed" in self._terminal_cache:
+            return bool(self._terminal_cache["trade_allowed"])
         try:
             with mt5_lock(timeout=0.4):
                 terminal_info = mt5.terminal_info()
-                return bool(terminal_info and getattr(terminal_info, "trade_allowed", False))
+                allowed = bool(terminal_info and getattr(terminal_info, "trade_allowed", False))
+                self._terminal_cache["trade_allowed"] = allowed
+                return allowed
         except Exception:
             return False
 
