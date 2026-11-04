@@ -479,6 +479,21 @@ class TradingCoordinator:
             tier_label = tier_params.get("tier", "STANDARD")
 
         for pos in positions:
+            # Determine structural risk distance (R)
+            risk_dist = 0.0
+            if pos.take_profit > pos.entry_price and pos.side == OrderSide.BUY:
+                risk_dist = round((pos.take_profit - pos.entry_price) / 2.0, 2)
+            elif pos.take_profit > 0 and pos.take_profit < pos.entry_price and pos.side == OrderSide.SELL:
+                risk_dist = round((pos.entry_price - pos.take_profit) / 2.0, 2)
+            elif pos.stop_loss > 0 and pos.entry_price > pos.stop_loss and pos.side == OrderSide.BUY:
+                risk_dist = round(pos.entry_price - pos.stop_loss, 2)
+            elif pos.stop_loss > 0 and pos.stop_loss > pos.entry_price and pos.side == OrderSide.SELL:
+                risk_dist = round(pos.stop_loss - pos.entry_price, 2)
+            else:
+                risk_dist = 8.00
+
+            risk_points = round(risk_dist / point_size, 1)
+
             if pos.side == OrderSide.BUY:
                 profit_points = (current_bid - pos.entry_price) / point_size
                 new_sl = pos.stop_loss
@@ -489,20 +504,27 @@ class TradingCoordinator:
                     if new_sl < target_pos_lock:
                         new_sl = target_pos_lock
 
-                # 1. Break-Even check
+                # 1. Structural R-Multiple Profit Ratchet (+1.0R extension locks in +0.40R profit)
+                if profit_points >= risk_points:
+                    target_r_lock = round(pos.entry_price + (0.40 * risk_dist), 2)
+                    if new_sl < target_r_lock:
+                        new_sl = target_r_lock
+
+                # 1b. Break-Even check
                 if settings.risk.enable_break_even and profit_points >= be_trigger:
                     target_be = round(pos.entry_price + (be_lock * point_size), 2)
                     if new_sl < target_be:
                         new_sl = target_be
 
-                # 1b. Mid-Target Profit Ratchet (+190 pts -> +105 pts locked)
+                # 1c. Mid-Target Profit Ratchet (+190 pts -> +105 pts locked)
                 if step2_ratchet_enabled and profit_points >= step2_trigger:
                     target_s2 = round(pos.entry_price + (step2_lock * point_size), 2)
                     if new_sl < target_s2:
                         new_sl = target_s2
 
-                # 2. Trailing Stop check
-                if settings.risk.enable_trailing_stop and profit_points >= trailing_trigger:
+                # 2. Dynamic Trailing Stop check
+                effective_trail_trigger = max(trailing_trigger, 2.0 * risk_points) if is_live_oct19 else trailing_trigger
+                if settings.risk.enable_trailing_stop and profit_points >= effective_trail_trigger:
                     target_trail = round(current_bid - (trailing_dist * point_size), 2)
                     if target_trail > new_sl:
                         new_sl = target_trail
@@ -539,20 +561,27 @@ class TradingCoordinator:
                     if pos.stop_loss == 0.0 or target_pos_lock < new_sl:
                         new_sl = target_pos_lock
 
-                # 1. Break-Even check
+                # 1. Structural R-Multiple Profit Ratchet (+1.0R extension locks in +0.40R profit)
+                if profit_points >= risk_points:
+                    target_r_lock = round(pos.entry_price - (0.40 * risk_dist), 2)
+                    if pos.stop_loss == 0.0 or target_r_lock < new_sl:
+                        new_sl = target_r_lock
+
+                # 1b. Break-Even check
                 if settings.risk.enable_break_even and profit_points >= be_trigger:
                     target_be = round(pos.entry_price - (be_lock * point_size), 2)
                     if pos.stop_loss == 0.0 or target_be < new_sl:
                         new_sl = target_be
 
-                # 1b. Mid-Target Profit Ratchet (+190 pts -> +105 pts locked)
+                # 1c. Mid-Target Profit Ratchet (+190 pts -> +105 pts locked)
                 if step2_ratchet_enabled and profit_points >= step2_trigger:
                     target_s2 = round(pos.entry_price - (step2_lock * point_size), 2)
                     if pos.stop_loss == 0.0 or target_s2 < new_sl:
                         new_sl = target_s2
 
-                # 2. Trailing Stop check
-                if settings.risk.enable_trailing_stop and profit_points >= trailing_trigger:
+                # 2. Dynamic Trailing Stop check
+                effective_trail_trigger = max(trailing_trigger, 2.0 * risk_points) if is_live_oct19 else trailing_trigger
+                if settings.risk.enable_trailing_stop and profit_points >= effective_trail_trigger:
                     target_trail = round(current_ask + (trailing_dist * point_size), 2)
                     if pos.stop_loss == 0.0 or target_trail < new_sl:
                         new_sl = target_trail
@@ -930,7 +959,7 @@ class TradingCoordinator:
 
         yest_bal = self.yesterday_closing_balance
         if yest_bal is None or yest_bal <= 0:
-            return True, 230.0, "ELIGIBLE"
+            return True, 1200.0, "ELIGIBLE"
 
         surplus = round(current_balance - yest_bal, 2)
 
@@ -942,7 +971,7 @@ class TradingCoordinator:
                     0.0,
                     f"Recovery single-position discipline active (balance ${current_balance:.2f} recovering toward yesterday's ${yest_bal:.2f}).",
                 )
-            return True, 230.0, "ELIGIBLE_RECOVERY_OR_INITIAL"
+            return True, 1200.0, "ELIGIBLE_RECOVERY_OR_INITIAL"
 
         # Phase 2: Account is strictly profitable above yesterday's closing balance (surplus >= $1.00)
         daily_goal_usd = max(4.00, round(yest_bal * 0.035, 2))
@@ -980,7 +1009,7 @@ class TradingCoordinator:
             )
             return False, 0.0, self._green_day_lock_reason
 
-        return True, min(230.0, avail_sl_pts), "ELIGIBLE_SHIELDED_COMPOUNDING"
+        return True, min(1200.0, avail_sl_pts), "ELIGIBLE_SHIELDED_COMPOUNDING"
 
     def get_system_status(self) -> Dict[str, Any]:
         adapter = self.get_active_adapter()

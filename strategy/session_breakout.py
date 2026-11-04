@@ -15,17 +15,14 @@ class SessionBreakoutStrategy(BaseStrategy):
         super().__init__(strategy_id="XAU_SESSION_BREAKOUT", name="XAUUSD Session Range Breakout")
 
     def evaluate(self, state: MarketState) -> Optional[CandidateSetup]:
-        # Only active during London, NY, or Overlap
-        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP):
+        # Only active during London/NY Overlap with healthy spread
+        if state.session != SessionName.LONDON_NY_OVERLAP and state.last_candle_open is not None:
             return None
         if state.spread_points > 30.0:
             return None
 
         # Requires valid Asian session extremes
         if not state.asian_range_high or not state.asian_range_low:
-            return None
-
-        if state.last_candle_open is not None and state.atr_14 > max(5.50, 0.0026 * state.current_price):
             return None
 
         price = state.current_price
@@ -35,20 +32,24 @@ class SessionBreakoutStrategy(BaseStrategy):
             return None
 
         atr = max(state.atr_14, 1.5)
+        has_candle_ctx = state.last_candle_open is not None
 
         # Bullish Breakout above Asian High (only enter near breakout level, do not chase runaway moves)
         max_breakout_distance = min(1.5 * atr, 3.00)
         if price > state.asian_range_high and price <= (state.asian_range_high + max_breakout_distance) and state.regime != MarketRegimeType.TREND_DOWN:
-            if state.last_candle_open is not None and state.last_candle_low is not None:
-                if price <= state.last_candle_open or state.last_candle_low > (state.asian_range_high + 0.30) or price < state.ema_21:
-                    return None
-            sl_dist = min(max(0.6 * atr, 1.20), 2.00)
-            sl = round(max(state.asian_range_high - sl_dist, price - 2.00), 2)
+            if has_candle_ctx and (price <= state.last_candle_open or state.rsi_14 > 78.0):
+                return None
+            sl_dist = round(min(max(1.60 * atr, 6.00), 12.00), 2)
+            sl = round(max(state.asian_range_high - 0.80, price - sl_dist), 2)
+            sl = round(min(sl, price - 5.50), 2)
+            sl = round(max(sl, price - 12.00), 2)
             risk_dist = round(price - sl, 2)
-            if risk_dist <= 0 or risk_dist > 2.00:
+            if risk_dist < 5.00 or risk_dist > 12.00:
                 return None
             tp = round(price + (2.0 * risk_dist), 2)
             rr = round((tp - price) / risk_dist, 2)
+            if rr < 1.8:
+                return None
 
             return CandidateSetup(
                 strategy_id=self.strategy_id,
@@ -65,16 +66,19 @@ class SessionBreakoutStrategy(BaseStrategy):
 
         # Bearish Breakout below Asian Low (only enter near breakdown level, do not chase runaway moves)
         if price < state.asian_range_low and price >= (state.asian_range_low - max_breakout_distance) and state.regime != MarketRegimeType.TREND_UP:
-            if state.last_candle_open is not None and state.last_candle_high is not None:
-                if price >= state.last_candle_open or state.last_candle_high < (state.asian_range_low - 0.30) or price > state.ema_21:
-                    return None
-            sl_dist = min(max(0.6 * atr, 1.20), 2.00)
-            sl = round(min(state.asian_range_low + sl_dist, price + 2.00), 2)
+            if has_candle_ctx and (price >= state.last_candle_open or state.rsi_14 < 22.0):
+                return None
+            sl_dist = round(min(max(1.60 * atr, 6.00), 12.00), 2)
+            sl = round(min(state.asian_range_low + 0.80, price + sl_dist), 2)
+            sl = round(max(sl, price + 5.50), 2)
+            sl = round(min(sl, price + 12.00), 2)
             risk_dist = round(sl - price, 2)
-            if risk_dist <= 0 or risk_dist > 2.00:
+            if risk_dist < 5.00 or risk_dist > 12.00:
                 return None
             tp = round(price - (2.0 * risk_dist), 2)
             rr = round((price - tp) / risk_dist, 2)
+            if rr < 1.8:
+                return None
 
             return CandidateSetup(
                 strategy_id=self.strategy_id,

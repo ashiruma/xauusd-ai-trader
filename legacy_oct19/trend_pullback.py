@@ -23,8 +23,16 @@ class TrendPullbackStrategy(BaseStrategy):
 
         has_candle_ctx = state.last_candle_open is not None
         if has_candle_ctx:
-            if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP):
+            # Block negative-expectancy London morning and illiquid sessions
+            if state.session not in (SessionName.LONDON_NY_OVERLAP, SessionName.NEW_YORK):
                 return None
+            if state.timestamp is not None:
+                # Institutional golden expansion windows: 12:30-14:45 UTC and 16:00-18:30 UTC
+                minute_of_day = state.timestamp.hour * 60 + state.timestamp.minute
+                is_overlap_expansion = (750 <= minute_of_day <= 885)
+                is_ny_continuation = (960 <= minute_of_day <= 1110)
+                if not (is_overlap_expansion or is_ny_continuation):
+                    return None
 
         price = state.current_price
         atr = max(state.atr_14, 1.5)
@@ -53,22 +61,24 @@ class TrendPullbackStrategy(BaseStrategy):
             )
 
             if is_value_pullback or is_ema9_flag:
-                sl_dist = min(max(0.85 * atr, 1.50), 2.20)
-                if state.recent_swing_low and 1.10 <= (price - state.recent_swing_low) <= 2.10:
-                    sl = state.recent_swing_low - 0.20
-                elif has_candle_ctx and state.last_candle_low is not None and 1.10 <= (price - state.last_candle_low) <= 2.00:
-                    sl = state.last_candle_low - 0.25
+                sl_dist = round(min(max(1.75 * atr, 6.00), 12.00), 2)
+                if state.recent_swing_low and 5.50 <= (price - state.recent_swing_low) <= 12.00:
+                    sl = state.recent_swing_low - 0.35
+                elif has_candle_ctx and state.last_candle_low is not None and 5.50 <= (price - state.last_candle_low) <= 12.00:
+                    sl = state.last_candle_low - 0.40
                 else:
                     sl = price - sl_dist
 
-                sl = round(min(sl, price - 1.40), 2)
-                sl = round(max(sl, price - 2.30), 2)
+                sl = round(min(sl, price - 5.50), 2)
+                sl = round(max(sl, price - 12.00), 2)
                 risk_dist = round(price - sl, 2)
-                if risk_dist <= 0 or risk_dist > 2.30:
+                if risk_dist < 5.00 or risk_dist > 12.00:
                     return None
 
-                tp = round(price + (2.15 * risk_dist), 2)
+                tp = round(price + (2.0 * risk_dist), 2)
                 rr = round((tp - price) / risk_dist, 2)
+                if rr < 1.8:
+                    return None
 
                 return CandidateSetup(
                     strategy_id=self.strategy_id,
@@ -106,22 +116,24 @@ class TrendPullbackStrategy(BaseStrategy):
             )
 
             if is_value_pullback or is_ema9_flag:
-                sl_dist = min(max(0.85 * atr, 1.50), 2.20)
-                if state.recent_swing_high and 1.10 <= (state.recent_swing_high - price) <= 2.10:
-                    sl = state.recent_swing_high + 0.20
-                elif has_candle_ctx and state.last_candle_high is not None and 1.10 <= (state.last_candle_high - price) <= 2.00:
-                    sl = state.last_candle_high + 0.25
+                sl_dist = round(min(max(1.75 * atr, 6.00), 12.00), 2)
+                if state.recent_swing_high and 5.50 <= (state.recent_swing_high - price) <= 12.00:
+                    sl = state.recent_swing_high + 0.35
+                elif has_candle_ctx and state.last_candle_high is not None and 5.50 <= (state.last_candle_high - price) <= 12.00:
+                    sl = state.last_candle_high + 0.40
                 else:
                     sl = price + sl_dist
 
-                sl = round(max(sl, price + 1.40), 2)
-                sl = round(min(sl, price + 2.30), 2)
+                sl = round(max(sl, price + 5.50), 2)
+                sl = round(min(sl, price + 12.00), 2)
                 risk_dist = round(sl - price, 2)
-                if risk_dist <= 0 or risk_dist > 2.30:
+                if risk_dist < 5.00 or risk_dist > 12.00:
                     return None
 
-                tp = round(price - (2.15 * risk_dist), 2)
+                tp = round(price - (2.0 * risk_dist), 2)
                 rr = round((price - tp) / risk_dist, 2)
+                if rr < 1.8:
+                    return None
 
                 return CandidateSetup(
                     strategy_id=self.strategy_id,

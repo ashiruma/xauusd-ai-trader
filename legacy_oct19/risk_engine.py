@@ -233,7 +233,7 @@ class LegacyRiskEngine:
         
         effective_max_stop = settings.risk.max_stop_distance_points
         if account_equity <= 250.0:
-            effective_max_stop = min(effective_max_stop, 500.0)
+            effective_max_stop = min(effective_max_stop, 1400.0)
 
         if stop_dist_pts > effective_max_stop:
             return reject("REJECT_STOP_TOO_WIDE", f"Stop distance {stop_dist_pts:.1f} pts exceeds maximum allowed {effective_max_stop:.1f} pts")

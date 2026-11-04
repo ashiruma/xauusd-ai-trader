@@ -20,10 +20,19 @@ class LiquiditySweepStrategy(BaseStrategy):
         # Do not trade during high-impact news, disordered high-vol spikes, off-hours, or wide spreads
         if state.regime in (MarketRegimeType.NEWS_EVENT, MarketRegimeType.HIGH_VOLATILITY):
             return None
-        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS):
+        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS, SessionName.ASIAN):
             return None
         if state.spread_points > 32.0:
             return None
+
+        # Filter time windows: in London allow Asian extreme sweeps; in Overlap/NY allow golden window expansions
+        if state.last_candle_open is not None and state.timestamp is not None:
+            minute_of_day = state.timestamp.hour * 60 + state.timestamp.minute
+            is_london_morning = (420 <= minute_of_day <= 690)  # 07:00 - 11:30 UTC
+            is_overlap_expansion = (750 <= minute_of_day <= 885)  # 12:30 - 14:45 UTC
+            is_ny_continuation = (960 <= minute_of_day <= 1110)  # 16:00 - 18:30 UTC
+            if not (is_london_morning or is_overlap_expansion or is_ny_continuation):
+                return None
 
         price = state.current_price
         atr = max(state.atr_14, 1.2)
@@ -57,15 +66,15 @@ class LiquiditySweepStrategy(BaseStrategy):
                             continue
 
                     if state.rsi_14 <= 46.0:
-                        sl_dist = min(max(0.85 * atr, 1.40), 2.20)
+                        sl_dist = round(min(max(1.60 * atr, 5.50), 12.00), 2)
                         sl = round(max(min(price, support_level) - 0.50, price - sl_dist), 2)
-                        sl = round(min(sl, price - 1.30), 2)
-                        sl = round(max(sl, price - 2.30), 2)
+                        sl = round(min(sl, price - 5.00), 2)
+                        sl = round(max(sl, price - 12.00), 2)
                         risk_dist = round(price - sl, 2)
-                        if risk_dist <= 0 or risk_dist > 2.30:
+                        if risk_dist < 5.00 or risk_dist > 12.00:
                             continue
 
-                        tp = round(price + (2.15 * risk_dist), 2)
+                        tp = round(price + (2.0 * risk_dist), 2)
                         rr = round((tp - price) / risk_dist, 2)
                         if rr < 1.8:
                             continue
@@ -109,15 +118,15 @@ class LiquiditySweepStrategy(BaseStrategy):
                             continue
 
                     if state.rsi_14 >= 54.0:
-                        sl_dist = min(max(0.85 * atr, 1.40), 2.20)
+                        sl_dist = round(min(max(1.60 * atr, 5.50), 12.00), 2)
                         sl = round(min(max(price, resistance_level) + 0.50, price + sl_dist), 2)
-                        sl = round(max(sl, price + 1.30), 2)
-                        sl = round(min(sl, price + 2.30), 2)
+                        sl = round(max(sl, price + 5.00), 2)
+                        sl = round(min(sl, price + 12.00), 2)
                         risk_dist = round(sl - price, 2)
-                        if risk_dist <= 0 or risk_dist > 2.30:
+                        if risk_dist < 5.00 or risk_dist > 12.00:
                             continue
 
-                        tp = round(price - (2.15 * risk_dist), 2)
+                        tp = round(price - (2.0 * risk_dist), 2)
                         rr = round((price - tp) / risk_dist, 2)
                         if rr < 1.8:
                             continue

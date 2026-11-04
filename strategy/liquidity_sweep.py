@@ -20,10 +20,19 @@ class LiquiditySweepStrategy(BaseStrategy):
         # Do not trade during high-impact news windows, illiquid hours, or wide spreads
         if state.regime == MarketRegimeType.NEWS_EVENT:
             return None
-        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS):
+        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS, SessionName.ASIAN):
             return None
         if state.spread_points > 30.0:
             return None
+
+        # Filter time windows: in London allow Asian extreme sweeps; in Overlap/NY allow golden window expansions
+        if state.last_candle_open is not None and state.timestamp is not None:
+            minute_of_day = state.timestamp.hour * 60 + state.timestamp.minute
+            is_london_morning = (420 <= minute_of_day <= 690)  # 07:00 - 11:30 UTC
+            is_overlap_expansion = (750 <= minute_of_day <= 885)  # 12:30 - 14:45 UTC
+            is_ny_continuation = (960 <= minute_of_day <= 1110)  # 16:00 - 18:30 UTC
+            if not (is_london_morning or is_overlap_expansion or is_ny_continuation):
+                return None
 
         price = state.current_price
         atr = max(state.atr_14, 1.2)
@@ -31,7 +40,6 @@ class LiquiditySweepStrategy(BaseStrategy):
         # -------------------------------------------------------------
         # 1. Bullish Liquidity Sweep (Swept Lows with Rapid Rejection)
         # -------------------------------------------------------------
-        # Candidate support levels to sweep: Recent Swing Low, PDL, Asian Low
         support_candidates = [
             ("SwingLow", state.recent_swing_low),
             ("PDL", state.previous_day_low),
@@ -49,21 +57,21 @@ class LiquiditySweepStrategy(BaseStrategy):
                 dist_from_support = price - support_level
                 if 0.0 <= dist_from_support <= 0.8 * atr:
                     if state.last_candle_open is not None and state.last_candle_low is not None:
-                        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP) or state.timestamp.hour >= 18:
-                            continue
-                        if state.atr_14 > max(5.50, 0.0026 * price) or (state.ema_50 < state.ema_200 and price < state.ema_200):
+                        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP):
                             continue
                         if state.last_candle_low > support_level:
                             continue
-                        if price <= state.last_candle_open or (price - state.last_candle_low) < 0.45:
+                        if price <= state.last_candle_open or (price - state.last_candle_low) < 0.35:
                             continue
 
                     # RSI confirming reversal or oversold recovery (RSI <= 46)
                     if state.rsi_14 <= 46.0:
-                        sl_dist = min(max(1.0 * atr, 1.20), 2.00)
-                        sl = round(max(min(price, support_level) - sl_dist, price - 2.00), 2)
+                        sl_dist = round(min(max(1.60 * atr, 5.50), 12.00), 2)
+                        sl = round(max(min(price, support_level) - 0.50, price - sl_dist), 2)
+                        sl = round(min(sl, price - 5.00), 2)
+                        sl = round(max(sl, price - 12.00), 2)
                         risk_dist = round(price - sl, 2)
-                        if risk_dist <= 0 or risk_dist > 2.00:
+                        if risk_dist < 5.00 or risk_dist > 12.00:
                             continue
 
                         tp = round(price + (2.0 * risk_dist), 2)
@@ -104,21 +112,21 @@ class LiquiditySweepStrategy(BaseStrategy):
                 # Price swept high and reclaimed below resistance (0.0 <= dist <= 0.8 ATR)
                 if 0.0 <= dist_from_resistance <= 0.8 * atr:
                     if state.last_candle_open is not None and state.last_candle_high is not None:
-                        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP) or state.timestamp.hour >= 18:
-                            continue
-                        if state.atr_14 > max(5.50, 0.0026 * price) or (state.ema_50 > state.ema_200 and price > state.ema_200):
+                        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP):
                             continue
                         if state.last_candle_high < resistance_level:
                             continue
-                        if price >= state.last_candle_open or (state.last_candle_high - price) < 0.45:
+                        if price >= state.last_candle_open or (state.last_candle_high - price) < 0.35:
                             continue
 
                     # RSI confirming exhaustion (RSI >= 54)
                     if state.rsi_14 >= 54.0:
-                        sl_dist = min(max(1.0 * atr, 1.20), 2.00)
-                        sl = round(min(max(price, resistance_level) + sl_dist, price + 2.00), 2)
+                        sl_dist = round(min(max(1.60 * atr, 5.50), 12.00), 2)
+                        sl = round(min(max(price, resistance_level) + 0.50, price + sl_dist), 2)
+                        sl = round(max(sl, price + 5.00), 2)
+                        sl = round(min(sl, price + 12.00), 2)
                         risk_dist = round(sl - price, 2)
-                        if risk_dist <= 0 or risk_dist > 2.00:
+                        if risk_dist < 5.00 or risk_dist > 12.00:
                             continue
 
                         tp = round(price - (2.0 * risk_dist), 2)

@@ -15,8 +15,8 @@ class SessionBreakoutStrategy(BaseStrategy):
         super().__init__(strategy_id="XAU_SESSION_BREAKOUT", name="XAUUSD Session Range Breakout")
 
     def evaluate(self, state: MarketState) -> Optional[CandidateSetup]:
-        # Only active during London, NY, or Overlap with healthy spread
-        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP):
+        # Only active during London/NY Overlap with healthy spread
+        if state.session != SessionName.LONDON_NY_OVERLAP and state.last_candle_open is not None:
             return None
         if state.spread_points > 32.0:
             return None
@@ -27,8 +27,8 @@ class SessionBreakoutStrategy(BaseStrategy):
 
         price = state.current_price
         asian_range = state.asian_range_high - state.asian_range_low
-        # Asian range must be reasonable (between $3.00 and $95.00 on $4,000+ Gold)
-        if not (3.0 <= asian_range <= 95.0):
+        # Asian range must be reasonable (between $3.00 and $65.00 on $4,000+ Gold)
+        if not (3.0 <= asian_range <= 65.0):
             return None
 
         atr = max(state.atr_14, 1.5)
@@ -39,15 +39,17 @@ class SessionBreakoutStrategy(BaseStrategy):
         if price > state.asian_range_high and price <= (state.asian_range_high + max_breakout_distance) and state.regime != MarketRegimeType.TREND_DOWN:
             if has_candle_ctx and (price <= state.last_candle_open or state.rsi_14 > 78.0):
                 return None
-            sl_dist = min(max(0.6 * atr, 1.50), 2.20)
+            sl_dist = round(min(max(1.60 * atr, 6.00), 12.00), 2)
             sl = round(max(state.asian_range_high - 0.80, price - sl_dist), 2)
-            sl = round(min(sl, price - 1.40), 2)
-            sl = round(max(sl, price - 2.30), 2)
+            sl = round(min(sl, price - 5.50), 2)
+            sl = round(max(sl, price - 12.00), 2)
             risk_dist = round(price - sl, 2)
-            if risk_dist <= 0 or risk_dist > 2.30:
+            if risk_dist < 5.00 or risk_dist > 12.00:
                 return None
             tp = round(price + (2.0 * risk_dist), 2)
             rr = round((tp - price) / risk_dist, 2)
+            if rr < 1.8:
+                return None
 
             return CandidateSetup(
                 strategy_id=self.strategy_id,
@@ -66,15 +68,17 @@ class SessionBreakoutStrategy(BaseStrategy):
         if price < state.asian_range_low and price >= (state.asian_range_low - max_breakout_distance) and state.regime != MarketRegimeType.TREND_UP:
             if has_candle_ctx and (price >= state.last_candle_open or state.rsi_14 < 22.0):
                 return None
-            sl_dist = min(max(0.6 * atr, 1.50), 2.20)
+            sl_dist = round(min(max(1.60 * atr, 6.00), 12.00), 2)
             sl = round(min(state.asian_range_low + 0.80, price + sl_dist), 2)
-            sl = round(max(sl, price + 1.40), 2)
-            sl = round(min(sl, price + 2.30), 2)
+            sl = round(max(sl, price + 5.50), 2)
+            sl = round(min(sl, price + 12.00), 2)
             risk_dist = round(sl - price, 2)
-            if risk_dist <= 0 or risk_dist > 2.30:
+            if risk_dist < 5.00 or risk_dist > 12.00:
                 return None
             tp = round(price - (2.0 * risk_dist), 2)
             rr = round((price - tp) / risk_dist, 2)
+            if rr < 1.8:
+                return None
 
             return CandidateSetup(
                 strategy_id=self.strategy_id,
@@ -84,7 +88,7 @@ class SessionBreakoutStrategy(BaseStrategy):
                 stop_loss=sl,
                 take_profit=tp,
                 risk_reward=rr,
-                reason=f"Bearish London/NY breakdown below Asian Low ({state.asian_range_low:.2f}). Session={state.session.value}",
+                reason=f"Bearish London/NY breakout below Asian Low ({state.asian_range_low:.2f}). Session={state.session.value}",
                 timestamp=state.timestamp,
                 expiry=state.timestamp + timedelta(hours=1, minutes=30)
             )

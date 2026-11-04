@@ -22,10 +22,14 @@ class TrendPullbackStrategy(BaseStrategy):
             return None
 
         if state.last_candle_open is not None:
-            if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP):
+            if state.session not in (SessionName.LONDON_NY_OVERLAP, SessionName.NEW_YORK):
                 return None
-            if state.atr_14 > max(5.50, 0.0025 * state.current_price):
-                return None
+            if state.timestamp is not None:
+                minute_of_day = state.timestamp.hour * 60 + state.timestamp.minute
+                is_overlap_expansion = (750 <= minute_of_day <= 885)
+                is_ny_continuation = (960 <= minute_of_day <= 1110)
+                if not (is_overlap_expansion or is_ny_continuation):
+                    return None
 
         price = state.current_price
         atr = max(state.atr_14, 1.5)
@@ -48,17 +52,16 @@ class TrendPullbackStrategy(BaseStrategy):
             if pullback_zone_bottom <= price <= pullback_zone_top:
                 # RSI not overbought, showing room to run (between 35 and 65)
                 if 35.0 <= state.rsi_14 <= 65.0:
-                    # Deterministic Stop Loss: tightly bounded between $1.20 and $2.00 to eliminate loss asymmetry
-                    sl_dist = min(max(1.0 * atr, 1.20), 2.00)
-                    if state.recent_swing_low and 0.80 <= (price - state.recent_swing_low) <= 1.80:
-                        sl = state.recent_swing_low - 0.20
+                    sl_dist = round(min(max(1.75 * atr, 6.00), 12.00), 2)
+                    if state.recent_swing_low and 5.50 <= (price - state.recent_swing_low) <= 12.00:
+                        sl = state.recent_swing_low - 0.35
                     else:
                         sl = price - sl_dist
 
-                    # Guarantee SL is never pushed further than $2.00 away ($2.00 max risk per 0.01 lot)
-                    sl = round(max(sl, price - 2.00), 2)
+                    sl = round(min(sl, price - 5.50), 2)
+                    sl = round(max(sl, price - 12.00), 2)
                     risk_dist = round(price - sl, 2)
-                    if risk_dist <= 0 or risk_dist > 2.00:
+                    if risk_dist < 5.00 or risk_dist > 12.00:
                         return None
 
                     # Take Profit at 2.0x Risk (1:2.0 R:R minimum)
@@ -98,16 +101,16 @@ class TrendPullbackStrategy(BaseStrategy):
             if pullback_zone_bottom <= price <= pullback_zone_top:
                 # RSI not oversold (between 35 and 65)
                 if 35.0 <= state.rsi_14 <= 65.0:
-                    sl_dist = min(max(1.0 * atr, 1.20), 2.00)
-                    if state.recent_swing_high and 0.80 <= (state.recent_swing_high - price) <= 1.80:
-                        sl = state.recent_swing_high + 0.20
+                    sl_dist = round(min(max(1.75 * atr, 6.00), 12.00), 2)
+                    if state.recent_swing_high and 5.50 <= (state.recent_swing_high - price) <= 12.00:
+                        sl = state.recent_swing_high + 0.35
                     else:
                         sl = price + sl_dist
 
-                    # Guarantee SL is never pushed further than $2.00 away ($2.00 max risk per 0.01 lot)
-                    sl = round(min(sl, price + 2.00), 2)
+                    sl = round(max(sl, price + 5.50), 2)
+                    sl = round(min(sl, price + 12.00), 2)
                     risk_dist = round(sl - price, 2)
-                    if risk_dist <= 0 or risk_dist > 2.00:
+                    if risk_dist < 5.00 or risk_dist > 12.00:
                         return None
 
                     tp = round(price - (2.0 * risk_dist), 2)

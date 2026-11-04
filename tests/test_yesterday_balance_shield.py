@@ -27,7 +27,7 @@ NOW = datetime(2026, 11, 4, 10, 35, tzinfo=timezone.utc)
 def test_below_yesterday_does_not_lock_and_allows_recovery(coord):
     ok, max_pts, _ = coord.evaluate_yesterday_balance_guard(131.26, 131.26, 0, 26.0, NOW)
     assert ok is True
-    assert max_pts == 230.0
+    assert max_pts == 1200.0
 
 
 def test_below_yesterday_caps_recovery_to_one_position(coord):
