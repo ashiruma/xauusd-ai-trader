@@ -233,127 +233,138 @@ class LiveTrader:
                     print("[LIVE TRADER] Background watchdog active. Will attempt MT5 connection every 5s.")
 
             while self.is_running:
-                now_sec = time.time()
-
-                # 0. Ensure MT5 adapter is connected; retry automatically if offline
-                if not coordinator.mt5_adapter.is_connected():
-                    session_bootstrapped = False
-                    if now_sec - last_connect_attempt >= 5.0:
-                        last_connect_attempt = now_sec
-                        if coordinator.mt5_adapter.connect():
-                            self._bootstrap_connected_session()
-                            session_bootstrapped = True
-                            last_candle_sync_time = time.time()
-                    time.sleep(self.poll_interval)
-                    continue
-
-                if not session_bootstrapped:
-                    self._bootstrap_connected_session()
-                    session_bootstrapped = True
-                    last_candle_sync_time = time.time()
-
-                # 1. Periodically refresh adapter telemetry caches so HTTP APIs read directly from RAM
-                if (now_sec - last_cache_refresh_time) >= 1.5 and hasattr(coordinator.mt5_adapter, "refresh_runtime_caches"):
-                    coordinator.mt5_adapter.refresh_runtime_caches()
-                    last_cache_refresh_time = now_sec
-
-                if now_sec - last_heartbeat_time >= 5.0:
-                    self.check_algo_trading_status()
-                    last_heartbeat_time = now_sec
-
-                if now_sec - last_candle_sync_time >= 300.0:
-                    self.warm_up_feed()
-                    last_candle_sync_time = now_sec
-
-                # 2. Fetch live tick from MT5 on dedicated single thread
-                tick_info = None
                 try:
-                    tick_info = run_on_mt5_thread(
-                        lambda: mt5.symbol_info_tick(self._symbol),
-                        timeout=0.6,
-                    )
-                except Exception:
-                    time.sleep(self.poll_interval)
-                    continue
+                    now_sec = time.time()
 
-                if tick_info is None or getattr(tick_info, "bid", 0) <= 0 or getattr(tick_info, "ask", 0) <= 0:
-                    time.sleep(self.poll_interval)
-                    continue
+                    # 0. Ensure MT5 adapter is connected; retry automatically if offline
+                    if not coordinator.mt5_adapter.is_connected():
+                        session_bootstrapped = False
+                        if now_sec - last_connect_attempt >= 5.0:
+                            last_connect_attempt = now_sec
+                            if coordinator.mt5_adapter.connect():
+                                self._bootstrap_connected_session()
+                                session_bootstrapped = True
+                                last_candle_sync_time = time.time()
+                        time.sleep(self.poll_interval)
+                        continue
 
-                # Update adapter's quote cache immediately so web API reads it from RAM
-                if hasattr(coordinator.mt5_adapter, "update_quote_cache"):
-                    coordinator.mt5_adapter.update_quote_cache(
-                        bid=float(tick_info.bid),
-                        ask=float(tick_info.ask),
-                        time_val=int(tick_info.time)
-                    )
+                    if not session_bootstrapped:
+                        self._bootstrap_connected_session()
+                        session_bootstrapped = True
+                        last_candle_sync_time = time.time()
 
-                # 3. Only process if quote has moved or at least 1 second passed
-                tick_time = float(tick_info.time)
-                quote_changed = (tick_info.bid != last_bid) or (tick_info.ask != last_ask)
+                    # 1. Periodically refresh adapter telemetry caches so HTTP APIs read directly from RAM
+                    if (now_sec - last_cache_refresh_time) >= 1.5 and hasattr(coordinator.mt5_adapter, "refresh_runtime_caches"):
+                        coordinator.mt5_adapter.refresh_runtime_caches()
+                        last_cache_refresh_time = now_sec
 
-                if quote_changed or (now_sec - last_logged_time >= 2.0):
-                    last_bid = tick_info.bid
-                    last_ask = tick_info.ask
+                    if now_sec - last_heartbeat_time >= 5.0:
+                        self.check_algo_trading_status()
+                        last_heartbeat_time = now_sec
 
-                    tick_dt = datetime.fromtimestamp(int(tick_info.time), tz=timezone.utc)
-                    spread_pts = round((tick_info.ask - tick_info.bid) / settings.contract.point_size, 1)
+                    if now_sec - last_candle_sync_time >= 300.0:
+                        self.warm_up_feed()
+                        last_candle_sync_time = now_sec
 
-                    tick = Tick(
-                        symbol="XAUUSD",
-                        time=tick_dt,
-                        bid=tick_info.bid,
-                        ask=tick_info.ask,
-                        spread=spread_pts,
-                        volume=float(getattr(tick_info, "volume", 1.0))
-                    )
-
-                    # Step the entire quantitative lifecycle (tick ingested in step)
-                    step_res = coordinator.step(tick)
-
-                    mkt = step_res.get("market_state") or {}
-                    sig = step_res.get("fused_signal") or {}
-                    ord_res = step_res.get("order_result")
-                    positions = step_res.get("open_positions") or []
-
-                    # Periodic console progress telemetry
-                    if now_sec - last_logged_time >= 2.0:
-                        regime = mkt.get("regime", "UNKNOWN")
-                        session = mkt.get("session", "UNKNOWN")
-                        sig_side = sig.get("side", "NO_TRADE")
-                        conf = sig.get("confidence", 0.0)
-
-                        regime_str = getattr(regime, "value", str(regime))
-                        session_str = getattr(session, "value", str(session))
-                        side_str = getattr(sig_side, "value", str(sig_side))
-
-                        pos_count = len(positions)
-                        pos_info = f"{pos_count} pos" if pos_count > 0 else "0 pos"
-
-                        print(
-                            f"[{datetime.now().strftime('%H:%M:%S')}] "
-                            f"Spot: ${tick_info.bid:.2f}/{tick_info.ask:.2f} "
-                            f"(Spread: {spread_pts} pts) | "
-                            f"{session_str} [{regime_str}] | "
-                            f"Signal: {side_str} ({conf:.0%}) | {pos_info}"
+                    # 2. Fetch live tick from MT5 on dedicated single thread
+                    tick_info = None
+                    try:
+                        tick_info = run_on_mt5_thread(
+                            lambda: mt5.symbol_info_tick(self._symbol),
+                            timeout=0.6,
                         )
-                        last_logged_time = now_sec
+                    except Exception:
+                        time.sleep(self.poll_interval)
+                        continue
 
-                    # Log actual order executions
-                    if ord_res:
-                        ticket = ord_res.get("ticket")
-                        status = ord_res.get("status")
-                        side = ord_res.get("side")
-                        lots = ord_res.get("lot_size")
-                        fill_px = ord_res.get("filled_price")
-                        err = ord_res.get("error_message")
+                    if tick_info is None or getattr(tick_info, "bid", 0) <= 0 or getattr(tick_info, "ask", 0) <= 0:
+                        time.sleep(self.poll_interval)
+                        continue
 
-                        if status == "FILLED":
-                            print(f"\n>>> [TRADE EXECUTED] #{ticket} {side} {lots} lots @ ${fill_px:.2f} <<<\n")
-                        elif status == "REJECTED":
-                            print(f"\n[ORDER REJECTED] {side} {lots} lots - Reason: {err}\n")
+                    # Update adapter's quote cache immediately so web API reads it from RAM
+                    if hasattr(coordinator.mt5_adapter, "update_quote_cache"):
+                        coordinator.mt5_adapter.update_quote_cache(
+                            bid=float(tick_info.bid),
+                            ask=float(tick_info.ask),
+                            time_val=int(tick_info.time)
+                        )
 
-                time.sleep(self.poll_interval)
+                    # 3. Only process if quote has moved or at least 2 seconds passed
+                    quote_changed = (tick_info.bid != last_bid) or (tick_info.ask != last_ask)
+
+                    if quote_changed or (now_sec - last_logged_time >= 2.0):
+                        last_bid = tick_info.bid
+                        last_ask = tick_info.ask
+
+                        tick_dt = datetime.fromtimestamp(int(tick_info.time), tz=timezone.utc)
+                        spread_pts = round((tick_info.ask - tick_info.bid) / settings.contract.point_size, 1)
+
+                        tick = Tick(
+                            symbol="XAUUSD",
+                            time=tick_dt,
+                            bid=tick_info.bid,
+                            ask=tick_info.ask,
+                            spread=spread_pts,
+                            volume=float(getattr(tick_info, "volume", 1.0))
+                        )
+
+                        # Step the entire quantitative lifecycle (tick ingested in step)
+                        step_res = coordinator.step(tick)
+
+                        mkt = step_res.get("market_state") or {}
+                        sig = step_res.get("fused_signal") or {}
+                        ord_res = step_res.get("order_result")
+                        positions = step_res.get("open_positions") or []
+
+                        # Periodic console progress telemetry
+                        if now_sec - last_logged_time >= 2.0:
+                            regime = mkt.get("regime", "UNKNOWN")
+                            session = mkt.get("session", "UNKNOWN")
+                            sig_side = sig.get("side", "NO_TRADE")
+                            conf = sig.get("confidence", 0.0)
+
+                            regime_str = getattr(regime, "value", str(regime))
+                            session_str = getattr(session, "value", str(session))
+                            side_str = getattr(sig_side, "value", str(sig_side))
+
+                            pos_count = len(positions)
+                            pos_info = f"{pos_count} pos" if pos_count > 0 else "0 pos"
+
+                            try:
+                                print(
+                                    f"[{datetime.now().strftime('%H:%M:%S')}] "
+                                    f"Spot: ${tick_info.bid:.2f}/{tick_info.ask:.2f} "
+                                    f"(Spread: {spread_pts} pts) | "
+                                    f"{session_str} [{regime_str}] | "
+                                    f"Signal: {side_str} ({conf:.0%}) | {pos_info}"
+                                )
+                            except Exception:
+                                pass
+                            last_logged_time = now_sec
+
+                        # Log actual order executions
+                        if ord_res:
+                            ticket = ord_res.get("ticket")
+                            status = ord_res.get("status")
+                            side = ord_res.get("side")
+                            lots = ord_res.get("lot_size")
+                            fill_px = ord_res.get("filled_price")
+                            err = ord_res.get("error_message")
+
+                            try:
+                                if status == "FILLED":
+                                    print(f"\n>>> [TRADE EXECUTED] #{ticket} {side} {lots} lots @ ${fill_px:.2f} <<<\n")
+                                elif status == "REJECTED":
+                                    print(f"\n[ORDER REJECTED] {side} {lots} lots - Reason: {err}\n")
+                            except Exception:
+                                pass
+
+                    time.sleep(self.poll_interval)
+                except KeyboardInterrupt:
+                    raise
+                except Exception as tick_err:
+                    logger.warning(f"Transient error in LiveTrader cycle (auto-recovering): {tick_err}")
+                    time.sleep(1.0)
 
         except KeyboardInterrupt:
             print("\nLive trading loop interrupted by operator.")

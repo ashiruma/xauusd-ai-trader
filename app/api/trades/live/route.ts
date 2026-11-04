@@ -7,7 +7,14 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 let cachedSignalsPayload: { ts: number; apiBase: string; data: any } | null = null;
+let signalsBackoffUntil = 0;
+let snapshotUnsupportedUntil = 0;
 const SIGNALS_CACHE_TTL_MS = 10_000;
+const SIGNALS_CIRCUIT_OPEN_MS = 60_000;
+const LIVE_SNAPSHOT_GRACE_MS = 60_000;
+
+const lastLiveSnapshotByScope = new Map<string, { ts: number; payload: Record<string, any> }>();
+const mergedTradesByAccount = new Map<string, { ts: number; byTicket: Map<number, ExecutedTrade> }>();
 
 async function safeJson<T>(res: Response | null, fallback: T): Promise<T> {
   if (!res || !res.ok) return fallback;
@@ -18,21 +25,116 @@ async function safeJson<T>(res: Response | null, fallback: T): Promise<T> {
   }
 }
 
+async function fetchUpstreamTelemetry(apiBase: string, apiHeaders: Record<string, string>) {
+  const nowMs = Date.now();
+
+  if (nowMs >= snapshotUnsupportedUntil) {
+    const snapRes = await fetch(`${apiBase}/api/terminal/snapshot?days=90&limit=500`, {
+      cache: 'no-store',
+      headers: apiHeaders,
+      signal: AbortSignal.timeout(3500),
+    }).catch(() => null);
+
+    if (snapRes && snapRes.status === 404) {
+      snapshotUnsupportedUntil = nowMs + 60_000;
+    } else if (snapRes && snapRes.ok) {
+      const snap = await safeJson<any>(snapRes, null);
+      if (snap && typeof snap === 'object') {
+        if (snap.signals) {
+          cachedSignalsPayload = { ts: nowMs, apiBase, data: snap.signals };
+        }
+        return {
+          quoteRes: snapRes,
+          accRes: snapRes,
+          statusRes: snapRes,
+          quoteData: snap.quote ?? null,
+          accData: snap.account ?? null,
+          posData: snap.positions ?? null,
+          journalData: Array.isArray(snap.journal) ? snap.journal : [],
+          signalsData: snap.signals ?? null,
+          statusData: snap.status ?? null,
+        };
+      }
+    }
+  }
+
+  const canReuseSignals = Boolean(
+    cachedSignalsPayload &&
+    cachedSignalsPayload.apiBase === apiBase &&
+    nowMs - cachedSignalsPayload.ts < SIGNALS_CACHE_TTL_MS
+  );
+  const skipSignalsForBackoff = nowMs < signalsBackoffUntil;
+
+  const [quoteRes, accRes, posRes, journalRes, signalsRes, statusRes] = await Promise.all([
+    fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4500) }).catch(() => null),
+    fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4500) }).catch(() => null),
+    fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4500) }).catch(() => null),
+    fetch(`${apiBase}/api/trades/history?days=90&limit=500`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4500) }).catch(() => null),
+    canReuseSignals || skipSignalsForBackoff
+      ? Promise.resolve(null)
+      : fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(2000) }).catch(() => null),
+    fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(4500) }).catch(() => null),
+  ]);
+
+  const [quoteData, accData, posData, journalData, freshSignalsData, statusData] = await Promise.all([
+    safeJson<any>(quoteRes, null),
+    safeJson<any>(accRes, null),
+    safeJson<any>(posRes, null),
+    safeJson<any[]>(journalRes, []),
+    canReuseSignals || skipSignalsForBackoff ? Promise.resolve(null) : safeJson<any>(signalsRes, null),
+    safeJson<any>(statusRes, null),
+  ]);
+
+  if (!canReuseSignals && !skipSignalsForBackoff) {
+    if (freshSignalsData) {
+      cachedSignalsPayload = { ts: nowMs, apiBase, data: freshSignalsData };
+      signalsBackoffUntil = 0;
+    } else if (!signalsRes || !signalsRes.ok) {
+      signalsBackoffUntil = nowMs + SIGNALS_CIRCUIT_OPEN_MS;
+    }
+  }
+  const signalsData = freshSignalsData ?? (cachedSignalsPayload?.apiBase === apiBase ? cachedSignalsPayload.data : null);
+
+  return {
+    quoteRes,
+    accRes,
+    statusRes,
+    quoteData,
+    accData,
+    posData,
+    journalData,
+    signalsData,
+    statusData,
+  };
+}
+
 export async function GET(req: Request) {
   const cookieStore = await cookies();
   const session = await getServerSession();
 
-  // 1. Check Supabase Auth
+  // 1. Check Supabase Auth (single roundtrip for user + profile)
   let hasSupabaseAuth = false;
+  let supabaseUserId: string | null = null;
   let isStaffEmail = false;
+  let profileIsAdmin = false;
+  let profileMt5Account: string | null = null;
   try {
     const { createClient } = await import('@/lib/supabase/server');
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
     if (data?.user) {
       hasSupabaseAuth = true;
+      supabaseUserId = data.user.id;
       const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
       isStaffEmail = data.user.email ? ADMIN_EMAILS.includes(data.user.email.toLowerCase()) : false;
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('is_admin, mt5_account_id')
+        .eq('id', data.user.id)
+        .maybeSingle();
+      profileIsAdmin = Boolean(profile?.is_admin);
+      const profId = profile?.mt5_account_id ? profile.mt5_account_id.replace(/^[#]/, '').trim() : null;
+      profileMt5Account = (profId === 'UNLINKED') ? null : profId;
     }
   } catch {
     // Supabase fallback
@@ -40,7 +142,12 @@ export async function GET(req: Request) {
 
   const masterSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
-  const hasAdmin = Boolean((masterSecret && adminToken && adminToken === masterSecret) || isStaffEmail);
+  const hasAdmin = Boolean(
+    (masterSecret && adminToken && adminToken === masterSecret) ||
+    session?.role === 'admin' ||
+    isStaffEmail ||
+    profileIsAdmin
+  );
 
   // Server-side session verification: allow admin, Supabase authenticated user, or verified session
   if (!hasAdmin && !hasSupabaseAuth && (!session || !session.verified)) {
@@ -50,23 +157,12 @@ export async function GET(req: Request) {
     );
   }
 
-  const rawMt5 = cookieStore.get('velarion_mt5_account')?.value || session?.mt5Account || session?.accountId || null;
+  const verifiedSessionMt5 = session?.verified
+    ? String(session.mt5Account || session.accountId || '').replace(/^[#]/, '').trim() || null
+    : null;
+  const rawMt5 = profileMt5Account || verifiedSessionMt5 || cookieStore.get('velarion_mt5_account')?.value || null;
   const cleanMt5Candidate = rawMt5 ? rawMt5.replace(/^[#]/, '').trim() : null;
-  let userMt5Account = (cleanMt5Candidate === 'UNLINKED') ? null : cleanMt5Candidate;
-  if (!userMt5Account && hasSupabaseAuth) {
-    try {
-      const { createClient } = await import('@/lib/supabase/server');
-      const supabase = await createClient();
-      const { data } = await supabase.auth.getUser();
-      if (data?.user) {
-        const { data: profile } = await supabase.from('profiles').select('mt5_account_id').eq('id', data.user.id).maybeSingle();
-        const profId = profile?.mt5_account_id ? profile.mt5_account_id.replace(/^[#]/, '').trim() : null;
-        userMt5Account = (profId === 'UNLINKED') ? null : profId;
-      }
-    } catch {
-      // Supabase lookup fallback
-    }
-  }
+  const userMt5Account = (cleanMt5Candidate === 'UNLINKED') ? null : cleanMt5Candidate;
   const defaultAdminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
   const userAccountId = userMt5Account || (hasAdmin ? `${defaultAdminAccount} (ADMIN)` : 'UNLINKED');
   const settingsCookie = cookieStore.get('velarion_trading_settings')?.value;
@@ -96,62 +192,56 @@ export async function GET(req: Request) {
   }
 
   const apiHeaders = getTradingApiHeaders();
+  const cleanUserAccount = userMt5Account ? String(userMt5Account).trim() : null;
+  const fallbackScopeKey = hasAdmin
+    ? 'ADMIN_MASTER'
+    : `MEMBER_${supabaseUserId || verifiedSessionMt5 || 'UNLINKED'}`;
 
   try {
-    const nowMs = Date.now();
-    const canReuseSignals = Boolean(
-      cachedSignalsPayload &&
-      cachedSignalsPayload.apiBase === apiBase &&
-      nowMs - cachedSignalsPayload.ts < SIGNALS_CACHE_TTL_MS
-    );
-
-    const [quoteRes, accRes, posRes, journalRes, signalsRes, statusRes] = await Promise.all([
-      fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null),
-      fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null),
-      fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null),
-      fetch(`${apiBase}/api/trades/history?days=14&limit=50`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null),
-      canReuseSignals
-        ? Promise.resolve(null)
-        : fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(2000) }).catch(() => null),
-      fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null)
-    ]);
-
-    const [quoteData, accData, posData, journalData, freshSignalsData, statusData] = await Promise.all([
-      safeJson<any>(quoteRes, null),
-      safeJson<any>(accRes, null),
-      safeJson<any>(posRes, null),
-      safeJson<any[]>(journalRes, []),
-      canReuseSignals ? Promise.resolve(cachedSignalsPayload?.data ?? null) : safeJson<any>(signalsRes, null),
-      safeJson<any>(statusRes, null),
-    ]);
-
-    if (!canReuseSignals && freshSignalsData) {
-      cachedSignalsPayload = { ts: nowMs, apiBase, data: freshSignalsData };
-    }
-    const signalsData = freshSignalsData ?? (cachedSignalsPayload?.apiBase === apiBase ? cachedSignalsPayload.data : null);
-
-    const resolvedAccount = accData?.login ? accData : (statusData?.account?.login ? statusData.account : accData || statusData?.account || null);
-    const isConnected = Boolean(
+    let upstream = await fetchUpstreamTelemetry(apiBase, apiHeaders);
+    let resolvedAccount = upstream.accData?.login
+      ? upstream.accData
+      : (upstream.statusData?.account?.login ? upstream.statusData.account : upstream.accData || upstream.statusData?.account || null);
+    let isConnected = Boolean(
       resolvedAccount?.is_connected ||
       Boolean(resolvedAccount?.login) ||
-      statusData?.broker_connected ||
-      statusData?.mt5_connected ||
-      statusData?.is_connected ||
-      quoteData?.isConnected ||
-      quoteData?.is_connected ||
-      posData?.is_connected
+      upstream.statusData?.broker_connected ||
+      upstream.statusData?.mt5_connected ||
+      upstream.statusData?.is_connected ||
+      upstream.quoteData?.isConnected ||
+      upstream.quoteData?.is_connected ||
+      upstream.posData?.is_connected
     );
+
+    // One fast retry (350ms) to absorb single-packet Cloudflare / VPS blips transparently
+    if (!isConnected) {
+      await new Promise((r) => setTimeout(r, 350));
+      upstream = await fetchUpstreamTelemetry(apiBase, apiHeaders);
+      resolvedAccount = upstream.accData?.login
+        ? upstream.accData
+        : (upstream.statusData?.account?.login ? upstream.statusData.account : upstream.accData || upstream.statusData?.account || null);
+      isConnected = Boolean(
+        resolvedAccount?.is_connected ||
+        Boolean(resolvedAccount?.login) ||
+        upstream.statusData?.broker_connected ||
+        upstream.statusData?.mt5_connected ||
+        upstream.statusData?.is_connected ||
+        upstream.quoteData?.isConnected ||
+        upstream.quoteData?.is_connected ||
+        upstream.posData?.is_connected
+      );
+    }
+
+    const { quoteRes, accRes, statusRes, quoteData, accData, posData, journalData, signalsData, statusData } = upstream;
     const brokerServer = resolvedAccount?.server || statusData?.account?.server || quoteData?.server || accData?.server || 'JustMarkets-Demo3';
     const brokerSymbol = quoteData?.symbol || resolvedAccount?.symbol || 'XAUUSD.m';
     const currentSpotPrice = Number(quoteData?.current_price ?? (quoteData?.bid && quoteData?.ask ? (quoteData.bid + quoteData.ask) / 2 : quoteData?.bid ?? 0)) || null;
     const connectedBrokerLogin = resolvedAccount?.login ? String(resolvedAccount.login).trim() : null;
-    const cleanUserAccount = userMt5Account ? String(userMt5Account).trim() : null;
     const isMatchingConnectedAccount = Boolean(
-      connectedBrokerLogin && cleanUserAccount && connectedBrokerLogin === cleanUserAccount
+      connectedBrokerLogin && verifiedSessionMt5 && connectedBrokerLogin === verifiedSessionMt5
     );
-    const isOwnerViewingMaster = Boolean(
-      hasAdmin || isMatchingConnectedAccount || (cleanUserAccount && connectedBrokerLogin)
-    );
+    const isOwnerViewingMaster = Boolean(hasAdmin || isMatchingConnectedAccount);
+    const scopeKey = isOwnerViewingMaster ? `MASTER_${connectedBrokerLogin || cleanUserAccount || 'PRIMARY'}` : fallbackScopeKey;
 
     // Connected JustMarkets MT5 session: map real broker positions
     const rawPositions = Array.isArray(posData?.positions)
@@ -218,10 +308,29 @@ export async function GET(req: Request) {
       };
     });
 
-    // Dynamic trade history mapped 100% from live MT5 broker deals
-    const recentTrades: ExecutedTrade[] = isOwnerViewingMaster
-      ? mappedApiTrades.sort((a, b) => new Date(b.closeTime).getTime() - new Date(a.closeTime).getTime())
-      : [];
+    // Dynamic trade history mapped 100% from live MT5 broker deals (monotonically merged by ticket to prevent cache-window flicker)
+    let recentTrades: ExecutedTrade[] = [];
+    if (isOwnerViewingMaster) {
+      const acctHistoryKey = connectedBrokerLogin || cleanUserAccount || 'PRIMARY';
+      const nowHistMs = Date.now();
+      let mergedEntry = mergedTradesByAccount.get(acctHistoryKey);
+      if (!mergedEntry || nowHistMs - mergedEntry.ts > 300_000) {
+        mergedEntry = { ts: nowHistMs, byTicket: new Map<number, ExecutedTrade>() };
+      }
+      for (const tr of mappedApiTrades) {
+        if (tr.ticket > 0) {
+          mergedEntry.byTicket.set(tr.ticket, tr);
+        }
+      }
+      if (mappedApiTrades.length > 0) {
+        mergedEntry.ts = nowHistMs;
+        mergedTradesByAccount.set(acctHistoryKey, mergedEntry);
+      }
+      const mergedList = mergedEntry.byTicket.size > 0
+        ? Array.from(mergedEntry.byTicket.values())
+        : mappedApiTrades;
+      recentTrades = mergedList.sort((a, b) => new Date(b.closeTime).getTime() - new Date(a.closeTime).getTime());
+    }
 
     const now = new Date();
     const todayIso = now.toISOString().slice(0, 10);
@@ -242,23 +351,40 @@ export async function GET(req: Request) {
     const monthlyProfit = Number(monthlyTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
 
     const userPositions: LivePosition[] = isOwnerViewingMaster ? openPositions : [];
-    const balance = Number(resolvedAccount?.balance ?? statusData?.account?.balance ?? 0);
-    const equity = Number(resolvedAccount?.equity ?? statusData?.account?.equity ?? balance);
-    const freeMargin = typeof resolvedAccount?.margin_free === 'number'
-      ? Number(resolvedAccount.margin_free)
-      : (typeof statusData?.account?.margin_free === 'number' ? Number(statusData.account.margin_free) : balance);
+    const balance = isOwnerViewingMaster ? Number(resolvedAccount?.balance ?? statusData?.account?.balance ?? 0) : 0;
+    const equity = isOwnerViewingMaster ? Number(resolvedAccount?.equity ?? statusData?.account?.equity ?? balance) : 0;
+    const freeMargin = isOwnerViewingMaster
+      ? (typeof resolvedAccount?.margin_free === 'number'
+          ? Number(resolvedAccount.margin_free)
+          : (typeof statusData?.account?.margin_free === 'number' ? Number(statusData.account.margin_free) : balance))
+      : null;
     const openPnl = userPositions.length > 0 ? userPositions.reduce((acc, p) => acc + p.pnl, 0) : 0;
     const totalClosedProfit = Number(recentTrades.reduce((acc, t) => acc + t.pnl, 0).toFixed(2));
     const winningTrades = recentTrades.filter(t => t.pnl > 0).length;
     const winRate = recentTrades.length > 0 ? Number(((winningTrades / recentTrades.length) * 100).toFixed(1)) : 0;
     const totalPipsBanked = Number(recentTrades.reduce((acc, t) => acc + t.pips, 0).toFixed(1));
 
-    const brokerCompany = resolvedAccount?.company
-      ? `${resolvedAccount.company} (${brokerServer})`
-      : (statusData?.account?.company ? `${statusData.account.company} (${brokerServer})` : `JustMarkets Ltd (${brokerServer})`);
-    const liveAccountNum = connectedBrokerLogin || cleanUserAccount || (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810');
+    const brokerCompany = isOwnerViewingMaster
+      ? (resolvedAccount?.company
+          ? `${resolvedAccount.company} (${brokerServer})`
+          : (statusData?.account?.company ? `${statusData.account.company} (${brokerServer})` : `JustMarkets Ltd (${brokerServer})`))
+      : 'JustMarkets MT5';
+    const liveAccountNum = isOwnerViewingMaster
+      ? (connectedBrokerLogin || cleanUserAccount || defaultAdminAccount)
+      : (cleanUserAccount || 'UNLINKED');
 
     if (!isConnected) {
+      const cachedLive = lastLiveSnapshotByScope.get(scopeKey) || (isOwnerViewingMaster ? lastLiveSnapshotByScope.get(fallbackScopeKey) : undefined);
+      if (cachedLive && Date.now() - cachedLive.ts < LIVE_SNAPSHOT_GRACE_MS) {
+        const staleSec = Math.max(1, Math.round((Date.now() - cachedLive.ts) / 1000));
+        return NextResponse.json({
+          ...cachedLive.payload,
+          connectionQuality: 'BUFFERED',
+          staleAgeSeconds: staleSec,
+          dataFreshness: `Buffered (${staleSec}s ago - smoothing transient VPS link)`,
+        });
+      }
+
       return NextResponse.json({
         status: 'DISCONNECTED',
         environment: 'JustMarkets MT5 (Disconnected)',
@@ -301,8 +427,9 @@ export async function GET(req: Request) {
       });
     }
 
-    return NextResponse.json({
+    const livePayload = {
       status: 'ONLINE',
+      connectionQuality: 'LIVE',
       environment: `JustMarkets MT5 (${brokerServer})`,
       isLiveBrokerConnection: true,
       broker: brokerCompany,
@@ -363,8 +490,27 @@ export async function GET(req: Request) {
         sessionBreakout: { signal: 'NEUTRAL', confidence: 50, reason: 'Consolidation' },
         meanReversion: { signal: 'NEUTRAL', confidence: 55, reason: 'Within normal band' }
       }
-    });
+    };
+
+    const nowSnapMs = Date.now();
+    lastLiveSnapshotByScope.set(scopeKey, { ts: nowSnapMs, payload: livePayload });
+    if (isOwnerViewingMaster) {
+      lastLiveSnapshotByScope.set(fallbackScopeKey, { ts: nowSnapMs, payload: livePayload });
+    }
+
+    return NextResponse.json(livePayload);
   } catch {
+    const cachedLive = lastLiveSnapshotByScope.get(fallbackScopeKey);
+    if (cachedLive && Date.now() - cachedLive.ts < LIVE_SNAPSHOT_GRACE_MS) {
+      const staleSec = Math.max(1, Math.round((Date.now() - cachedLive.ts) / 1000));
+      return NextResponse.json({
+        ...cachedLive.payload,
+        connectionQuality: 'BUFFERED',
+        staleAgeSeconds: staleSec,
+        dataFreshness: `Buffered (${staleSec}s ago - smoothing transient VPS link)`,
+      });
+    }
+
     return NextResponse.json({
       status: 'DISCONNECTED',
       environment: 'JustMarkets MT5 (Disconnected)',

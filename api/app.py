@@ -233,7 +233,7 @@ async def _vps_remote_heartbeat_loop():
 
             headers = {
                 "Content-Type": "application/json",
-                "User-Agent": "Velarion-VPS-Engine/1.0"
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) VelarionBridge/2.0"
             }
             internal_key = os.environ.get("VELARION_INTERNAL_API_KEY") or os.environ.get("ADMIN_MASTER_SECRET")
             if internal_key:
@@ -569,12 +569,54 @@ async def get_market_stream():
     return StreamingResponse(sse_event_stream(), media_type="text/event-stream")
 
 
+_recent_signals_cache: Dict[str, Any] = {"ts": 0.0, "rows": []}
+
+
 @app.get("/api/signals/latest")
 def get_latest_signals():
+    is_bg_live = bool(getattr(coordinator.mt5_adapter, "_background_managed", False))
+    now_ts = time.time()
+    if is_bg_live and _recent_signals_cache["rows"] and (now_ts - _recent_signals_cache["ts"]) < 5.0:
+        recent_rows = _recent_signals_cache["rows"]
+    else:
+        recent_rows = db.get_all_signals(limit=20)
+        _recent_signals_cache["ts"] = now_ts
+        _recent_signals_cache["rows"] = recent_rows
     return {
         "candidate_setups": [s.model_dump() for s in coordinator.latest_candidate_setups],
         "fused_signal": coordinator.latest_fused_signal.model_dump() if coordinator.latest_fused_signal else None,
-        "recent_signals": db.get_all_signals(limit=20)
+        "recent_signals": recent_rows
+    }
+
+
+@app.get("/api/terminal/snapshot", dependencies=[Depends(verify_internal_api_key)])
+def get_terminal_snapshot(days: int = 90, limit: int = 500):
+    """Single-roundtrip RAM-cached snapshot for the web terminal to minimize tunnel latency and VPS CPU."""
+    quote_payload = get_market_quote()
+    account_payload = get_account_info()
+    positions_payload = get_positions()
+    journal_payload = get_trades_history(days=days, limit=limit)
+    signals_payload = get_latest_signals()
+    emergency_active, emergency_reason = coordinator.risk_engine.is_emergency_stop_active()
+    mt5_trade_allowed = coordinator.mt5_adapter.is_trade_allowed() if hasattr(coordinator.mt5_adapter, "is_trade_allowed") else False
+    adapter = coordinator.get_active_adapter()
+    status_payload = {
+        "trading_mode": settings.trading_mode.value,
+        "data_mode": settings.data_mode.value,
+        "emergency_stop": emergency_active,
+        "emergency_stop_reason": emergency_reason,
+        "broker_connected": bool(adapter and adapter.is_connected()),
+        "mt5_algo_trading_allowed": mt5_trade_allowed,
+        "account": account_payload,
+        "open_positions": positions_payload.get("positions", []),
+    }
+    return {
+        "quote": quote_payload,
+        "account": account_payload,
+        "positions": positions_payload,
+        "journal": journal_payload,
+        "signals": signals_payload,
+        "status": status_payload,
     }
 
 

@@ -96,7 +96,10 @@ class TradingCoordinator:
         self._bootstrapped_day: Optional[Any] = None
         self._last_deal_sync_ts: float = 0.0
         self._last_state_record_ts: float = 0.0
+        self._last_step_ts: float = 0.0
         self._last_setup_record_map: Dict[str, float] = {}
+        self._perf_cache: Optional[Dict[str, Any]] = None
+        self._perf_cache_ts: float = 0.0
         self._governor_state_path: Path = Path("data/daily_governor_state.json")
 
         # Prime market state and risk metrics without blocking import on live MT5 IPC
@@ -333,6 +336,13 @@ class TradingCoordinator:
                 ask = quote.get("ask", 0.0) if quote else 0.0
                 if bid > 0 and ask > 0:
                     spread_pts = quote.get("spread_points", 25.0)
+                    # When LiveTraderLoop is actively stepping (<3s ago), avoid rebuilding 300-bar EMAs/ATR on HTTP reads
+                    if self.latest_market_state is not None and (time.time() - self._last_step_ts) < 3.0:
+                        self.latest_market_state.bid = bid
+                        self.latest_market_state.ask = ask
+                        self.latest_market_state.current_price = round((bid + ask) / 2.0, 2)
+                        self.latest_market_state.spread_points = spread_pts
+                        return self.latest_market_state
                     quote_time = quote.get("time")
                     tick_time = datetime.fromtimestamp(int(quote_time), tz=timezone.utc) if quote_time else datetime.now(timezone.utc)
                     tick = Tick(
@@ -567,6 +577,7 @@ class TradingCoordinator:
         
         # Persist market state snapshot throttled (every 15s or on valid signal/order) to prevent SQLite disk I/O lock
         now_ts = time.time()
+        self._last_step_ts = now_ts
         if (now_ts - getattr(self, "_last_state_record_ts", 0.0)) >= 15.0 or (self.latest_fused_signal and self.latest_fused_signal.is_valid):
             state_id = f"ST_{uuid.uuid4().hex[:10]}"
             db.record_market_state(state_id, self.latest_market_state)
@@ -724,10 +735,17 @@ class TradingCoordinator:
     def get_system_status(self) -> Dict[str, Any]:
         adapter = self.get_active_adapter()
         acc = adapter.get_account_info()
-        trades = db.get_all_trades(limit=100)
-        from data.models import TradeRecord
-        typed_trades = [TradeRecord.model_validate(t) for t in trades]
-        perf = PerformanceEngine.compute_metrics(typed_trades, initial_capital=100000.0)
+        now_ts = time.time()
+        is_bg_live = bool(getattr(self.mt5_adapter, "_background_managed", False))
+        if is_bg_live and self._perf_cache is not None and (now_ts - self._perf_cache_ts) < 10.0:
+            perf = self._perf_cache
+        else:
+            trades = db.get_all_trades(limit=100)
+            from data.models import TradeRecord
+            typed_trades = [TradeRecord.model_validate(t) for t in trades]
+            perf = PerformanceEngine.compute_metrics(typed_trades, initial_capital=100000.0)
+            self._perf_cache = perf
+            self._perf_cache_ts = now_ts
         emergency_active, emergency_reason = self.risk_engine.is_emergency_stop_active()
 
         mt5_trade_allowed = False

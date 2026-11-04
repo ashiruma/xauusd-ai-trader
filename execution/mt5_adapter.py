@@ -113,6 +113,8 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         self._deals_cache: Optional[List[Dict[str, Any]]] = None
         self._deals_cache_ts: float = 0.0
         self._deals_cache_ttl: float = 0.0 if is_mock_terminal else 15.0
+        self._deals_cache_by_days: Dict[int, Any] = {}
+        self._position_meta_cache: Dict[int, Dict[str, Optional[str]]] = {}
 
         self._candles_cache: Dict[str, Dict[str, Any]] = {}
         self._candles_cache_ttl: float = 0.0 if is_mock_terminal else 10.0
@@ -542,6 +544,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
     def invalidate_positions_cache(self) -> None:
         self._positions_cache_ts = 0.0
         self._deals_cache_ts = 0.0
+        self._deals_cache_by_days.clear()
 
     def submit_order(self, order: Order) -> Order:
         if not self.is_connected():
@@ -661,24 +664,39 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
     def _hydrate_positions(self, raw_positions: Any) -> List[Position]:
         buy_type = getattr(mt5, "ORDER_TYPE_BUY", 0)
         positions: List[Position] = []
+        active_tickets = set()
         for p in raw_positions:
+            active_tickets.add(p.ticket)
             side = OrderSide.BUY if p.type == buy_type else OrderSide.SELL
-            strategy_id = p.comment.split("|")[0] if ("|" in (p.comment or "")) else None
-            signal_id = p.comment.split("|")[1] if ("|" in (p.comment or "") and len(p.comment.split("|")) > 1) else None
+            cached_meta = self._position_meta_cache.get(p.ticket)
+            if cached_meta is not None:
+                strategy_id = cached_meta.get("strategy_id")
+                signal_id = cached_meta.get("signal_id")
+                entry_rationale = cached_meta.get("entry_rationale") or "Entry rationale unavailable"
+            else:
+                strategy_id = p.comment.split("|")[0] if ("|" in (p.comment or "")) else None
+                signal_id = p.comment.split("|")[1] if ("|" in (p.comment or "") and len(p.comment.split("|")) > 1) else None
 
-            order_rec = db.get_order_by_ticket(p.ticket)
-            entry_rationale = None
-            if order_rec and order_rec.get("entry_rationale"):
-                entry_rationale = order_rec["entry_rationale"]
-                if not signal_id and order_rec.get("signal_id"):
-                    signal_id = order_rec["signal_id"]
-                if not strategy_id and order_rec.get("strategy_id"):
-                    strategy_id = order_rec["strategy_id"]
-            elif signal_id:
-                entry_rationale = db.get_recorded_entry_rationale(signal_id)
+                order_rec = db.get_order_by_ticket(p.ticket)
+                entry_rationale = None
+                if order_rec and order_rec.get("entry_rationale"):
+                    entry_rationale = order_rec["entry_rationale"]
+                    if not signal_id and order_rec.get("signal_id"):
+                        signal_id = order_rec["signal_id"]
+                    if not strategy_id and order_rec.get("strategy_id"):
+                        strategy_id = order_rec["strategy_id"]
+                elif signal_id:
+                    entry_rationale = db.get_recorded_entry_rationale(signal_id)
 
-            if not entry_rationale:
-                entry_rationale = "Entry rationale unavailable"
+                if not entry_rationale:
+                    entry_rationale = "Entry rationale unavailable"
+
+                if not _is_mock_mt5():
+                    self._position_meta_cache[p.ticket] = {
+                        "strategy_id": strategy_id,
+                        "signal_id": signal_id,
+                        "entry_rationale": entry_rationale,
+                    }
 
             positions.append(Position(
                 ticket=p.ticket,
@@ -696,6 +714,10 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                 strategy_id=strategy_id,
                 entry_rationale=entry_rationale
             ))
+        if len(self._position_meta_cache) > len(active_tickets):
+            for stale_t in list(self._position_meta_cache.keys()):
+                if stale_t not in active_tickets:
+                    self._position_meta_cache.pop(stale_t, None)
         return positions
 
     def get_open_positions(self) -> List[Position]:
@@ -830,15 +852,19 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
     def get_closed_deals(self, days: int = 14) -> List[Dict[str, Any]]:
         """Retrieve real closed trades from broker history deals, pairing entry and exit deals."""
         now_ts = time.time()
-        if self._deals_cache_ttl > 0 and (now_ts - self._deals_cache_ts) < self._deals_cache_ttl and self._deals_cache is not None:
-            return list(self._deals_cache)
+        query_days = min(max(1, days), 180) if days > 0 else 14
+        effective_ttl = 0.0 if self._deals_cache_ttl <= 0 else (3.0 if query_days <= 2 else self._deals_cache_ttl)
+        cached_entry = self._deals_cache_by_days.get(query_days)
+        if effective_ttl > 0 and cached_entry is not None and (now_ts - cached_entry[0]) < effective_ttl:
+            return list(cached_entry[1])
 
         if not self.is_connected() or not MT5_AVAILABLE:
+            if cached_entry is not None:
+                return list(cached_entry[1])
             return list(self._deals_cache) if self._deals_cache else []
 
         def _fetch_deals():
             now = datetime.now()
-            query_days = min(max(1, days), 30) if days > 0 else 7
             date_from = now - timedelta(days=query_days)
             date_to = now + timedelta(days=1)
             return mt5.history_deals_get(date_from, date_to)
@@ -846,8 +872,10 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         try:
             deals = run_on_mt5_thread(_fetch_deals, timeout=1.8)
             if deals is None or len(deals) == 0:
-                self._deals_cache = []
-                self._deals_cache_ts = now_ts
+                self._deals_cache_by_days[query_days] = (now_ts, [])
+                if query_days >= 14:
+                    self._deals_cache = []
+                    self._deals_cache_ts = now_ts
                 return []
 
             positions_map: Dict[int, List[Any]] = {}
@@ -902,11 +930,16 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                     })
 
             closed_trades.sort(key=lambda t: t.get("exit_time", ""), reverse=True)
-            self._deals_cache = closed_trades
-            self._deals_cache_ts = time.time()
+            done_ts = time.time()
+            self._deals_cache_by_days[query_days] = (done_ts, closed_trades)
+            if query_days >= 14 or self._deals_cache is None:
+                self._deals_cache = closed_trades
+                self._deals_cache_ts = done_ts
             return list(closed_trades)
         except Exception as e:
             logger.error(f"Error fetching closed deals: {e}")
+            if cached_entry is not None:
+                return list(cached_entry[1])
             return list(self._deals_cache) if self._deals_cache else []
 
     def get_candles(self, timeframe_str: str = "M15", count: int = 100) -> List[Candle]:

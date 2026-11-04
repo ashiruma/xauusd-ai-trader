@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import useAccountStatus, {
   type AccountStatusResponse,
   type ConnectionStatus,
@@ -27,6 +27,7 @@ export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAcc
   } = useAccountStatus(variant === 'card');
   const [badgeStatus, setBadgeStatus] = useState<ConnectionStatus>('connected');
   const [brokerSymbol, setBrokerSymbol] = useState<string>('XAUUSD.m');
+  const consecutiveMissesRef = useRef<number>(0);
 
   useEffect(() => {
     if (variant === 'card') return;
@@ -55,12 +56,30 @@ export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAcc
         }
         if (!isConnected && heartbeatRes && heartbeatRes.ok) {
           const data = await heartbeatRes.json();
-          isConnected = Boolean(data.is_online && data.heartbeat?.mt5_connected);
+          const hbAge = typeof data.seconds_since_last_seen === 'number' ? data.seconds_since_last_seen : 999;
+          isConnected = Boolean(data.is_online && data.heartbeat?.mt5_connected && hbAge <= 60);
         }
 
-        if (active) setBadgeStatus(isConnected ? 'connected' : 'disconnected');
+        if (active) {
+          if (isConnected) {
+            consecutiveMissesRef.current = 0;
+            setBadgeStatus('connected');
+          } else {
+            consecutiveMissesRef.current += 1;
+            if (consecutiveMissesRef.current <= 2) {
+              setBadgeStatus('connected');
+            } else if (consecutiveMissesRef.current <= 5) {
+              setBadgeStatus('reconnecting');
+            } else {
+              setBadgeStatus('disconnected');
+            }
+          }
+        }
       } catch {
-        if (active) setBadgeStatus('reconnecting');
+        consecutiveMissesRef.current += 1;
+        if (active && consecutiveMissesRef.current > 2) {
+          setBadgeStatus('reconnecting');
+        }
       } finally {
         if (active) timeout = window.setTimeout(checkConnection, 8000);
       }

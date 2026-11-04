@@ -156,7 +156,12 @@ export default function TradingViewTerminal({
   const computedTotalPnl = closedTrades.length > 0
     ? Number(closedTrades.reduce((acc, t) => acc + (t.pnl || 0), 0).toFixed(2))
     : realizedPnl;
-  const combinedNetPnl = Number((floatingPnl + computedTotalPnl).toFixed(2));
+  const todaySessionNetPnl = Number((dailyPnl + floatingPnl).toFixed(2));
+
+  // Connection hysteresis & snapshot preservation across transient VPS blips
+  const consecutiveFailuresRef = useRef<number>(0);
+  const hasLoadedLiveSnapshotRef = useRef<boolean>(false);
+  const isSyncInFlightRef = useRef<boolean>(false);
 
   // Chart Container Ref
   const chartBoxRef = useRef<HTMLDivElement>(null);
@@ -251,8 +256,10 @@ export default function TradingViewTerminal({
     }
   }, []);
 
-  // Synchronize Live Broker State & AI Quant Intelligence
-  const syncLiveState = useCallback(async () => {
+  // Synchronize Live Broker State & AI Quant Intelligence (non-overlapping with transient blip hysteresis)
+  const syncLiveState = useCallback(async (): Promise<boolean> => {
+    if (isSyncInFlightRef.current) return true;
+    isSyncInFlightRef.current = true;
     try {
       let storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
       const hasExplicitTunnelParam =
@@ -299,9 +306,19 @@ export default function TradingViewTerminal({
           data.is_connected ||
           data.status === 'CONNECTED'
         );
-        setIsBridgeConnected(connected);
-        if (!connected && storedTunnel && storedTunnel !== 'https://api.velarion.co.ke' && !hasExplicitTunnelParam) {
-          clearClientTunnelCache();
+
+        if (connected) {
+          consecutiveFailuresRef.current = 0;
+          hasLoadedLiveSnapshotRef.current = true;
+          setIsBridgeConnected(true);
+        } else {
+          consecutiveFailuresRef.current += 1;
+          if (!hasLoadedLiveSnapshotRef.current || consecutiveFailuresRef.current >= 5) {
+            setIsBridgeConnected(false);
+          }
+          if (storedTunnel && storedTunnel !== 'https://api.velarion.co.ke' && !hasExplicitTunnelParam) {
+            clearClientTunnelCache();
+          }
         }
 
         if (data.accountNumber) {
@@ -309,14 +326,17 @@ export default function TradingViewTerminal({
         } else {
           setLiveAccountNumber(defaultAdmin);
         }
-        if (data.broker) {
-          setBrokerGatewayName(data.broker);
-        }
-        if (data.server) {
-          setBrokerServer(data.server);
+        if (connected || !hasLoadedLiveSnapshotRef.current) {
+          if (data.broker) {
+            setBrokerGatewayName(data.broker);
+          }
+          if (data.server) {
+            setBrokerServer(data.server);
+          }
         }
 
-        if (data.account) {
+        // Preserve verified ledger balance/equity across momentary VPS blips so figures never flash $0.00
+        if (data.account && (connected || !hasLoadedLiveSnapshotRef.current)) {
           setBalance(Number(data.account.balance || 0));
           setEquity(Number(data.account.equity || data.account.balance || 0));
           if (typeof data.account.freeMargin === 'number') {
@@ -336,7 +356,7 @@ export default function TradingViewTerminal({
           setMonthlyTradesCount(Number(data.account.monthlyTradesCount || 0));
         }
 
-        if (data.quote) {
+        if (data.quote && (connected || !hasLoadedLiveSnapshotRef.current)) {
           setBidPrice(Number(data.quote.bid || 0));
           setAskPrice(Number(data.quote.ask || 0));
           setSpreadPips(Number(data.quote.spreadPips || 0));
@@ -347,15 +367,46 @@ export default function TradingViewTerminal({
 
         if (data.aiSignals) {
           setFusedSignal(data.aiSignals.fusedSignal ?? null);
-          if (Array.isArray(data.aiSignals.candidateSetups)) {
-            setCandidateSetups(data.aiSignals.candidateSetups);
+          const liveSetups = Array.isArray(data.aiSignals.candidateSetups) ? data.aiSignals.candidateSetups : [];
+          if (liveSetups.length > 0) {
+            setCandidateSetups(liveSetups);
+          } else if (Array.isArray(data.aiSignals.recentSignals) && data.aiSignals.recentSignals.length > 0) {
+            const derivedSetups: CandidateSetup[] = data.aiSignals.recentSignals
+              .filter((s: Record<string, unknown>) => (s.side === 'BUY' || s.side === 'SELL') && Number(s.entry || 0) > 0)
+              .slice(0, 15)
+              .map((s: Record<string, unknown>) => {
+                let parsedReason = 'Institutional confluence setup';
+                if (Array.isArray(s.reasons) && s.reasons.length > 0) {
+                  parsedReason = s.reasons.join(' ');
+                } else if (typeof s.reasons_json === 'string' && s.reasons_json.trim()) {
+                  try {
+                    const arr = JSON.parse(s.reasons_json);
+                    if (Array.isArray(arr) && arr.length > 0) parsedReason = arr.join(' ');
+                  } catch {
+                    parsedReason = s.reasons_json;
+                  }
+                }
+                return {
+                  strategy_id: String(s.strategy_id || 'XAU_CONFLUENCE'),
+                  symbol: String(s.symbol || 'XAUUSD.m'),
+                  side: String(s.side),
+                  entry: Number(s.entry || 0),
+                  stop_loss: Number(s.stop_loss || 0),
+                  take_profit: Number(s.take_profit || 0),
+                  risk_reward: Number(s.risk_reward || 2.0),
+                  reason: parsedReason,
+                  timestamp: String(s.timestamp || ''),
+                };
+              });
+            if (derivedSetups.length > 0) {
+              setCandidateSetups(derivedSetups);
+            }
           }
-        } else if (!connected) {
+        } else if (!connected && consecutiveFailuresRef.current >= 5) {
           setFusedSignal(null);
-          setCandidateSetups([]);
         }
 
-        if (data.fleetStatus) {
+        if (data.fleetStatus && (connected || !hasLoadedLiveSnapshotRef.current)) {
           if (typeof data.fleetStatus.algoTradingAllowed === 'boolean') {
             setIsMt5AlgoAllowed(data.fleetStatus.algoTradingAllowed);
           }
@@ -364,7 +415,7 @@ export default function TradingViewTerminal({
           }
         }
 
-        if (Array.isArray(data.positions)) {
+        if (Array.isArray(data.positions) && (connected || !hasLoadedLiveSnapshotRef.current)) {
           const mapped: PositionItem[] = data.positions.map((p: Record<string, unknown>) => ({
             ticket: Number(p.ticket || 0),
             symbol: String(p.symbol || 'XAUUSD.m'),
@@ -398,19 +449,59 @@ export default function TradingViewTerminal({
           setClosedTrades(mappedTrades);
         }
 
-        setLastSyncTime(new Date().toISOString().slice(11, 19));
+        if (connected) {
+          setLastSyncTime(new Date().toISOString().slice(11, 19));
+        }
+        return connected;
       } else {
-        setIsBridgeConnected(false);
+        consecutiveFailuresRef.current += 1;
+        if (!hasLoadedLiveSnapshotRef.current || consecutiveFailuresRef.current >= 5) {
+          setIsBridgeConnected(false);
+        }
+        return false;
       }
     } catch {
-      setIsBridgeConnected(false);
+      consecutiveFailuresRef.current += 1;
+      if (!hasLoadedLiveSnapshotRef.current || consecutiveFailuresRef.current >= 5) {
+        setIsBridgeConnected(false);
+      }
+      return false;
+    } finally {
+      isSyncInFlightRef.current = false;
     }
   }, [defaultAdmin]);
 
   useEffect(() => {
-    syncLiveState();
-    const interval = setInterval(syncLiveState, 2500);
-    return () => clearInterval(interval);
+    let active = true;
+    let timerId: number | undefined;
+
+    const runPoll = async () => {
+      if (!active) return;
+      const ok = await syncLiveState();
+      if (!active) return;
+      const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      const nextDelay = isHidden ? 12000 : ok ? 3500 : 5000;
+      timerId = window.setTimeout(runPoll, nextDelay);
+    };
+
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && active) {
+        if (timerId !== undefined) window.clearTimeout(timerId);
+        void runPoll();
+      }
+    };
+
+    void runPoll();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    return () => {
+      active = false;
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
   }, [syncLiveState]);
 
   // Handle Immediate Position Close
@@ -993,7 +1084,7 @@ export default function TradingViewTerminal({
             </div>
           </div>
 
-          {/* Total P&L */}
+          {/* Session P&L */}
           <div className={styles.summaryItem}>
             <div className={styles.summaryIcon} aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1002,14 +1093,14 @@ export default function TradingViewTerminal({
               </svg>
             </div>
             <div className={styles.summaryTextStack}>
-              <span className={styles.summaryLabel}>Total Session P&amp;L</span>
-              <span className={`${styles.summaryVal} ${getSignedColorClass(combinedNetPnl)}`}>
-                {formatSignedUsd(combinedNetPnl)}
+              <span className={styles.summaryLabel}>Today&apos;s Session P&amp;L</span>
+              <span className={`${styles.summaryVal} ${getSignedColorClass(todaySessionNetPnl)}`}>
+                {formatSignedUsd(todaySessionNetPnl)}
               </span>
             </div>
           </div>
 
-          {/* Available Margin */}
+          {/* Free Margin */}
           <div className={styles.summaryItem}>
             <div className={styles.summaryIcon} aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1017,7 +1108,7 @@ export default function TradingViewTerminal({
               </svg>
             </div>
             <div className={styles.summaryTextStack}>
-              <span className={styles.summaryLabel}>Available Margin</span>
+              <span className={styles.summaryLabel}>Free Margin</span>
               <span className={styles.summaryVal}>{availableMarginDisplay}</span>
             </div>
           </div>
@@ -1048,16 +1139,27 @@ export default function TradingViewTerminal({
           >
             <span>Inspect Blotter</span>
           </button>
-          <a
-            href="https://one.justmarkets.link/a/tohstb0d83"
-            target="_blank"
-            rel="noopener noreferrer sponsored"
-            className={`${styles.toolbarActionBtn} ${styles.toolbarActionPrimary}`}
-            title="Manage orders or open discretionary trades in JustMarkets MT5"
-          >
-            <span>Open MT5 Desk</span>
-            <span aria-hidden="true">&rarr;</span>
-          </a>
+          {isPrimaryHostedWorker ? (
+            <a
+              href="/control"
+              className={`${styles.toolbarActionBtn} ${styles.toolbarActionPrimary}`}
+              title="Open Velarion Live MT5 Control Desk"
+            >
+              <span>Control Desk</span>
+              <span aria-hidden="true">&rarr;</span>
+            </a>
+          ) : (
+            <a
+              href="https://one.justmarkets.link/a/tohstb0d83"
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              className={`${styles.toolbarActionBtn} ${styles.toolbarActionPrimary}`}
+              title="Manage orders or open discretionary trades in JustMarkets MT5"
+            >
+              <span>Open MT5 Desk</span>
+              <span aria-hidden="true">&rarr;</span>
+            </a>
+          )}
         </div>
       </section>
 

@@ -817,6 +817,20 @@
   color: var(--term-text-primary);
 }
 
+.summaryVal.textPositive,
+.metricSecondaryValue.textPositive,
+.periodDualVal.textPositive,
+.totalMetricFigure.textPositive {
+  color: var(--term-positive);
+}
+
+.summaryVal.textNegative,
+.metricSecondaryValue.textNegative,
+.periodDualVal.textNegative,
+.totalMetricFigure.textNegative {
+  color: var(--term-negative);
+}
+
 .summaryActionsGroup {
   display: flex;
   align-items: center;
