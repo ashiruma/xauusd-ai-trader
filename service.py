@@ -963,13 +963,31 @@ class TradingCoordinator:
 
         surplus = round(current_balance - yest_bal, 2)
 
+        # Dynamic concurrency based on account health:
+        # Micro accounts (< $100) enforce strict single-position discipline.
+        # Healthy accounts ($100+) allow 2 to 5 concurrent trades to maximize risk/reward.
+        tier_params = settings.risk.get_tier_parameters(current_balance)
+        max_concurrent = min(
+            settings.risk.max_open_positions,
+            tier_params.get("max_concurrent_positions", 1 if current_balance < 100.0 else 3)
+        )
+
         # Phase 1: Recovery or flat start of day (surplus < $1.00 above yesterday's closing balance)
         if surplus < 1.00:
-            if current_balance < yest_bal and open_positions_count >= 1:
+            if current_balance < yest_bal:
+                recovery_limit = 1 if current_balance < 100.0 else min(2, max_concurrent)
+                if open_positions_count >= recovery_limit:
+                    reason_msg = (
+                        f"Recovery single-position discipline active (balance ${current_balance:.2f} < $100 recovering toward yesterday's ${yest_bal:.2f})."
+                        if current_balance < 100.0 else
+                        f"Recovery discipline active (balance ${current_balance:.2f} recovering toward yesterday's ${yest_bal:.2f}; {open_positions_count}/{recovery_limit} positions)."
+                    )
+                    return False, 0.0, reason_msg
+            elif open_positions_count >= max_concurrent:
                 return (
                     False,
                     0.0,
-                    f"Recovery single-position discipline active (balance ${current_balance:.2f} recovering toward yesterday's ${yest_bal:.2f}).",
+                    f"Max concurrent trades reached ({open_positions_count}/{max_concurrent}) for balance ${current_balance:.2f}.",
                 )
             return True, 1200.0, "ELIGIBLE_RECOVERY_OR_INITIAL"
 
@@ -983,12 +1001,19 @@ class TradingCoordinator:
             )
             return False, 0.0, self._green_day_lock_reason
 
-        # Never stack concurrent positions once protecting a green surplus above yesterday
-        if open_positions_count >= 1:
+        # Multi-trade concurrency based on account health tier
+        if current_balance < 100.0 and open_positions_count >= 1:
             return (
                 False,
                 0.0,
-                f"Protecting green surplus (+${surplus:.2f} above yesterday ${yest_bal:.2f}) while 1 position is open.",
+                f"Protecting green surplus (+${surplus:.2f} above yesterday ${yest_bal:.2f}) with single-position discipline.",
+            )
+
+        if open_positions_count >= max_concurrent:
+            return (
+                False,
+                0.0,
+                f"Max concurrent trades reached ({open_positions_count}/{max_concurrent}) for balance ${current_balance:.2f}.",
             )
 
         # Reserve at least 40% of surplus (minimum $0.50) strictly above yesterday's closing balance

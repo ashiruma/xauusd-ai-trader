@@ -105,6 +105,7 @@ class RiskConfig(BaseModel):
             return {
                 "tier": "MICRO",
                 "label": "Micro Capital Preservation Tier ($10 - $100)",
+                "max_concurrent_positions": 1,
                 "min_rr": 1.5,
                 "target_rr_range": "1.8:1 to 2.5:1",
                 "target_pips": "20 - 50 pips ($2.00 - $5.00)",
@@ -117,10 +118,28 @@ class RiskConfig(BaseModel):
                 "runner_enabled": False,
                 "expected_pnl_range": "Target 1.8:1 to 2.5:1 R:R (capital preservation, no profit guarantee)"
             }
-        elif equity < 500.0:
+        elif equity < 250.0:
             return {
                 "tier": "GROWTH",
-                "label": "Growth Tier ($100 - $500)",
+                "label": "Growth Tier ($100 - $250)",
+                "max_concurrent_positions": 3,
+                "min_rr": 1.8,
+                "target_rr_range": "2.0:1 to 2.8:1",
+                "target_pips": "50 - 100 pips ($5.00 - $10.00)",
+                "max_risk_pct": 2.0,
+                "hard_risk_cap_pct": 3.0,
+                "be_trigger_points": 140.0,
+                "be_lock_points": 30.0,
+                "trailing_trigger_points": 200.0,
+                "trailing_distance_points": 90.0,
+                "runner_enabled": False,
+                "expected_pnl_range": "Target 2.0:1 to 2.8:1 R:R (no profit guarantee)"
+            }
+        elif equity < 500.0:
+            return {
+                "tier": "GROWTH_EXPANDED",
+                "label": "Expanded Growth Tier ($250 - $500)",
+                "max_concurrent_positions": 4,
                 "min_rr": 1.8,
                 "target_rr_range": "2.0:1 to 2.8:1",
                 "target_pips": "50 - 100 pips ($5.00 - $10.00)",
@@ -137,6 +156,7 @@ class RiskConfig(BaseModel):
             return {
                 "tier": "STANDARD",
                 "label": "Standard Swing Tier ($500 - $1,000)",
+                "max_concurrent_positions": 5,
                 "min_rr": 2.0,
                 "target_rr_range": "2.0:1 to 3.0:1",
                 "target_pips": "80 - 150 pips ($8.00 - $15.00)",
@@ -153,6 +173,7 @@ class RiskConfig(BaseModel):
             return {
                 "tier": "INSTITUTIONAL",
                 "label": "Institutional Tier ($1,000+)",
+                "max_concurrent_positions": 5,
                 "min_rr": 2.5,
                 "target_rr_range": "2.5:1 to 4.0:1",
                 "target_pips": "150 - 200+ pips ($15.00 - $20.00+ expansion)",

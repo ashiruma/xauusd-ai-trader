@@ -174,7 +174,10 @@ class LegacyRiskEngine:
                 return reject("REJECT_DUPLICATE_SIGNAL", f"Duplicate signal within lockout window ({time_since:.0f}s < {settings.risk.duplicate_signal_window_seconds}s)")
 
         # 6. Max Open Positions
-        max_positions = OCT19_MAX_OPEN_POSITIONS or settings.risk.max_open_positions
+        tier_params = settings.risk.get_tier_parameters(account_equity)
+        tier_max = tier_params.get("max_concurrent_positions")
+        max_positions = OCT19_MAX_OPEN_POSITIONS or tier_max or settings.risk.max_open_positions
+        max_positions = min(settings.risk.max_open_positions, max_positions)
         if open_positions_count >= max_positions:
             return reject("REJECT_MAX_POSITIONS", f"Open positions ({open_positions_count}) reached maximum allowed ({max_positions})")
 

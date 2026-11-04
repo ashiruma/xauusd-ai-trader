@@ -31,9 +31,21 @@ def test_below_yesterday_does_not_lock_and_allows_recovery(coord):
 
 
 def test_below_yesterday_caps_recovery_to_one_position(coord):
-    ok, _, reason = coord.evaluate_yesterday_balance_guard(131.26, 131.40, 1, 26.0, NOW)
+    coord.yesterday_closing_balance = 95.0
+    ok, _, reason = coord.evaluate_yesterday_balance_guard(85.00, 85.00, 1, 26.0, NOW)
     assert ok is False
     assert "single-position" in reason
+
+
+def test_healthy_account_allows_multiple_concurrent_positions(coord):
+    # Accounts healthy enough (>= $100) allow concurrent scaling (up to 2 in recovery, 3 in growth tier)
+    ok, max_pts, _ = coord.evaluate_yesterday_balance_guard(131.26, 131.26, 1, 26.0, NOW)
+    assert ok is True
+    assert max_pts == 1200.0
+
+    ok_cap, _, reason = coord.evaluate_yesterday_balance_guard(131.26, 131.26, 2, 26.0, NOW)
+    assert ok_cap is False
+    assert "Recovery discipline active" in reason
 
 
 def test_small_surplus_locks_green_day_so_stop_cannot_breach_yesterday(coord):

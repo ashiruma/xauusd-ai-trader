@@ -195,8 +195,10 @@ class RiskEngine:
                     )
 
         # 6. Max Open Positions
-        if open_positions_count >= settings.risk.max_open_positions:
-            return reject("REJECT_MAX_POSITIONS", f"Open positions ({open_positions_count}) reached maximum allowed ({settings.risk.max_open_positions})")
+        tier_params = settings.risk.get_tier_parameters(account_equity)
+        max_positions = min(settings.risk.max_open_positions, tier_params.get("max_concurrent_positions", settings.risk.max_open_positions))
+        if open_positions_count >= max_positions:
+            return reject("REJECT_MAX_POSITIONS", f"Open positions ({open_positions_count}) reached maximum allowed ({max_positions})")
 
         # 7. Max Daily Loss Limit
         daily_loss_pct = 0.0
