@@ -333,7 +333,7 @@ export default async function TerminalPage() {
         </header>
 
         {/* Primary Full-Scale TradingView Terminal Component */}
-        <TradingViewTerminal accountId={accountId} />
+        <TradingViewTerminal accountId={accountId} isOwner={isOwner} />
       </div>
     </div>
   );

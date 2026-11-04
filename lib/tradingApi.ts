@@ -46,6 +46,8 @@ export function updateActiveTunnelUrl(newUrl: string) {
 }
 
 export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any } | null): string | null {
+  const isVercelProd = process.env.VERCEL === '1';
+
   // 1. Authoritative: Live VPS heartbeat reporting an online tunnel takes highest precedence
   const hbStatus = getVpsHeartbeatStatus();
   if (hbStatus.is_online && hbStatus.heartbeat?.tunnel_url && isUsableTunnelUrl(hbStatus.heartbeat.tunnel_url)) {
@@ -56,7 +58,10 @@ export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any
 
   // 2. Check dynamic runtime tunnel registered by bridge API (/api/bridge/register)
   if (globalThis.__velarion_active_tunnel_url && isUsableTunnelUrl(globalThis.__velarion_active_tunnel_url)) {
-    return globalThis.__velarion_active_tunnel_url;
+    const activeMem = globalThis.__velarion_active_tunnel_url.trim().replace(/\/$/, '');
+    if (!isVercelProd || !activeMem.includes('trycloudflare.com')) {
+      return activeMem;
+    }
   }
 
   // 3. Check incoming request header and cookie if passed
@@ -81,14 +86,18 @@ export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any
 
     if (headerUrl && isUsableTunnelUrl(headerUrl)) {
       const cleaned = headerUrl.trim().replace(/\/$/, '');
-      globalThis.__velarion_active_tunnel_url = cleaned;
-      return cleaned;
+      if (!isVercelProd || !cleaned.includes('trycloudflare.com')) {
+        globalThis.__velarion_active_tunnel_url = cleaned;
+        return cleaned;
+      }
     }
 
     if (cookieUrl && isUsableTunnelUrl(cookieUrl)) {
       const cleaned = cookieUrl.trim().replace(/\/$/, '');
-      globalThis.__velarion_active_tunnel_url = cleaned;
-      return cleaned;
+      if (!isVercelProd || !cleaned.includes('trycloudflare.com')) {
+        globalThis.__velarion_active_tunnel_url = cleaned;
+        return cleaned;
+      }
     }
   }
 

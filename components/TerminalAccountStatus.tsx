@@ -38,7 +38,7 @@ export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAcc
       try {
         const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
         const headers: Record<string, string> = {};
-        if (storedTunnel) {
+        if (storedTunnel && !storedTunnel.includes('trycloudflare.com')) {
           headers['x-velarion-tunnel-url'] = storedTunnel;
         }
 

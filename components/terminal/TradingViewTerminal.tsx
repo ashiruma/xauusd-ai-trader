@@ -73,6 +73,7 @@ function getSignedColorClass(value: number): string {
 const isDeadTunnelUrl = (url?: string | null): boolean => {
   if (!url || typeof url !== 'string') return true;
   const trimmed = url.trim().toLowerCase();
+  if (trimmed === 'null' || trimmed === 'undefined') return true;
   const deadFragments = [
     'tech-let-theology-bolt',
     'salvador-ecological-quarters-islamic',
@@ -85,7 +86,24 @@ const isDeadTunnelUrl = (url?: string | null): boolean => {
   return deadFragments.some(frag => trimmed.includes(frag));
 };
 
-export default function TradingViewTerminal({ accountId = '1200533810' }: { accountId?: string }) {
+const clearClientTunnelCache = () => {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem('velarion_tunnel_url');
+    } catch {}
+  }
+  if (typeof document !== 'undefined') {
+    document.cookie = 'velarion_tunnel_url=; path=/; max-age=0; SameSite=Lax';
+  }
+};
+
+export default function TradingViewTerminal({
+  accountId = '1200533810',
+  isOwner = false,
+}: {
+  accountId?: string;
+  isOwner?: boolean;
+}) {
   const [activeTab, setActiveTab] = useState<'positions' | 'history' | 'signals' | 'governor'>('positions');
   const [activeSymbol, setActiveSymbol] = useState<string>('OANDA:XAUUSD');
   const [activeInterval, setActiveInterval] = useState<string>('15');
@@ -128,6 +146,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   const [fusedSignal, setFusedSignal] = useState<FusedSignal | null>(null);
   const [candidateSetups, setCandidateSetups] = useState<CandidateSetup[]>([]);
   const [isMt5AlgoAllowed, setIsMt5AlgoAllowed] = useState<boolean>(false);
+  const [isEmergencyStop, setIsEmergencyStop] = useState<boolean>(false);
 
   const displayAccount = !liveAccountNumber ? defaultAdmin : liveAccountNumber;
   const totalTradesCount = closedTrades.length;
@@ -222,6 +241,11 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tunnelUrl: cleanTunnel }),
           }).catch(() => {});
+        } else {
+          const existing = localStorage.getItem('velarion_tunnel_url');
+          if (existing && (isDeadTunnelUrl(existing) || existing.includes('trycloudflare.com'))) {
+            clearClientTunnelCache();
+          }
         }
       } catch {}
     }
@@ -231,8 +255,13 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
   const syncLiveState = useCallback(async () => {
     try {
       let storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
-      if (storedTunnel === 'null' || storedTunnel === 'undefined' || isDeadTunnelUrl(storedTunnel)) {
-        if (typeof window !== 'undefined') localStorage.removeItem('velarion_tunnel_url');
+      const hasExplicitTunnelParam =
+        typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('tunnel');
+      if (
+        isDeadTunnelUrl(storedTunnel) ||
+        (storedTunnel && storedTunnel.includes('trycloudflare.com') && !hasExplicitTunnelParam)
+      ) {
+        clearClientTunnelCache();
         storedTunnel = null;
       }
 
@@ -242,7 +271,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
           const hbRes = await fetch('/api/bridge/heartbeat', { cache: 'no-store' });
           if (hbRes.ok) {
             const hb = await hbRes.json();
-            if (hb?.heartbeat?.tunnel_url && !isDeadTunnelUrl(hb.heartbeat.tunnel_url)) {
+            if (hb?.is_online && hb?.heartbeat?.tunnel_url && !isDeadTunnelUrl(hb.heartbeat.tunnel_url)) {
               storedTunnel = hb.heartbeat.tunnel_url.trim().replace(/\/$/, '');
               if (typeof window !== 'undefined') {
                 localStorage.setItem('velarion_tunnel_url', storedTunnel);
@@ -271,6 +300,9 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
           data.status === 'CONNECTED'
         );
         setIsBridgeConnected(connected);
+        if (!connected && storedTunnel && storedTunnel !== 'https://api.velarion.co.ke' && !hasExplicitTunnelParam) {
+          clearClientTunnelCache();
+        }
 
         if (data.accountNumber) {
           setLiveAccountNumber(data.accountNumber);
@@ -327,6 +359,9 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
           if (typeof data.fleetStatus.algoTradingAllowed === 'boolean') {
             setIsMt5AlgoAllowed(data.fleetStatus.algoTradingAllowed);
           }
+          if (typeof data.fleetStatus.emergencyStop === 'boolean') {
+            setIsEmergencyStop(data.fleetStatus.emergencyStop);
+          }
         }
 
         if (Array.isArray(data.positions)) {
@@ -363,7 +398,7 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
           setClosedTrades(mappedTrades);
         }
 
-        setLastSyncTime(new Date().toTimeString().slice(0, 8));
+        setLastSyncTime(new Date().toISOString().slice(11, 19));
       } else {
         setIsBridgeConnected(false);
       }
@@ -438,6 +473,11 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
     fusedSignal &&
     (fusedSignal.side === 'BUY' || fusedSignal.side === 'SELL')
   );
+
+  const isPrimaryHostedWorker = Boolean(
+    isOwner || (isBridgeConnected && displayAccount === liveAccountNumber)
+  );
+  const isAutoEngineArmed = Boolean(isBridgeConnected && isMt5AlgoAllowed && !isEmergencyStop);
 
   const availableMarginDisplay = freeMargin !== null
     ? `$${freeMargin.toFixed(2)}`
@@ -722,17 +762,70 @@ export default function TradingViewTerminal({ accountId = '1200533810' }: { acco
           </div>
         </article>
 
-        {/* Member execution requires isolated MT5 workers, which are not provisioned. */}
-        <article className={styles.intelCard}>
-          <div className={styles.intelCardHeader}>
-            <h2 className={styles.intelCardTitle}>Member Execution</h2>
-            <span className={`${styles.statusBadge} ${styles.badgeWarning}`}>Not available</span>
-          </div>
+        {/* Card 3: Autonomous Execution Engine (Primary Hosted Worker) or Member Execution Notice */}
+        {isPrimaryHostedWorker ? (
+          <article className={styles.intelCard}>
+            <div className={styles.intelCardHeader}>
+              <h2 className={styles.intelCardTitle}>Autonomous Execution Engine</h2>
+              <span
+                className={`${styles.statusBadge} ${
+                  isAutoEngineArmed ? styles.badgePositive : styles.badgeWarning
+                }`}
+              >
+                {isAutoEngineArmed
+                  ? 'Armed & Active'
+                  : !isBridgeConnected
+                  ? 'Gateway Offline'
+                  : isEmergencyStop
+                  ? 'Safety Pause'
+                  : 'Algo Switch Off'}
+              </span>
+            </div>
 
-          <p className={styles.mt5PermText}>
-            Orders are not routed to member accounts in this release. Each member needs a separate hosted MT5 worker linked to their verified account.
-          </p>
-        </article>
+            <div className={styles.governorSpecsList}>
+              <div className={styles.governorSpecItem}>
+                <span className={styles.governorSpecLabel}>Multi-Trade Cap</span>
+                <span className={styles.governorSpecVal}>Up to 5 Positions</span>
+              </div>
+              <div className={styles.governorSpecItem}>
+                <span className={styles.governorSpecLabel}>Daily Loss Ceiling</span>
+                <span className={styles.governorSpecVal}>5.0%</span>
+              </div>
+            </div>
+
+            <div className={styles.governorFooterRow}>
+              <span className={styles.mt5PermText}>
+                MT5 Worker:{' '}
+                <strong
+                  className={
+                    !isBridgeConnected
+                      ? styles.textMuted
+                      : isMt5AlgoAllowed
+                      ? styles.textPositive
+                      : styles.textNegative
+                  }
+                >
+                  {!isBridgeConnected
+                    ? 'Disconnected'
+                    : isMt5AlgoAllowed
+                    ? 'Algo Permitted (OCT19_PROVEN)'
+                    : 'Blocked (Press Ctrl+E)'}
+                </strong>
+              </span>
+            </div>
+          </article>
+        ) : (
+          <article className={styles.intelCard}>
+            <div className={styles.intelCardHeader}>
+              <h2 className={styles.intelCardTitle}>Member Execution</h2>
+              <span className={`${styles.statusBadge} ${styles.badgeWarning}`}>Not available</span>
+            </div>
+
+            <p className={styles.mt5PermText}>
+              Orders are not routed to member accounts in this release. Each member needs a separate hosted MT5 worker linked to their verified account.
+            </p>
+          </article>
+        )}
       </section>
 
       {actionNotice && (

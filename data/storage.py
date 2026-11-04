@@ -4,13 +4,14 @@ Provides full auditable lineage:
 TRADE -> ORDER -> RISK DECISION -> SIGNAL -> STRATEGY -> AI ANALYSIS -> MARKET STATE
 """
 
+from contextlib import contextmanager
 import json
 import logging
 import os
 import sqlite3
 import uuid
 from datetime import datetime, timezone, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 from config.settings import settings
 from data.models import (
     Candle, MarketState, CandidateSetup, AISignalDecision,
@@ -41,22 +42,34 @@ class DatabaseStorage:
     def db_path(self, val: Optional[str]) -> None:
         self._custom_db_path = val
 
-    def get_connection(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+    @contextmanager
+    def get_connection(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect(self.db_path, timeout=5.0)
         conn.row_factory = sqlite3.Row
         try:
-            conn.execute("PRAGMA busy_timeout = 10000;")
+            conn.execute("PRAGMA busy_timeout = 3000;")
         except Exception:
             pass
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def init_tables(self) -> None:
+        setup_conn: Optional[sqlite3.Connection] = None
         try:
-            with sqlite3.connect(self.db_path, timeout=30.0) as setup_conn:
-                setup_conn.execute("PRAGMA journal_mode = WAL;")
-                setup_conn.execute("PRAGMA synchronous = NORMAL;")
+            setup_conn = sqlite3.connect(self.db_path, timeout=5.0)
+            setup_conn.execute("PRAGMA journal_mode = WAL;")
+            setup_conn.execute("PRAGMA synchronous = NORMAL;")
         except Exception:
             pass
+        finally:
+            if setup_conn is not None:
+                try:
+                    setup_conn.close()
+                except Exception:
+                    pass
         with self.get_connection() as conn:
             cursor = conn.cursor()
             
@@ -545,13 +558,13 @@ class DatabaseStorage:
     def get_all_signals(self, limit: int = 50) -> List[Dict[str, Any]]:
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM signals ORDER BY timestamp DESC LIMIT ?", (limit,))
+            cursor.execute("SELECT * FROM signals ORDER BY id DESC LIMIT ?", (limit,))
             return [dict(row) for row in cursor.fetchall()]
 
     def get_recent_system_events(self, limit: int = 50) -> List[Dict[str, Any]]:
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM system_events ORDER BY timestamp DESC LIMIT ?", (limit,))
+            cursor.execute("SELECT * FROM system_events ORDER BY id DESC LIMIT ?", (limit,))
             return [dict(row) for row in cursor.fetchall()]
 
     def get_order_by_ticket(self, ticket: int) -> Optional[Dict[str, Any]]:

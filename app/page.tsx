@@ -44,6 +44,26 @@ const journey = [
   },
 ];
 
+function ArrowUpRightIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <line x1="7" y1="17" x2="17" y2="7" />
+      <polyline points="7 7 17 7 17 17" />
+    </svg>
+  );
+}
+
 export default function HomePage() {
   return (
     <div className={styles.page}>
@@ -74,7 +94,7 @@ export default function HomePage() {
                 Start Learning Free <span aria-hidden="true">&rarr;</span>
               </Link>
               <Link className={styles.heroLink} href="/terminal">
-                Trading Terminal <span aria-hidden="true">&nearr;</span>
+                Trading Terminal <ArrowUpRightIcon />
               </Link>
             </div>
           </div>
@@ -120,7 +140,7 @@ export default function HomePage() {
               <h3>A foundation<br />before a position.</h3>
               <p>30 comprehensive lessons covering institutional liquidity, fair value gaps, session timing, and asymmetrical risk management.</p>
               <span className={styles.pillarFooter}>
-                Explore the school <span aria-hidden="true">&nearr;</span>
+                Explore the school <ArrowUpRightIcon />
               </span>
             </Link>
             <Link href="/strategies" className={styles.pillar}>
@@ -131,7 +151,7 @@ export default function HomePage() {
               <h3>Rules.<br />Not guesswork.</h3>
               <p>Explore our 4 quantitative execution models: Trend Pullback, Session Breakout, Liquidity Sweep, and Mean Reversion.</p>
               <span className={styles.pillarFooter}>
-                Examine the models <span aria-hidden="true">&nearr;</span>
+                Examine the models <ArrowUpRightIcon />
               </span>
             </Link>
             <Link href="/terminal" className={styles.pillar}>
@@ -142,7 +162,7 @@ export default function HomePage() {
               <h3>Live Blotter.<br />AI Confirmation.</h3>
               <p>TradingView charting, real-time tick streaming, and Google Gemini macro decision confirmation with automatic quant fallback.</p>
               <span className={styles.pillarFooter}>
-                Open terminal <span aria-hidden="true">&nearr;</span>
+                Open terminal <ArrowUpRightIcon />
               </span>
             </Link>
           </div>

@@ -6,6 +6,18 @@ import type { LivePosition, ExecutedTrade } from '@/lib/trade-types';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+let cachedSignalsPayload: { ts: number; apiBase: string; data: any } | null = null;
+const SIGNALS_CACHE_TTL_MS = 10_000;
+
+async function safeJson<T>(res: Response | null, fallback: T): Promise<T> {
+  if (!res || !res.ok) return fallback;
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function GET(req: Request) {
   const cookieStore = await cookies();
   const session = await getServerSession();
@@ -86,26 +98,45 @@ export async function GET(req: Request) {
   const apiHeaders = getTradingApiHeaders();
 
   try {
+    const nowMs = Date.now();
+    const canReuseSignals = Boolean(
+      cachedSignalsPayload &&
+      cachedSignalsPayload.apiBase === apiBase &&
+      nowMs - cachedSignalsPayload.ts < SIGNALS_CACHE_TTL_MS
+    );
+
     const [quoteRes, accRes, posRes, journalRes, signalsRes, statusRes] = await Promise.all([
-      fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
-      fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
-      fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
-      fetch(`${apiBase}/api/trades/history?days=14&limit=50`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
-      fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
-      fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null)
+      fetch(`${apiBase}/api/market/quote`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null),
+      fetch(`${apiBase}/api/account/info`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null),
+      fetch(`${apiBase}/api/positions`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null),
+      fetch(`${apiBase}/api/trades/history?days=14&limit=50`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null),
+      canReuseSignals
+        ? Promise.resolve(null)
+        : fetch(`${apiBase}/api/signals/latest`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(2000) }).catch(() => null),
+      fetch(`${apiBase}/api/status`, { cache: 'no-store', headers: apiHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null)
     ]);
 
-    const quoteData = quoteRes && quoteRes.ok ? await quoteRes.json() : null;
-    const accData = accRes && accRes.ok ? await accRes.json() : null;
-    const posData = posRes && posRes.ok ? await posRes.json() : null;
-    const journalData = journalRes && journalRes.ok ? await journalRes.json() : [];
-    const signalsData = signalsRes && signalsRes.ok ? await signalsRes.json() : null;
-    const statusData = statusRes && statusRes.ok ? await statusRes.json() : null;
+    const [quoteData, accData, posData, journalData, freshSignalsData, statusData] = await Promise.all([
+      safeJson<any>(quoteRes, null),
+      safeJson<any>(accRes, null),
+      safeJson<any>(posRes, null),
+      safeJson<any[]>(journalRes, []),
+      canReuseSignals ? Promise.resolve(cachedSignalsPayload?.data ?? null) : safeJson<any>(signalsRes, null),
+      safeJson<any>(statusRes, null),
+    ]);
+
+    if (!canReuseSignals && freshSignalsData) {
+      cachedSignalsPayload = { ts: nowMs, apiBase, data: freshSignalsData };
+    }
+    const signalsData = freshSignalsData ?? (cachedSignalsPayload?.apiBase === apiBase ? cachedSignalsPayload.data : null);
 
     const resolvedAccount = accData?.login ? accData : (statusData?.account?.login ? statusData.account : accData || statusData?.account || null);
     const isConnected = Boolean(
       resolvedAccount?.is_connected ||
+      Boolean(resolvedAccount?.login) ||
       statusData?.broker_connected ||
+      statusData?.mt5_connected ||
+      statusData?.is_connected ||
       quoteData?.isConnected ||
       quoteData?.is_connected ||
       posData?.is_connected
@@ -123,7 +154,11 @@ export async function GET(req: Request) {
     );
 
     // Connected JustMarkets MT5 session: map real broker positions
-    const rawPositions = Array.isArray(posData?.positions) ? posData.positions : [];
+    const rawPositions = Array.isArray(posData?.positions)
+      ? posData.positions
+      : Array.isArray(statusData?.open_positions)
+      ? statusData.open_positions
+      : [];
     const openPositions: LivePosition[] = rawPositions.map((p: any) => {
       const type = (p.side || '').toUpperCase().includes('BUY') ? 'BUY' : 'SELL';
       const entryPrice = Number(p.entry_price || p.open_price || 0);

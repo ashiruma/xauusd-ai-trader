@@ -6,6 +6,7 @@ into a single deterministic FusedSignal.
 
 from datetime import datetime, timezone, timedelta
 import logging
+import time
 import uuid
 from typing import List, Optional, Dict, Any
 from config.settings import settings
@@ -35,6 +36,7 @@ class SignalFusionEngine:
             "XAU_TREND_PULLBACK": 1.10,
             "XAU_MEAN_REVERSION": 1.00
         }
+        self._last_idle_record_ts: float = 0.0
 
     def fuse(
         self,
@@ -63,7 +65,10 @@ class SignalFusionEngine:
                 expiry=now,
                 is_valid=False
             )
-            db.record_signal(sig)
+            now_mono = time.monotonic()
+            if self._last_idle_record_ts == 0.0 or (now_mono - self._last_idle_record_ts) >= 60.0:
+                db.record_signal(sig)
+                self._last_idle_record_ts = now_mono
             return sig
 
         # 2. Check for conflicting candidate setups (BUY and SELL simultaneous signals)

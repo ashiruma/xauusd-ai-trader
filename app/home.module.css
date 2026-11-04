@@ -21,7 +21,7 @@
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 28px; margin-top: 34px; }
 .primaryButton { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; padding: 16px 21px; background: #e1c47c; color: #113728; font-size: 12px; font-weight: 600; border: 1px solid #e1c47c; border-radius: 2px; transition: background .2s; }
 .primaryButton:hover { background: #f0db9f; color: #113728; }
-.heroLink { display: inline-flex; gap: 18px; font-size: 12px; padding: 12px 0; border-bottom: 1px solid #739d83; color: #f7f7f0; }
+.heroLink { display: inline-flex; align-items: center; gap: 18px; font-size: 12px; padding: 12px 0; border-bottom: 1px solid #739d83; color: #f7f7f0; }
 .heroLink:hover { color: #e1c47c; }
 .heroBottom { display: flex; align-items: flex-end; justify-content: space-between; border-top: 1px solid #ffffff2b; padding-top: 23px; font-size: 11px; line-height: 1.8; color: #e5eee7; }
 .heroBottom p span { color: #b8cebf; }

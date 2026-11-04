@@ -96,6 +96,7 @@ class TradingCoordinator:
         self._bootstrapped_day: Optional[Any] = None
         self._last_deal_sync_ts: float = 0.0
         self._last_state_record_ts: float = 0.0
+        self._last_setup_record_map: Dict[str, float] = {}
         self._governor_state_path: Path = Path("data/daily_governor_state.json")
 
         # Prime market state and risk metrics without blocking import on live MT5 IPC
@@ -577,8 +578,11 @@ class TradingCoordinator:
             setup = strat.evaluate(self.latest_market_state)
             if setup:
                 self.latest_candidate_setups.append(setup)
-                setup_id = f"SET_{uuid.uuid4().hex[:10]}"
-                db.record_candidate_setup(setup_id, setup)
+                setup_key = f"{setup.strategy_id}:{setup.side}:{round(setup.entry, 1)}"
+                if (now_ts - self._last_setup_record_map.get(setup_key, 0.0)) >= 30.0:
+                    setup_id = f"SET_{uuid.uuid4().hex[:10]}"
+                    db.record_candidate_setup(setup_id, setup)
+                    self._last_setup_record_map[setup_key] = now_ts
 
         # 3. AI Analysis (if candidate setup found)
         ai_decision = None

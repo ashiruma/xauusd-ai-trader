@@ -100,9 +100,16 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
   const syncTelemetry = useCallback(async () => {
     const t0 = performance.now();
     try {
-      const storedUrl = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
-      if (isDeadTunnelUrl(storedUrl) && typeof window !== 'undefined') {
+      let storedUrl = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
+      const hasExplicitTunnelParam =
+        typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('tunnel');
+      if (
+        typeof window !== 'undefined' &&
+        (isDeadTunnelUrl(storedUrl) || (storedUrl && storedUrl.includes('trycloudflare.com') && !hasExplicitTunnelParam))
+      ) {
         localStorage.removeItem('velarion_tunnel_url');
+        document.cookie = 'velarion_tunnel_url=; path=/; max-age=0; SameSite=Lax';
+        storedUrl = null;
       }
       const reqHeaders: Record<string, string> = {};
       if (storedUrl && !isDeadTunnelUrl(storedUrl)) {
