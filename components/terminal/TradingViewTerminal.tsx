@@ -899,7 +899,7 @@ export default function TradingViewTerminal({
                   {!isBridgeConnected
                     ? 'Disconnected'
                     : isMt5AlgoAllowed
-                    ? 'Algo Permitted (OCT19_PROVEN)'
+                    ? 'Algo Permitted'
                     : 'Blocked (Press Ctrl+E)'}
                 </strong>
               </span>
