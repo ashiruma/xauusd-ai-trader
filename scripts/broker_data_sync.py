@@ -129,9 +129,11 @@ def fetch_from_mt5(mt5, symbol: str, count: int = 5000) -> list[Candle]:
         print(f"Failed to copy rates from MT5. Error: {err}")
         return []
 
+    from data.broker_time import broker_epoch_to_utc
     candles = []
     for r in rates:
-        dt = datetime.fromtimestamp(int(r["time"]), tz=timezone.utc)
+        # MT5 bar times are broker server local time; store true UTC (DST aware)
+        dt = broker_epoch_to_utc(int(r["time"]))
         candles.append(Candle(
             symbol=symbol,
             timeframe=TimeFrame.M15,

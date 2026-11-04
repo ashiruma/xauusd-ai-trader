@@ -66,3 +66,15 @@ def test_broker_eet_timestamp_normalized_to_utc():
     a = MT5ExecutionAdapter()
     a._broker_utc_offset_sec = 7200
     assert a.broker_ts_to_utc(1793788200 + 7200) == datetime(2026, 11, 4, 10, 30, tzinfo=timezone.utc)
+
+
+def test_broker_time_is_dst_aware_across_october_change():
+    from data.broker_time import broker_naive_to_utc, broker_offset_seconds
+    # Summer (EEST, UTC+3): broker Monday 01:00 == Sunday 22:00 UTC (gold weekly open)
+    assert broker_naive_to_utc(datetime(2026, 9, 28, 1, 0)) == datetime(2026, 9, 27, 22, 0, tzinfo=timezone.utc)
+    # Winter (EET, UTC+2): broker 12:30 on 2026-11-04 == 10:30 UTC
+    assert broker_naive_to_utc(datetime(2026, 11, 4, 12, 30)) == datetime(2026, 11, 4, 10, 30, tzinfo=timezone.utc)
+    summer_epoch = datetime(2026, 9, 1, 12, 0, tzinfo=timezone.utc).timestamp()
+    winter_epoch = datetime(2026, 11, 4, 12, 0, tzinfo=timezone.utc).timestamp()
+    assert broker_offset_seconds(summer_epoch) == 10800
+    assert broker_offset_seconds(winter_epoch) == 7200

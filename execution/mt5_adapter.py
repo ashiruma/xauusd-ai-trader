@@ -131,11 +131,31 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         diff = float(broker_epoch) - time.time()
         if abs(diff) <= 5 * 3600:
             self._broker_utc_offset_sec = int(round(diff / 1800.0) * 1800)
+            self._broker_offset_calibrated = True
+        elif not getattr(self, "_broker_offset_calibrated", False):
+            # Stale tick (weekend / market closed): fall back to broker timezone rules
+            from data.broker_time import broker_offset_seconds
+            tz_off = broker_offset_seconds(float(broker_epoch))
+            if tz_off is not None:
+                self._broker_utc_offset_sec = tz_off
         return self._broker_utc_offset_sec
 
     def broker_ts_to_utc(self, broker_epoch: float) -> datetime:
-        """Convert MT5 server epoch timestamp to a timezone-aware true UTC datetime."""
-        return datetime.fromtimestamp(float(broker_epoch) - self._broker_utc_offset_sec, tz=timezone.utc)
+        """
+        Convert MT5 server epoch timestamp to a timezone-aware true UTC datetime.
+        When the live calibrated offset agrees with the broker timezone rules, the
+        per-timestamp DST-aware offset is used so history spanning a DST change
+        (e.g. deals from before 2026-10-25) is converted correctly.
+        """
+        epoch = float(broker_epoch)
+        if not _is_mock_mt5() and self._broker_utc_offset_sec != 0:
+            from data.broker_time import broker_offset_seconds
+            now_rule = broker_offset_seconds(time.time() + self._broker_utc_offset_sec)
+            if now_rule is not None and now_rule == self._broker_utc_offset_sec:
+                ts_rule = broker_offset_seconds(epoch)
+                if ts_rule is not None:
+                    return datetime.fromtimestamp(epoch - ts_rule, tz=timezone.utc)
+        return datetime.fromtimestamp(epoch - self._broker_utc_offset_sec, tz=timezone.utc)
 
     def connect(self) -> bool:
         """Initialize connection to local MetaTrader 5 terminal on the dedicated MT5 thread."""
@@ -832,7 +852,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                 stop_loss=p.sl,
                 take_profit=p.tp,
                 pnl=round(pnl, 2),
-                entry_time=datetime.fromtimestamp(p.time, tz=timezone.utc),
+                entry_time=self.broker_ts_to_utc(p.time),
                 exit_time=datetime.now(timezone.utc),
                 exit_reason=reason,
                 strategy_id=p.comment.split("|")[0] if ("|" in (p.comment or "")) else "MT5",
