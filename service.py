@@ -101,6 +101,11 @@ class TradingCoordinator:
         self._perf_cache: Optional[Dict[str, Any]] = None
         self._perf_cache_ts: float = 0.0
         self._governor_state_path: Path = Path("data/daily_governor_state.json")
+        self.yesterday_closing_balance: Optional[float] = None
+        self.actual_today_pnl: float = 0.0
+        self._green_day_locked_date: Optional[Any] = None
+        self._green_day_lock_reason: Optional[str] = None
+        self._mitigated_live_zones: List[tuple[datetime, OrderSide, float]] = []
 
         # Prime market state and risk metrics without blocking import on live MT5 IPC
         if settings.trading_mode != TradingMode.LIVE or self.mt5_adapter._connected:
@@ -173,6 +178,12 @@ class TradingCoordinator:
                     self._processed_closed_tickets.add(ticket_id)
 
             parsed_today.sort(key=lambda item: item[0])
+            raw_today_all_pnl = round(sum(float(item[1].get("pnl", 0.0)) for item in parsed_today), 2)
+            self.actual_today_pnl = raw_today_all_pnl
+            self.yesterday_closing_balance = round(max(1.0, cur_balance - raw_today_all_pnl), 2)
+            if self._green_day_locked_date is not None and self._green_day_locked_date != today_utc:
+                self._green_day_locked_date = None
+                self._green_day_lock_reason = None
             newly_synced: List[Dict[str, Any]] = []
 
             if not self._deals_bootstrapped or bootstrap:
@@ -440,9 +451,20 @@ class TradingCoordinator:
         pos_lock_enabled = getattr(settings.risk, "enable_immediate_positive_lock", True) and not self.use_oct19_core
         pos_lock_trigger = getattr(settings.risk, "positive_lock_trigger_points", 35.0)
         pos_lock_points = getattr(settings.risk, "positive_lock_points", 15.0)
+        is_live_oct19 = self.use_oct19_core and settings.trading_mode == TradingMode.LIVE
+        step2_ratchet_enabled = is_live_oct19
+        step2_trigger = 190.0
+        step2_lock = 105.0
         tier_label = "STANDARD"
 
-        if getattr(settings.risk, "enable_adaptive_tiers", False):
+        if is_live_oct19:
+            # Prevent premature +$0.25 break-even scratches from legacy .env values on live XAUUSD M15 setups
+            be_trigger = max(be_trigger, 125.0)
+            be_lock = max(be_lock, 45.0)
+            trailing_trigger = max(trailing_trigger, 240.0)
+            trailing_dist = max(trailing_dist, 95.0)
+            tier_label = "OCT19_INSTITUTIONAL"
+        elif getattr(settings.risk, "enable_adaptive_tiers", False):
             active_equity = 1000.0
             try:
                 acc_info = adapter.get_account_info()
@@ -470,8 +492,14 @@ class TradingCoordinator:
                 # 1. Break-Even check
                 if settings.risk.enable_break_even and profit_points >= be_trigger:
                     target_be = round(pos.entry_price + (be_lock * point_size), 2)
-                    if pos.stop_loss < target_be:
+                    if new_sl < target_be:
                         new_sl = target_be
+
+                # 1b. Mid-Target Profit Ratchet (+190 pts -> +105 pts locked)
+                if step2_ratchet_enabled and profit_points >= step2_trigger:
+                    target_s2 = round(pos.entry_price + (step2_lock * point_size), 2)
+                    if new_sl < target_s2:
+                        new_sl = target_s2
 
                 # 2. Trailing Stop check
                 if settings.risk.enable_trailing_stop and profit_points >= trailing_trigger:
@@ -516,6 +544,12 @@ class TradingCoordinator:
                     target_be = round(pos.entry_price - (be_lock * point_size), 2)
                     if pos.stop_loss == 0.0 or target_be < new_sl:
                         new_sl = target_be
+
+                # 1b. Mid-Target Profit Ratchet (+190 pts -> +105 pts locked)
+                if step2_ratchet_enabled and profit_points >= step2_trigger:
+                    target_s2 = round(pos.entry_price - (step2_lock * point_size), 2)
+                    if pos.stop_loss == 0.0 or target_s2 < new_sl:
+                        new_sl = target_s2
 
                 # 2. Trailing Stop check
                 if settings.risk.enable_trailing_stop and profit_points >= trailing_trigger:
@@ -620,33 +654,142 @@ class TradingCoordinator:
         order_result = None
 
         if self.use_oct19_core and self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
-            # Oct 19 proven path: risk engine gate -> submit the fused signal's own SL/TP.
-            # No multi-account governor gate and no $2.00 stop clamp (both added after Oct 19).
             acc_info = adapter.get_account_info()
-            equity = acc_info.get("equity") or 50.0
-            risk_decision = legacy_oct19.legacy_evaluate(
-                self.risk_engine,
-                signal=self.latest_fused_signal,
-                market_state=self.latest_market_state,
-                account_equity=equity,
-                open_positions_count=len(open_positions),
-                is_broker_connected=adapter.is_connected()
-            )
-            if risk_decision.approved and risk_decision.lot_size > 0:
-                order = Order(
-                    order_id=f"ORD_{uuid.uuid4().hex[:12]}",
-                    signal_id=self.latest_fused_signal.signal_id,
-                    strategy_id=self.latest_fused_signal.strategy_id,
-                    magic_number=settings.mt5.magic_number,
-                    symbol=self.latest_market_state.symbol,
-                    side=self.latest_fused_signal.side,
-                    lot_size=risk_decision.lot_size,
-                    requested_price=self.latest_fused_signal.entry,
-                    stop_loss=self.latest_fused_signal.stop_loss,
-                    take_profit=self.latest_fused_signal.take_profit,
-                    created_at=datetime.now(timezone.utc)
+            primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
+            equity = float(acc_info.get("equity") or 50.0)
+            cur_balance = float(acc_info.get("balance") or equity)
+            req_entry = self.latest_fused_signal.entry
+            raw_sl = self.latest_fused_signal.stop_loss
+            raw_tp = self.latest_fused_signal.take_profit
+            point_sz = settings.contract.point_size
+            eval_now = self.latest_market_state.timestamp if (self.latest_market_state and self.latest_market_state.timestamp) else datetime.now(timezone.utc)
+            if eval_now.tzinfo is None:
+                eval_now = eval_now.replace(tzinfo=timezone.utc)
+
+            enforce_live_shield = (settings.trading_mode == TradingMode.LIVE) or (self.yesterday_closing_balance is not None)
+            can_proceed = True
+            max_pts = 230.0
+            gate_reason = "ELIGIBLE"
+
+            if enforce_live_shield:
+                primary_session = multi_account_governor.get_or_register_account(
+                    primary_acc_id,
+                    current_balance=cur_balance,
+                    current_date=eval_now.date()
                 )
-                order_result = adapter.submit_order(order)
+                # 1. Post-stopout stabilization cooldown (15m) & post-exit breather (90s)
+                if primary_session.last_loss_exit_time is not None:
+                    loss_ts = primary_session.last_loss_exit_time
+                    if loss_ts.tzinfo is None:
+                        loss_ts = loss_ts.replace(tzinfo=timezone.utc)
+                    since_loss = (eval_now - loss_ts).total_seconds()
+                    if 0.0 <= since_loss < 900.0:
+                        can_proceed = False
+                        gate_reason = f"Post-stopout stabilization cooldown active ({int(900.0 - since_loss)}s remaining)."
+
+                if can_proceed and primary_session.last_trade_exit_time is not None:
+                    exit_ts = primary_session.last_trade_exit_time
+                    if exit_ts.tzinfo is None:
+                        exit_ts = exit_ts.replace(tzinfo=timezone.utc)
+                    since_exit = (eval_now - exit_ts).total_seconds()
+                    if 0.0 <= since_exit < 90.0:
+                        can_proceed = False
+                        gate_reason = f"Post-trade anti-whipsaw breather active ({int(90.0 - since_exit)}s remaining)."
+
+                # 2. Post-boot daily loss circuit breaker
+                if can_proceed and primary_session.starting_balance > 0:
+                    eff_loss_pct = max(settings.risk.max_daily_loss_pct, 20.0) if primary_session.starting_balance < 50.0 else settings.risk.max_daily_loss_pct
+                    cur_loss_pct = max(0.0, -primary_session.daily_realized_pnl) / primary_session.starting_balance * 100.0
+                    if cur_loss_pct >= eff_loss_pct:
+                        can_proceed = False
+                        gate_reason = f"Daily loss circuit breaker active ({cur_loss_pct:.2f}% >= {eff_loss_pct}%)."
+
+                # 3. Yesterday-Balance Capital Floor Shield (today_closing_balance > yesterday_closing_balance)
+                if can_proceed:
+                    spread_pts_now = self.latest_market_state.spread_points if self.latest_market_state else 25.0
+                    can_proceed, max_pts, gate_reason = self.evaluate_yesterday_balance_guard(
+                        current_balance=cur_balance,
+                        current_equity=equity,
+                        open_positions_count=len(open_positions),
+                        spread_points=spread_pts_now,
+                        now=eval_now,
+                        daily_profitable_trades=primary_session.daily_profitable_trades,
+                    )
+
+                # 4. Mitigated Zone Lockout ($3.00 radius for 90 minutes)
+                if can_proceed and self._is_zone_mitigated(self.latest_fused_signal.side, req_entry, eval_now):
+                    can_proceed = False
+                    gate_reason = f"Mitigated zone lockout: {self.latest_fused_signal.side.value} near {req_entry:.2f} already traded within 90m."
+
+            if can_proceed:
+                saved_daily_pnl = self.risk_engine.daily_pnl
+                try:
+                    # Never let LegacyRiskEngine lock daily profit while current balance has not cleared yesterday's close
+                    if self.yesterday_closing_balance is not None and cur_balance < (self.yesterday_closing_balance + 1.00) and saved_daily_pnl > 0:
+                        self.risk_engine.daily_pnl = min(saved_daily_pnl, max(0.0, round(cur_balance - self.yesterday_closing_balance, 2)))
+                    risk_decision = legacy_oct19.legacy_evaluate(
+                        self.risk_engine,
+                        signal=self.latest_fused_signal,
+                        market_state=self.latest_market_state,
+                        account_equity=equity,
+                        open_positions_count=len(open_positions),
+                        is_broker_connected=adapter.is_connected()
+                    )
+                finally:
+                    self.risk_engine.daily_pnl = saved_daily_pnl
+
+                if risk_decision.approved and risk_decision.lot_size > 0:
+                    exec_lot = risk_decision.lot_size
+                    if enforce_live_shield:
+                        # If compounding above yesterday on >min_lot, tighten lot_size if needed so floor holds
+                        if self.yesterday_closing_balance is not None and (cur_balance - self.yesterday_closing_balance) >= 1.00 and exec_lot > settings.contract.min_lot:
+                            surplus_now = round(cur_balance - self.yesterday_closing_balance, 2)
+                            prot_floor = max(0.50, round(surplus_now * 0.40, 2))
+                            avail_risk = round(surplus_now - prot_floor, 2)
+                            spread_pts_now = self.latest_market_state.spread_points if self.latest_market_state else 25.0
+                            per_pt_lot = exec_lot * settings.contract.contract_size * point_sz
+                            fric_lot = round(((max(spread_pts_now, 20.0) + 2.0) * per_pt_lot) + (exec_lot * 6.0), 2)
+                            pts_at_lot = round((avail_risk - fric_lot) / max(per_pt_lot, 0.0001), 1)
+                            if pts_at_lot < 125.0:
+                                exec_lot = settings.contract.min_lot
+                            else:
+                                max_pts = min(max_pts, pts_at_lot)
+
+                        if self.latest_fused_signal.side == OrderSide.BUY:
+                            min_sl = round(req_entry - (max_pts * point_sz), 2)
+                            max_valid_sl = round(req_entry - (20.0 * point_sz), 2)
+                            effective_sl = min(max(raw_sl, min_sl), max_valid_sl) if raw_sl > 0 else min_sl
+                            sl_dist = abs(req_entry - effective_sl)
+                            effective_tp = max(raw_tp, round(req_entry + (sl_dist * 2.0), 2))
+                        else:
+                            max_sl = round(req_entry + (max_pts * point_sz), 2)
+                            min_valid_sl = round(req_entry + (20.0 * point_sz), 2)
+                            effective_sl = max(min(raw_sl, max_sl), min_valid_sl) if raw_sl > 0 else max_sl
+                            sl_dist = abs(req_entry - effective_sl)
+                            effective_tp = min(raw_tp, round(req_entry - (sl_dist * 2.0), 2))
+                    else:
+                        effective_sl = raw_sl
+                        effective_tp = raw_tp
+
+                    order = Order(
+                        order_id=f"ORD_{uuid.uuid4().hex[:12]}",
+                        signal_id=self.latest_fused_signal.signal_id,
+                        strategy_id=self.latest_fused_signal.strategy_id,
+                        magic_number=settings.mt5.magic_number,
+                        symbol=self.latest_market_state.symbol,
+                        side=self.latest_fused_signal.side,
+                        lot_size=exec_lot,
+                        requested_price=req_entry,
+                        stop_loss=effective_sl,
+                        take_profit=effective_tp,
+                        created_at=datetime.now(timezone.utc)
+                    )
+                    order_result = adapter.submit_order(order)
+                    if order_result and order_result.status == OrderStatus.FILLED:
+                        filled_px = float(order_result.filled_price or req_entry)
+                        self._mitigated_live_zones.append((eval_now, self.latest_fused_signal.side, filled_px))
+            else:
+                logger.info(f"Primary account #{primary_acc_id} live shield hold: {gate_reason}")
 
         elif self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
             acc_info = adapter.get_account_info()
@@ -732,6 +875,113 @@ class TradingCoordinator:
         self.broadcast(result)
         return result
 
+    def _is_zone_mitigated(self, side: OrderSide, entry_price: float, now_utc: datetime) -> bool:
+        """Prevent repeated whipsaw re-entries at an already-traded price zone ($3.00 radius for 90m)."""
+        cutoff_sec = 5400.0
+        kept: List[tuple[datetime, OrderSide, float]] = []
+        hit = False
+        for z_time, z_side, z_price in self._mitigated_live_zones:
+            age = (now_utc - z_time).total_seconds()
+            if 0.0 <= age <= cutoff_sec:
+                kept.append((z_time, z_side, z_price))
+                if z_side == side and abs(z_price - entry_price) <= 3.00:
+                    hit = True
+        self._mitigated_live_zones = kept
+        if hit:
+            return True
+
+        # Also check recent MT5 closed deals cache across bridge restarts
+        deals_cache = getattr(self.mt5_adapter, "_deals_cache", None)
+        if isinstance(deals_cache, list):
+            for d in deals_cache:
+                if str(d.get("side") or "").upper() != side.value:
+                    continue
+                d_entry = float(d.get("entry_price") or 0.0)
+                if d_entry <= 0 or abs(d_entry - entry_price) > 3.00:
+                    continue
+                exit_str = str(d.get("exit_time") or "")
+                try:
+                    exit_dt = datetime.fromisoformat(exit_str.replace("Z", "+00:00"))
+                    if exit_dt.tzinfo is None:
+                        exit_dt = exit_dt.replace(tzinfo=timezone.utc)
+                    if 0.0 <= (now_utc - exit_dt).total_seconds() <= cutoff_sec:
+                        return True
+                except Exception:
+                    continue
+        return False
+
+    def evaluate_yesterday_balance_guard(
+        self,
+        current_balance: float,
+        current_equity: float,
+        open_positions_count: int,
+        spread_points: float = 25.0,
+        now: Optional[datetime] = None,
+        daily_profitable_trades: int = 0,
+    ) -> tuple[bool, float, str]:
+        """
+        Enforces the Daily Capital Growth Invariant (today_closing_balance > yesterday_closing_balance).
+        Returns (allowed, max_stop_points, reason).
+        """
+        eval_now = now or datetime.now(timezone.utc)
+        today_date = eval_now.date()
+        if self._green_day_locked_date == today_date:
+            return False, 0.0, self._green_day_lock_reason or "Green-day capital floor locked above yesterday's balance."
+
+        yest_bal = self.yesterday_closing_balance
+        if yest_bal is None or yest_bal <= 0:
+            return True, 230.0, "ELIGIBLE"
+
+        surplus = round(current_balance - yest_bal, 2)
+
+        # Phase 1: Recovery or flat start of day (surplus < $1.00 above yesterday's closing balance)
+        if surplus < 1.00:
+            if current_balance < yest_bal and open_positions_count >= 1:
+                return (
+                    False,
+                    0.0,
+                    f"Recovery single-position discipline active (balance ${current_balance:.2f} recovering toward yesterday's ${yest_bal:.2f}).",
+                )
+            return True, 230.0, "ELIGIBLE_RECOVERY_OR_INITIAL"
+
+        # Phase 2: Account is strictly profitable above yesterday's closing balance (surplus >= $1.00)
+        daily_goal_usd = max(4.00, round(yest_bal * 0.035, 2))
+        if surplus >= daily_goal_usd or (daily_profitable_trades >= 3 and surplus >= 2.00):
+            self._green_day_locked_date = today_date
+            self._green_day_lock_reason = (
+                f"Green-day profit target secured: balance ${current_balance:.2f} > yesterday ${yest_bal:.2f} "
+                f"(+${surplus:.2f}). Trading locked to guarantee higher daily close."
+            )
+            return False, 0.0, self._green_day_lock_reason
+
+        # Never stack concurrent positions once protecting a green surplus above yesterday
+        if open_positions_count >= 1:
+            return (
+                False,
+                0.0,
+                f"Protecting green surplus (+${surplus:.2f} above yesterday ${yest_bal:.2f}) while 1 position is open.",
+            )
+
+        # Reserve at least 40% of surplus (minimum $0.50) strictly above yesterday's closing balance
+        protected_floor_usd = max(0.50, round(surplus * 0.40, 2))
+        avail_risk_usd = round(surplus - protected_floor_usd, 2)
+
+        point_sz = settings.contract.point_size
+        min_lot = settings.contract.min_lot
+        per_pt_usd = min_lot * settings.contract.contract_size * point_sz
+        friction_usd = round(((max(spread_points, 20.0) + 2.0) * per_pt_usd) + (min_lot * 6.0), 2)
+        avail_sl_pts = round((avail_risk_usd - friction_usd) / max(per_pt_usd, 0.0001), 1)
+
+        if avail_sl_pts < 125.0:
+            self._green_day_locked_date = today_date
+            self._green_day_lock_reason = (
+                f"Green-day capital floor locked: balance ${current_balance:.2f} > yesterday ${yest_bal:.2f} "
+                f"(+${surplus:.2f} banked; locking to prevent stop-out below yesterday's close)."
+            )
+            return False, 0.0, self._green_day_lock_reason
+
+        return True, min(230.0, avail_sl_pts), "ELIGIBLE_SHIELDED_COMPOUNDING"
+
     def get_system_status(self) -> Dict[str, Any]:
         adapter = self.get_active_adapter()
         acc = adapter.get_account_info()
@@ -752,6 +1002,9 @@ class TradingCoordinator:
         if hasattr(self.mt5_adapter, "is_trade_allowed"):
             mt5_trade_allowed = self.mt5_adapter.is_trade_allowed()
 
+        today_utc = datetime.now(timezone.utc).date()
+        green_locked = bool(self._green_day_locked_date == today_utc)
+
         return {
             "app_name": settings.app_name,
             "version": settings.app_version,
@@ -762,6 +1015,10 @@ class TradingCoordinator:
             "broker_connected": adapter.is_connected(),
             "mt5_algo_trading_allowed": mt5_trade_allowed,
             "account": acc,
+            "yesterday_closing_balance": self.yesterday_closing_balance,
+            "actual_today_pnl": self.actual_today_pnl,
+            "green_day_locked": green_locked,
+            "green_day_lock_reason": self._green_day_lock_reason if green_locked else None,
             "verified_account_mode": getattr(self.mt5_adapter, "get_verified_account_mode", lambda: "UNKNOWN")() if self.mt5_adapter else "UNKNOWN",
             "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
             "open_positions": [p.model_dump(mode="json") for p in adapter.get_open_positions()],

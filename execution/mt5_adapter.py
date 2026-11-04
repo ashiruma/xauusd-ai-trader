@@ -118,6 +118,24 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
 
         self._candles_cache: Dict[str, Dict[str, Any]] = {}
         self._candles_cache_ttl: float = 0.0 if is_mock_terminal else 10.0
+        self._broker_utc_offset_sec: int = 0
+
+    def calibrate_broker_utc_offset(self, broker_epoch: Optional[float]) -> int:
+        """
+        Detect MT5 server clock offset (e.g. +7200s EET / +10800s EEST on JustMarkets)
+        relative to real UTC wall-clock time so session gates, Asian range, and UTC
+        midnight deal rollovers operate on true UTC. Ignores synthetic historical timestamps.
+        """
+        if not broker_epoch or _is_mock_mt5():
+            return self._broker_utc_offset_sec
+        diff = float(broker_epoch) - time.time()
+        if abs(diff) <= 5 * 3600:
+            self._broker_utc_offset_sec = int(round(diff / 1800.0) * 1800)
+        return self._broker_utc_offset_sec
+
+    def broker_ts_to_utc(self, broker_epoch: float) -> datetime:
+        """Convert MT5 server epoch timestamp to a timezone-aware true UTC datetime."""
+        return datetime.fromtimestamp(float(broker_epoch) - self._broker_utc_offset_sec, tz=timezone.utc)
 
     def connect(self) -> bool:
         """Initialize connection to local MetaTrader 5 terminal on the dedicated MT5 thread."""
@@ -464,11 +482,16 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             return
         spread_points = round((ask - bid) / settings.contract.point_size, 1)
         now = time.time()
+        if time_val:
+            offset_s = self.calibrate_broker_utc_offset(time_val)
+            utc_time_val = int(time_val) - offset_s
+        else:
+            utc_time_val = int(now)
         self._quote_cache = {
             "bid": bid,
             "ask": ask,
             "spread_points": spread_points,
-            "time": time_val or int(now)
+            "time": utc_time_val
         }
         self._quote_cache_ts = now
 
@@ -503,11 +526,12 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                 return dict(self._quote_cache) if self._quote_cache else {"bid": 0.0, "ask": 0.0, "spread_points": 0.0, "time": None}
 
             spread_points = round((tick.ask - tick.bid) / settings.contract.point_size, 1)
+            offset_s = self.calibrate_broker_utc_offset(tick.time)
             quote_data = {
                 "bid": tick.bid,
                 "ask": tick.ask,
                 "spread_points": spread_points,
-                "time": int(tick.time)
+                "time": int(tick.time) - offset_s
             }
             if not symbol or symbol == self._symbol:
                 self._quote_cache = quote_data
@@ -709,7 +733,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                 take_profit=p.tp,
                 floating_pnl=round(p.profit, 2),
                 magic_number=p.magic,
-                open_time=datetime.fromtimestamp(p.time, tz=timezone.utc),
+                open_time=self.broker_ts_to_utc(p.time),
                 signal_id=signal_id,
                 strategy_id=strategy_id,
                 entry_rationale=entry_rationale
@@ -923,8 +947,8 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                         "exit_price": exit_price,
                         "pnl": net_pnl,
                         "pips": pips,
-                        "entry_time": datetime.fromtimestamp(entry_time_ts, tz=timezone.utc).isoformat(),
-                        "exit_time": datetime.fromtimestamp(exit_deal.time, tz=timezone.utc).isoformat(),
+                        "entry_time": self.broker_ts_to_utc(entry_time_ts).isoformat(),
+                        "exit_time": self.broker_ts_to_utc(exit_deal.time).isoformat(),
                         "strategy_id": strategy_id,
                         "exit_reason": exit_deal.comment or "CLOSED"
                     })
@@ -984,7 +1008,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
 
             candles: List[Candle] = []
             for r in rates:
-                dt = datetime.fromtimestamp(int(r['time']), tz=timezone.utc)
+                dt = self.broker_ts_to_utc(int(r['time']))
                 candles.append(Candle(
                     symbol="XAUUSD",
                     timeframe=selected_model_tf,

@@ -33,13 +33,25 @@ class MarketRegimeEngine:
                 "High-impact economic event window active; spreads and directional whipsaws elevated"
             )
 
-        # 2. Extreme Volatility check (ATR expansion)
+        stacked_bull = (
+            ema_9 > ema_21 > ema_50
+            and (ema_50 >= ema_200 or current_price >= ema_200)
+            and current_price >= (ema_21 - 0.35 * atr_14)
+        )
+        stacked_bear = (
+            ema_9 < ema_21 < ema_50
+            and (ema_50 <= ema_200 or current_price <= ema_200)
+            and current_price <= (ema_21 + 0.35 * atr_14)
+        )
+
+        # 2. Extreme Volatility check (ATR expansion): preserve stacked directional trends up to 2.6x ATR
         if historical_atr_mean > 0:
             atr_ratio = atr_14 / historical_atr_mean
-            if atr_ratio >= 1.9:
+            max_trend_atr_ratio = 2.6 if (stacked_bull or stacked_bear) else 1.9
+            if atr_ratio >= max_trend_atr_ratio:
                 return (
                     MarketRegimeType.HIGH_VOLATILITY,
-                    f"Volatility expansion detected (ATR ratio {atr_ratio:.2f} >= 1.90x baseline)"
+                    f"Volatility expansion detected (ATR ratio {atr_ratio:.2f} >= {max_trend_atr_ratio:.2f}x baseline)"
                 )
             if atr_ratio <= 0.55:
                 return (
@@ -56,7 +68,8 @@ class MarketRegimeEngine:
                     MarketRegimeType.UNCERTAIN,
                     f"Bullish momentum broken: Price ({current_price:.1f}) below EMA50 ({ema_50:.1f}) or RSI ({rsi_14:.1f}) < 35.0"
                 )
-            if current_price >= (ema_50 - (0.5 * atr_14)) and 35.0 <= rsi_14 <= 78.0:
+            bull_rsi_cap = 86.0 if stacked_bull else 78.0
+            if current_price >= (ema_50 - (0.5 * atr_14)) and 35.0 <= rsi_14 <= bull_rsi_cap:
                 return (
                     MarketRegimeType.TREND_UP,
                     f"Bullish trend confirmed: EMA21 ({ema_21:.1f}) > EMA50 ({ema_50:.1f}), RSI={rsi_14:.1f}"
@@ -70,7 +83,8 @@ class MarketRegimeEngine:
                     MarketRegimeType.UNCERTAIN,
                     f"Bearish momentum broken: Price ({current_price:.1f}) above EMA50 ({ema_50:.1f}) or RSI ({rsi_14:.1f}) > 65.0"
                 )
-            if current_price <= (ema_50 + (0.5 * atr_14)) and 22.0 <= rsi_14 <= 65.0:
+            bear_rsi_floor = 14.0 if stacked_bear else 22.0
+            if current_price <= (ema_50 + (0.5 * atr_14)) and bear_rsi_floor <= rsi_14 <= 65.0:
                 return (
                     MarketRegimeType.TREND_DOWN,
                     f"Bearish trend confirmed: EMA21 ({ema_21:.1f}) < EMA50 ({ema_50:.1f}), RSI={rsi_14:.1f}"

@@ -427,6 +427,12 @@ export async function GET(req: Request) {
       });
     }
 
+    const yesterdayClosingBalance = isOwnerViewingMaster
+      ? (typeof statusData?.yesterday_closing_balance === 'number' && statusData.yesterday_closing_balance > 0
+          ? Number(statusData.yesterday_closing_balance)
+          : Number(Math.max(0, balance - dailyProfit).toFixed(2)))
+      : 0;
+
     const livePayload = {
       status: 'ONLINE',
       connectionQuality: 'LIVE',
@@ -443,6 +449,7 @@ export async function GET(req: Request) {
       account: {
         initialDeposit: balance,
         balance,
+        yesterdayClosingBalance,
         openPnl,
         equity,
         freeMargin,
@@ -478,7 +485,9 @@ export async function GET(req: Request) {
       fleetStatus: {
         tradingMode: statusData?.trading_mode || 'LIVE',
         emergencyStop: Boolean(statusData?.emergency_stop),
-        algoTradingAllowed: Boolean(statusData?.mt5_algo_trading_allowed ?? true)
+        algoTradingAllowed: Boolean(statusData?.mt5_algo_trading_allowed ?? true),
+        greenDayLocked: Boolean(statusData?.green_day_locked),
+        greenDayLockReason: statusData?.green_day_lock_reason || null
       },
       executionModelConsensus: {
         smcLiquiditySweep: {

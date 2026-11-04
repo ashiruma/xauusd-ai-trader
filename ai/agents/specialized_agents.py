@@ -60,21 +60,22 @@ class VolatilityMomentumAnalyst:
         reasons = []
 
         # RSI conditions
+        is_trend_cont = setup.strategy_id in ("XAU_TREND_PULLBACK", "XAU_TREND_CONTINUATION_V2")
         if setup.side == OrderSide.BUY:
-            if 40.0 <= state.rsi_14 <= 60.0:
+            if 40.0 <= state.rsi_14 <= (74.0 if (is_trend_cont and state.regime == MarketRegimeType.TREND_UP) else 60.0):
                 score += 0.25
                 reasons.append(f"RSI in healthy bullish momentum zone ({state.rsi_14:.1f})")
-            elif state.rsi_14 > 75.0:
+            elif state.rsi_14 > 78.0:
                 score -= 0.3
                 reasons.append(f"RSI severely overbought ({state.rsi_14:.1f}), high risk of exhaustion")
             elif state.rsi_14 < 30.0:
                 score += 0.15
                 reasons.append(f"Oversold bounce potential (RSI {state.rsi_14:.1f})")
         elif setup.side == OrderSide.SELL:
-            if 40.0 <= state.rsi_14 <= 60.0:
+            if (26.0 if (is_trend_cont and state.regime == MarketRegimeType.TREND_DOWN) else 40.0) <= state.rsi_14 <= 60.0:
                 score += 0.25
                 reasons.append(f"RSI in healthy bearish momentum zone ({state.rsi_14:.1f})")
-            elif state.rsi_14 < 25.0:
+            elif state.rsi_14 < 22.0:
                 score -= 0.3
                 reasons.append(f"RSI severely oversold ({state.rsi_14:.1f}), high risk of exhaustion")
             elif state.rsi_14 > 70.0:

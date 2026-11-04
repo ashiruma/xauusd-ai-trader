@@ -600,6 +600,8 @@ def get_terminal_snapshot(days: int = 90, limit: int = 500):
     emergency_active, emergency_reason = coordinator.risk_engine.is_emergency_stop_active()
     mt5_trade_allowed = coordinator.mt5_adapter.is_trade_allowed() if hasattr(coordinator.mt5_adapter, "is_trade_allowed") else False
     adapter = coordinator.get_active_adapter()
+    today_utc = datetime.now(timezone.utc).date()
+    green_locked = bool(getattr(coordinator, "_green_day_locked_date", None) == today_utc)
     status_payload = {
         "trading_mode": settings.trading_mode.value,
         "data_mode": settings.data_mode.value,
@@ -608,6 +610,10 @@ def get_terminal_snapshot(days: int = 90, limit: int = 500):
         "broker_connected": bool(adapter and adapter.is_connected()),
         "mt5_algo_trading_allowed": mt5_trade_allowed,
         "account": account_payload,
+        "yesterday_closing_balance": getattr(coordinator, "yesterday_closing_balance", None),
+        "actual_today_pnl": getattr(coordinator, "actual_today_pnl", 0.0),
+        "green_day_locked": green_locked,
+        "green_day_lock_reason": getattr(coordinator, "_green_day_lock_reason", None) if green_locked else None,
         "open_positions": positions_payload.get("positions", []),
     }
     return {
@@ -623,6 +629,8 @@ def get_terminal_snapshot(days: int = 90, limit: int = 500):
 @app.get("/api/risk/status")
 def get_risk_status():
     emergency_active, reason = coordinator.risk_engine.is_emergency_stop_active()
+    today_utc = datetime.now(timezone.utc).date()
+    green_locked = bool(getattr(coordinator, "_green_day_locked_date", None) == today_utc)
     return {
         "emergency_stop": emergency_active,
         "emergency_stop_reason": reason,
@@ -638,6 +646,10 @@ def get_risk_status():
         "session_restrictions_enabled": settings.risk.session_restrictions_enabled,
         "news_restrictions_enabled": settings.risk.news_restrictions_enabled,
         "current_daily_pnl": coordinator.risk_engine.daily_pnl,
+        "actual_today_pnl": getattr(coordinator, "actual_today_pnl", coordinator.risk_engine.daily_pnl),
+        "yesterday_closing_balance": getattr(coordinator, "yesterday_closing_balance", None),
+        "green_day_locked": green_locked,
+        "green_day_lock_reason": getattr(coordinator, "_green_day_lock_reason", None) if green_locked else None,
         "current_consecutive_losses": coordinator.risk_engine.consecutive_losses,
         "peak_equity": coordinator.risk_engine.peak_equity,
         "enable_break_even": settings.risk.enable_break_even,

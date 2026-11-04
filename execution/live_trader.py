@@ -46,6 +46,9 @@ class LiveTrader:
         last_err = None
         try:
             def _fetch_m15():
+                tick_probe = mt5.symbol_info_tick(self._symbol) if hasattr(mt5, "symbol_info_tick") else None
+                if tick_probe is not None and getattr(tick_probe, "time", 0):
+                    coordinator.mt5_adapter.calibrate_broker_utc_offset(tick_probe.time)
                 r_m15 = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M15, 0, 300)
                 err = mt5.last_error() if (r_m15 is None or len(r_m15) == 0) else None
                 return r_m15, err
@@ -61,7 +64,7 @@ class LiveTrader:
 
         candles = []
         for r in rates:
-            dt = datetime.fromtimestamp(int(r['time']), tz=timezone.utc)
+            dt = coordinator.mt5_adapter.broker_ts_to_utc(int(r['time']))
             candle = Candle(
                 symbol="XAUUSD",
                 timeframe=TimeFrame.M15,
@@ -89,7 +92,7 @@ class LiveTrader:
                     Candle(
                         symbol="XAUUSD",
                         timeframe=TimeFrame.D1,
-                        timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
+                        timestamp=coordinator.mt5_adapter.broker_ts_to_utc(int(r['time'])),
                         open=float(r['open']),
                         high=float(r['high']),
                         low=float(r['low']),
@@ -104,7 +107,7 @@ class LiveTrader:
                     Candle(
                         symbol="XAUUSD",
                         timeframe=TimeFrame.M1,
-                        timestamp=datetime.fromtimestamp(int(r['time']), tz=timezone.utc),
+                        timestamp=coordinator.mt5_adapter.broker_ts_to_utc(int(r['time'])),
                         open=float(r['open']),
                         high=float(r['high']),
                         low=float(r['low']),
@@ -296,7 +299,7 @@ class LiveTrader:
                         last_bid = tick_info.bid
                         last_ask = tick_info.ask
 
-                        tick_dt = datetime.fromtimestamp(int(tick_info.time), tz=timezone.utc)
+                        tick_dt = coordinator.mt5_adapter.broker_ts_to_utc(int(tick_info.time))
                         spread_pts = round((tick_info.ask - tick_info.bid) / settings.contract.point_size, 1)
 
                         tick = Tick(
