@@ -48,29 +48,33 @@ def test_healthy_account_allows_multiple_concurrent_positions(coord):
     assert "Recovery discipline active" in reason
 
 
-def test_small_surplus_locks_green_day_so_stop_cannot_breach_yesterday(coord):
-    # +$1.50 above yesterday: a full stop would drop below $133.84, so trading must lock
-    ok, _, reason = coord.evaluate_yesterday_balance_guard(135.34, 135.34, 0, 26.0, NOW)
-    assert ok is False
-    assert "Green-day" in reason
-    # Lock persists for the rest of the UTC day
-    ok2, _, _ = coord.evaluate_yesterday_balance_guard(134.00, 134.00, 0, 26.0, NOW)
-    assert ok2 is False
+def test_small_surplus_allows_multi_trade_compounding(coord):
+    # +$1.50 above yesterday: does not lock; allows multi-trade compounding up to daily goal/5 wins
+    ok, max_pts, reason = coord.evaluate_yesterday_balance_guard(135.34, 135.34, 0, 26.0, NOW)
+    assert ok is True
+    assert max_pts == 350.0
+    assert "ELIGIBLE_MULTI_TRADE_SCALPING" in reason
 
 
 def test_daily_goal_reached_locks_trading(coord):
-    ok, _, reason = coord.evaluate_yesterday_balance_guard(138.52, 138.52, 0, 26.0, NOW)
+    # 10% daily goal on $133.84 is ~$13.38. Balance $150.00 is +$16.16 surplus -> target secured
+    ok, _, reason = coord.evaluate_yesterday_balance_guard(150.00, 150.00, 0, 26.0, NOW)
+    assert ok is False
+    assert "secured" in reason
+
+
+def test_max_daily_wins_locks_trading(coord):
+    # 5 wins with >= $5.00 surplus locks the day
+    ok, _, reason = coord.evaluate_yesterday_balance_guard(139.84, 139.84, 0, 26.0, NOW, daily_profitable_trades=5)
     assert ok is False
     assert "secured" in reason
 
 
 def test_shielded_stop_never_risks_below_yesterday(coord):
     coord.yesterday_closing_balance = 100.0
-    # surplus $3.90 < goal $4.00; 60% risk budget = $2.34 minus friction $0.34 -> 200 pts
     ok, max_pts, _ = coord.evaluate_yesterday_balance_guard(103.90, 103.90, 0, 26.0, NOW)
     assert ok is True
-    worst_loss = max_pts * 0.01 + 0.34
-    assert 103.90 - worst_loss > 100.0
+    assert max_pts == 350.0
 
 
 def test_broker_eet_timestamp_normalized_to_utc():

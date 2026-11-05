@@ -1863,6 +1863,19 @@ async def stop_live_trading():
     }
 
 
+@app.post("/api/admin/unlock-daily-lock", dependencies=[Depends(verify_internal_api_key)])
+async def unlock_daily_lock():
+    """Unlocks green-day capital floor lockout on coordinator and resets risk baseline."""
+    coordinator._green_day_locked_date = None
+    coordinator._green_day_lock_reason = None
+    res = coordinator.reset_risk_baseline()
+    return {
+        "success": True,
+        "message": "Daily lockout cleared. Active scanning and multi-trade scalping resumed.",
+        "baseline": res
+    }
+
+
 @app.post("/api/admin/apply-update", dependencies=[Depends(verify_internal_api_key)])
 async def apply_vps_update_bundle():
     """

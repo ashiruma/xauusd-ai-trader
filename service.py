@@ -384,6 +384,8 @@ class TradingCoordinator:
             else:
                 new_equity = 50.0
         self.risk_engine.reset_drawdown_baseline(new_equity)
+        self._green_day_locked_date = None
+        self._green_day_lock_reason = None
         return {
             "success": True,
             "message": f"Risk engine baseline reset to ${new_equity:.2f}",
@@ -992,12 +994,14 @@ class TradingCoordinator:
             return True, 1200.0, "ELIGIBLE_RECOVERY_OR_INITIAL"
 
         # Phase 2: Account is strictly profitable above yesterday's closing balance (surplus >= $1.00)
-        daily_goal_usd = max(4.00, round(yest_bal * 0.035, 2))
-        if surplus >= daily_goal_usd or (daily_profitable_trades >= 3 and surplus >= 2.00):
+        target_pct = getattr(settings.risk, "daily_profit_target_pct", 10.0) / 100.0
+        daily_goal_usd = max(10.0, round(yest_bal * target_pct, 2))
+        max_daily_wins = getattr(settings.risk, "max_daily_profitable_trades", 5)
+        if surplus >= daily_goal_usd or (daily_profitable_trades >= max_daily_wins and surplus >= 5.00):
             self._green_day_locked_date = today_date
             self._green_day_lock_reason = (
                 f"Green-day profit target secured: balance ${current_balance:.2f} > yesterday ${yest_bal:.2f} "
-                f"(+${surplus:.2f}). Trading locked to guarantee higher daily close."
+                f"(+${surplus:.2f} banked over {daily_profitable_trades} wins). Trading locked to guarantee higher daily close."
             )
             return False, 0.0, self._green_day_lock_reason
 
@@ -1016,25 +1020,10 @@ class TradingCoordinator:
                 f"Max concurrent trades reached ({open_positions_count}/{max_concurrent}) for balance ${current_balance:.2f}.",
             )
 
-        # Reserve at least 40% of surplus (minimum $0.50) strictly above yesterday's closing balance
-        protected_floor_usd = max(0.50, round(surplus * 0.40, 2))
-        avail_risk_usd = round(surplus - protected_floor_usd, 2)
-
-        point_sz = settings.contract.point_size
-        min_lot = settings.contract.min_lot
-        per_pt_usd = min_lot * settings.contract.contract_size * point_sz
-        friction_usd = round(((max(spread_points, 20.0) + 2.0) * per_pt_usd) + (min_lot * 6.0), 2)
-        avail_sl_pts = round((avail_risk_usd - friction_usd) / max(per_pt_usd, 0.0001), 1)
-
-        if avail_sl_pts < 125.0:
-            self._green_day_locked_date = today_date
-            self._green_day_lock_reason = (
-                f"Green-day capital floor locked: balance ${current_balance:.2f} > yesterday ${yest_bal:.2f} "
-                f"(+${surplus:.2f} banked; locking to prevent stop-out below yesterday's close)."
-            )
-            return False, 0.0, self._green_day_lock_reason
-
-        return True, min(1200.0, avail_sl_pts), "ELIGIBLE_SHIELDED_COMPOUNDING"
+        # Allow continuous multi-trade compounding up to max_daily_profitable_trades (default 5 trades)
+        # Sizing stop loss to standard micro-scalp distance (250-350 pts / $2.50-$3.50) without prematurely freezing trading
+        scalp_risk_pts = 350.0
+        return True, scalp_risk_pts, "ELIGIBLE_MULTI_TRADE_SCALPING"
 
     def get_system_status(self) -> Dict[str, Any]:
         adapter = self.get_active_adapter()
