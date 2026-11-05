@@ -25,15 +25,6 @@ class LiquiditySweepStrategy(BaseStrategy):
         if state.spread_points > 30.0:
             return None
 
-        # Filter time windows: in London allow Asian extreme sweeps; in Overlap/NY allow golden window expansions
-        if state.last_candle_open is not None and state.timestamp is not None:
-            minute_of_day = state.timestamp.hour * 60 + state.timestamp.minute
-            is_london_morning = (420 <= minute_of_day <= 690)  # 07:00 - 11:30 UTC
-            is_overlap_expansion = (750 <= minute_of_day <= 885)  # 12:30 - 14:45 UTC
-            is_ny_continuation = (960 <= minute_of_day <= 1110)  # 16:00 - 18:30 UTC
-            if not (is_london_morning or is_overlap_expansion or is_ny_continuation):
-                return None
-
         price = state.current_price
         atr = max(state.atr_14, 1.2)
 
@@ -64,19 +55,19 @@ class LiquiditySweepStrategy(BaseStrategy):
                         if price <= state.last_candle_open or (price - state.last_candle_low) < 0.35:
                             continue
 
-                    # RSI confirming reversal or oversold recovery (RSI <= 46)
-                    if state.rsi_14 <= 46.0:
-                        sl_dist = round(min(max(1.60 * atr, 5.50), 12.00), 2)
-                        sl = round(max(min(price, support_level) - 0.50, price - sl_dist), 2)
-                        sl = round(min(sl, price - 5.00), 2)
-                        sl = round(max(sl, price - 12.00), 2)
+                    # RSI confirming reversal or oversold recovery (RSI <= 50)
+                    if state.rsi_14 <= 50.0:
+                        sl_dist = round(min(max(0.85 * atr, 1.40), 3.00), 2)
+                        sl = round(max(min(price, support_level) - 0.35, price - sl_dist), 2)
+                        sl = round(min(sl, price - 1.30), 2)
+                        sl = round(max(sl, price - 3.20), 2)
                         risk_dist = round(price - sl, 2)
-                        if risk_dist < 5.00 or risk_dist > 12.00:
+                        if risk_dist <= 0 or risk_dist > 3.20:
                             continue
 
-                        tp = round(price + (2.0 * risk_dist), 2)
+                        tp = round(price + (1.85 * risk_dist), 2)
                         rr = round((tp - price) / risk_dist, 2)
-                        if rr < 1.8:
+                        if rr < 1.7:
                             continue
 
                         return CandidateSetup(
@@ -119,19 +110,19 @@ class LiquiditySweepStrategy(BaseStrategy):
                         if price >= state.last_candle_open or (state.last_candle_high - price) < 0.35:
                             continue
 
-                    # RSI confirming exhaustion (RSI >= 54)
-                    if state.rsi_14 >= 54.0:
-                        sl_dist = round(min(max(1.60 * atr, 5.50), 12.00), 2)
-                        sl = round(min(max(price, resistance_level) + 0.50, price + sl_dist), 2)
-                        sl = round(max(sl, price + 5.00), 2)
-                        sl = round(min(sl, price + 12.00), 2)
+                    # RSI confirming exhaustion (RSI >= 50)
+                    if state.rsi_14 >= 50.0:
+                        sl_dist = round(min(max(0.85 * atr, 1.40), 3.00), 2)
+                        sl = round(min(max(price, resistance_level) + 0.35, price + sl_dist), 2)
+                        sl = round(max(sl, price + 1.30), 2)
+                        sl = round(min(sl, price + 3.20), 2)
                         risk_dist = round(sl - price, 2)
-                        if risk_dist < 5.00 or risk_dist > 12.00:
+                        if risk_dist <= 0 or risk_dist > 3.20:
                             continue
 
-                        tp = round(price - (2.0 * risk_dist), 2)
+                        tp = round(price - (1.85 * risk_dist), 2)
                         rr = round((price - tp) / risk_dist, 2)
-                        if rr < 1.8:
+                        if rr < 1.7:
                             continue
 
                         return CandidateSetup(

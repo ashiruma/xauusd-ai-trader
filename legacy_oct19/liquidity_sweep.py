@@ -25,6 +25,11 @@ class LiquiditySweepStrategy(BaseStrategy):
         if state.spread_points > 32.0:
             return None
 
+        price = state.current_price
+        atr = max(state.atr_14, 1.2)
+        macro_bull_stack = (state.ema_21 > state.ema_50 >= state.ema_200) and (price > state.ema_21)
+        macro_bear_stack = (state.ema_21 < state.ema_50 <= state.ema_200) and (price < state.ema_21)
+
         # -------------------------------------------------------------
         # 1. Bullish Liquidity Sweep (Swept Lows with Confirmed Reclaim)
         # -------------------------------------------------------------
