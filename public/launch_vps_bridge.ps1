@@ -411,110 +411,134 @@ Write-Host " Keep this window open. Streaming real-time telemetry (Ctrl+C to sto
 Write-Host "======================================================================" -ForegroundColor Yellow
 
 $consecutiveFailures = 0
+$mt5ExePath = $null
+try {
+    $runningTerm = Get-Process terminal64 -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($runningTerm -and $runningTerm.Path) { $mt5ExePath = $runningTerm.Path }
+} catch {}
 
 while ($true) {
-    Start-Sleep -Seconds 4
-
-    # 1. Check if Python process unexpectedly terminated
-    $isExited = $false
     try {
-        $pythonProcess.Refresh()
-        $isExited = $pythonProcess.HasExited
-    } catch {
-        $isExited = $true
-    }
-    if (-not $isExited) {
-        $procCheck = Get-Process -Id $pythonProcess.Id -ErrorAction SilentlyContinue
-        if ($null -eq $procCheck) { $isExited = $true }
-    }
+        Start-Sleep -Seconds 6
 
-    if ($isExited) {
-        Write-Host "`n[FATAL] Python trading engine exited unexpectedly! Restarting..." -ForegroundColor Red
-        if (Test-Path $engineLog) {
-            Get-Content $engineLog -Tail 25 | Write-Host -ForegroundColor Yellow
-        }
-        try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
-        Start-Sleep -Seconds 2
-        $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
-        $consecutiveFailures = 0
-        Start-Sleep -Seconds 3
-        continue
-    }
-
-    # 2. If running a Quick Tunnel process, revive it if it died
-    if ($null -ne $quickTunnelProcess) {
-        $cfDead = $false
-        try {
-            $quickTunnelProcess.Refresh()
-            $cfDead = $quickTunnelProcess.HasExited
-        } catch { $cfDead = $true }
-        if ($cfDead -and $cfBin -and (Test-Path $cfBin)) {
-            Write-Host "[WARN] Quick Tunnel process exited. Restarting cloudflared..." -ForegroundColor Yellow
-            $tunnelLog = Join-Path $dataDir "tunnel.log"
-            if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force -ErrorAction SilentlyContinue }
-            $quickTunnelProcess = Start-Process -FilePath $cfBin -ArgumentList "tunnel --url http://127.0.0.1:$enginePort --no-autoupdate" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
-            for ($i = 0; $i -lt 20; $i++) {
-                Start-Sleep -Seconds 1
-                if (Test-Path $tunnelLog) {
-                    $rawLog = Get-Content $tunnelLog -Raw -ErrorAction SilentlyContinue
-                    if ($rawLog -match '(https://[a-z0-9-]{4,80}\.trycloudflare\.com)') {
-                        $tunnelUrl = $matches[1]
-                        Set-Content -Path (Join-Path $dataDir "active_tunnel.txt") -Value $tunnelUrl -Encoding UTF8
-                        if ($apiKey) {
-                            try {
-                                $setBody = @{ tunnel_url = $tunnelUrl } | ConvertTo-Json
-                                Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/admin/set-tunnel" -Method Post -Body $setBody -ContentType "application/json" -Headers $localHeaders -TimeoutSec 3 | Out-Null
-                            } catch {}
-                        }
-                        try {
-                            $regHeaders = @{}
-                            if ($apiKey) { $regHeaders["x-velarion-key"] = $apiKey }
-                            $regBody = @{ tunnelUrl = $tunnelUrl; accountLogin = "$acctLogin" } | ConvertTo-Json
-                            Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $regBody -ContentType "application/json" -Headers $regHeaders -TimeoutSec 8 | Out-Null
-                        } catch {}
-                        Write-Host " -> New Quick Tunnel active: https://www.velarion.co.ke/control?tunnel=$tunnelUrl" -ForegroundColor Green
-                        break
-                    }
-                }
+        # 0. Revive MetaTrader 5 terminal64.exe if closed unexpectedly
+        if ($mt5ExePath -and (Test-Path $mt5ExePath)) {
+            $mt5Alive = Get-Process terminal64 -ErrorAction SilentlyContinue
+            if ($null -eq $mt5Alive) {
+                try {
+                    Write-Host "[WATCHDOG] MetaTrader 5 terminal closed; relaunching $mt5ExePath..." -ForegroundColor Yellow
+                    Start-Process -FilePath $mt5ExePath -WindowStyle Minimized -ErrorAction SilentlyContinue | Out-Null
+                    Start-Sleep -Seconds 4
+                } catch {}
             }
         }
-    }
 
-    # 3. Probe local engine (authenticated /api/live/status if key present, else public /api/status)
-    $st = $null
-    try {
-        if ($apiKey) {
-            $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 8 -ErrorAction Stop
-        } else {
-            $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/status" -TimeoutSec 8 -ErrorAction Stop
-        }
-    } catch {
+        # 1. Check if Python process unexpectedly terminated
+        $isExited = $false
         try {
-            $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/status" -TimeoutSec 6 -ErrorAction Stop
-        } catch {}
-    }
+            $pythonProcess.Refresh()
+            $isExited = $pythonProcess.HasExited
+        } catch {
+            $isExited = $true
+        }
+        if (-not $isExited) {
+            $procCheck = Get-Process -Id $pythonProcess.Id -ErrorAction SilentlyContinue
+            if ($null -eq $procCheck) { $isExited = $true }
+        }
 
-    if ($st) {
-        $px = if ($st.price) { "`$$($st.price)" } elseif ($st.quote -and $st.quote.bid) { "`$$($st.quote.bid)" } else { "Waiting for MT5 tick" }
-        $ac = if ($st.account -and $st.account.login) { "#$($st.account.login)" } else { "#$acctLogin" }
-        $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }
-        $timeStr = (Get-Date).ToString("HH:mm:ss")
-        Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Quote: $px | Gateway: $tunnelUrl" -ForegroundColor Green
-        $consecutiveFailures = 0
-    } else {
-        $consecutiveFailures++
-        Write-Host "[WARN] Engine probe failed ($consecutiveFailures/4)" -ForegroundColor Yellow
-        if ($consecutiveFailures -ge 4) {
-            Write-Host "`n[WATCHDOG AUTO-RECOVERY] Probe failed 4 consecutive times. Restarting Python engine..." -ForegroundColor Red
-            if (Test-Path $engineLog) {
-                Get-Content $engineLog -Tail 25 | Write-Host -ForegroundColor Yellow
-            }
-            try { Stop-Process -Id $pythonProcess.Id -Force -ErrorAction SilentlyContinue } catch {}
+        if ($isExited) {
+            try { Write-Host "`n[FATAL] Python trading engine exited unexpectedly! Restarting..." -ForegroundColor Red } catch {}
             try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
             Start-Sleep -Seconds 2
             $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
             $consecutiveFailures = 0
-            Start-Sleep -Seconds 3
+            Start-Sleep -Seconds 4
+            continue
         }
+
+        # 2. Ensure cloudflared service stays running if installed
+        if ($cfService) {
+            try {
+                $svcNow = Get-Service -Name "cloudflared" -ErrorAction SilentlyContinue
+                if ($svcNow -and $svcNow.Status -ne "Running") {
+                    Start-Service -Name "cloudflared" -ErrorAction SilentlyContinue
+                }
+            } catch {}
+        }
+
+        # 3. If running a Quick Tunnel process, revive it if it died
+        if ($null -ne $quickTunnelProcess) {
+            $cfDead = $false
+            try {
+                $quickTunnelProcess.Refresh()
+                $cfDead = $quickTunnelProcess.HasExited
+            } catch { $cfDead = $true }
+            if ($cfDead -and $cfBin -and (Test-Path $cfBin)) {
+                try { Write-Host "[WARN] Quick Tunnel process exited. Restarting cloudflared..." -ForegroundColor Yellow } catch {}
+                $tunnelLog = Join-Path $dataDir "tunnel.log"
+                if (Test-Path $tunnelLog) { Remove-Item $tunnelLog -Force -ErrorAction SilentlyContinue }
+                $quickTunnelProcess = Start-Process -FilePath $cfBin -ArgumentList "tunnel --url http://127.0.0.1:$enginePort --no-autoupdate" -RedirectStandardError $tunnelLog -PassThru -WindowStyle Minimized
+                for ($i = 0; $i -lt 20; $i++) {
+                    Start-Sleep -Seconds 1
+                    if (Test-Path $tunnelLog) {
+                        $rawLog = Get-Content $tunnelLog -Raw -ErrorAction SilentlyContinue
+                        if ($rawLog -match '(https://[a-z0-9-]{4,80}\.trycloudflare\.com)') {
+                            $tunnelUrl = $matches[1]
+                            Set-Content -Path (Join-Path $dataDir "active_tunnel.txt") -Value $tunnelUrl -Encoding UTF8
+                            if ($apiKey) {
+                                try {
+                                    $setBody = @{ tunnel_url = $tunnelUrl } | ConvertTo-Json
+                                    Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/admin/set-tunnel" -Method Post -Body $setBody -ContentType "application/json" -Headers $localHeaders -TimeoutSec 3 | Out-Null
+                                } catch {}
+                            }
+                            try {
+                                $regHeaders = @{}
+                                if ($apiKey) { $regHeaders["x-velarion-key"] = $apiKey }
+                                $regBody = @{ tunnelUrl = $tunnelUrl; accountLogin = "$acctLogin" } | ConvertTo-Json
+                                Invoke-RestMethod -Uri "https://www.velarion.co.ke/api/bridge/register" -Method Post -Body $regBody -ContentType "application/json" -Headers $regHeaders -TimeoutSec 8 | Out-Null
+                            } catch {}
+                            break
+                        }
+                    }
+                }
+            }
+        }
+
+        # 4. Probe local engine using lightweight /api/live/status or /health (tolerates up to 36s of host CPU spikes)
+        $st = $null
+        try {
+            if ($apiKey) {
+                $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/api/live/status" -Headers $localHeaders -TimeoutSec 6 -ErrorAction Stop
+            } else {
+                $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/health" -TimeoutSec 6 -ErrorAction Stop
+            }
+        } catch {
+            try {
+                $st = Invoke-RestMethod -Uri "http://127.0.0.1:$enginePort/health" -TimeoutSec 5 -ErrorAction Stop
+            } catch {}
+        }
+
+        if ($st) {
+            $px = if ($st.price) { "`$$($st.price)" } elseif ($st.quote -and $st.quote.bid) { "`$$($st.quote.bid)" } else { "Active" }
+            $ac = if ($st.account -and $st.account.login) { "#$($st.account.login)" } else { "#$acctLogin" }
+            $bal = if ($st.account -and $null -ne $st.account.balance) { ("`${0:N2}" -f [double]$st.account.balance) } else { $acctBal }
+            $timeStr = (Get-Date).ToString("HH:mm:ss")
+            try { Write-Host "[$timeStr] Live Bridge OK | MT5: $ac | Balance: $bal | Feed: $px | Gateway: $tunnelUrl" -ForegroundColor Green } catch {}
+            $consecutiveFailures = 0
+        } else {
+            $consecutiveFailures++
+            try { Write-Host "[WARN] Engine probe delayed ($consecutiveFailures/6)" -ForegroundColor Yellow } catch {}
+            if ($consecutiveFailures -ge 6) {
+                try { Write-Host "`n[WATCHDOG AUTO-RECOVERY] Probe failed 6 consecutive times. Restarting Python engine..." -ForegroundColor Red } catch {}
+                try { Stop-Process -Id $pythonProcess.Id -Force -ErrorAction SilentlyContinue } catch {}
+                try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
+                Start-Sleep -Seconds 2
+                $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
+                $consecutiveFailures = 0
+                Start-Sleep -Seconds 4
+            }
+        }
+    } catch {
+        Start-Sleep -Seconds 3
     }
 }
