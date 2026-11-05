@@ -1863,6 +1863,47 @@ async def stop_live_trading():
     }
 
 
+@app.post("/api/admin/apply-update", dependencies=[Depends(verify_internal_api_key)])
+async def apply_vps_update_bundle():
+    """
+    Downloads latest production update bundle from platform, extracts into workspace,
+    and restarts the Uvicorn engine process safely under supervisor watchdog.
+    """
+    import urllib.request
+    import zipfile
+    import threading
+    import time
+    import os
+
+    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    update_url = "https://www.velarion.co.ke/vps_update.zip"
+    dl_path = os.path.join(root_dir, "vps_update_remote.zip")
+
+    try:
+        req = urllib.request.Request(update_url, headers={"User-Agent": "Mozilla/5.0 VelarionUpdater/1.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            with open(dl_path, "wb") as f:
+                f.write(resp.read())
+
+        with zipfile.ZipFile(dl_path, "r") as z:
+            z.extractall(root_dir)
+
+        try:
+            os.remove(dl_path)
+        except Exception:
+            pass
+
+        def _restart_soon():
+            time.sleep(1.0)
+            os._exit(0)
+
+        threading.Thread(target=_restart_soon, daemon=True).start()
+        return {"success": True, "message": "Updated and scheduled engine reload in 1s"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Update failed: {e}")
+
+
+
 @app.get("/api/positions")
 def get_positions():
     adapter = coordinator.get_active_adapter()

@@ -22,14 +22,8 @@ class TrendPullbackStrategy(BaseStrategy):
             return None
 
         if state.last_candle_open is not None:
-            if state.session not in (SessionName.LONDON_NY_OVERLAP, SessionName.NEW_YORK):
+            if state.session not in (SessionName.LONDON, SessionName.LONDON_NY_OVERLAP, SessionName.NEW_YORK):
                 return None
-            if state.timestamp is not None:
-                minute_of_day = state.timestamp.hour * 60 + state.timestamp.minute
-                is_overlap_expansion = (750 <= minute_of_day <= 885)
-                is_ny_continuation = (960 <= minute_of_day <= 1110)
-                if not (is_overlap_expansion or is_ny_continuation):
-                    return None
 
         price = state.current_price
         atr = max(state.atr_14, 1.5)
@@ -52,22 +46,22 @@ class TrendPullbackStrategy(BaseStrategy):
             if pullback_zone_bottom <= price <= pullback_zone_top:
                 # RSI not overbought, showing room to run (between 35 and 65)
                 if 35.0 <= state.rsi_14 <= 65.0:
-                    sl_dist = round(min(max(1.75 * atr, 6.00), 12.00), 2)
-                    if state.recent_swing_low and 5.50 <= (price - state.recent_swing_low) <= 12.00:
-                        sl = state.recent_swing_low - 0.35
+                    sl_dist = round(min(max(0.85 * atr, 1.50), 3.00), 2)
+                    if state.recent_swing_low and 1.20 <= (price - state.recent_swing_low) <= 3.20:
+                        sl = state.recent_swing_low - 0.20
                     else:
                         sl = price - sl_dist
 
-                    sl = round(min(sl, price - 5.50), 2)
-                    sl = round(max(sl, price - 12.00), 2)
+                    sl = round(min(sl, price - 1.40), 2)
+                    sl = round(max(sl, price - 3.50), 2)
                     risk_dist = round(price - sl, 2)
-                    if risk_dist < 5.00 or risk_dist > 12.00:
+                    if risk_dist < 1.20 or risk_dist > 3.50:
                         return None
 
-                    # Take Profit at 2.0x Risk (1:2.0 R:R minimum)
-                    tp = round(price + (2.0 * risk_dist), 2)
+                    # Take Profit at 1.85x Risk (1:1.85 R:R minimum)
+                    tp = round(price + (1.85 * risk_dist), 2)
                     rr = round((tp - price) / risk_dist, 2)
-                    if rr < 1.8:
+                    if rr < 1.7:
                         return None
 
                     return CandidateSetup(
@@ -101,21 +95,21 @@ class TrendPullbackStrategy(BaseStrategy):
             if pullback_zone_bottom <= price <= pullback_zone_top:
                 # RSI not oversold (between 35 and 65)
                 if 35.0 <= state.rsi_14 <= 65.0:
-                    sl_dist = round(min(max(1.75 * atr, 6.00), 12.00), 2)
-                    if state.recent_swing_high and 5.50 <= (state.recent_swing_high - price) <= 12.00:
-                        sl = state.recent_swing_high + 0.35
+                    sl_dist = round(min(max(0.85 * atr, 1.50), 3.00), 2)
+                    if state.recent_swing_high and 1.20 <= (state.recent_swing_high - price) <= 3.20:
+                        sl = state.recent_swing_high + 0.20
                     else:
                         sl = price + sl_dist
 
-                    sl = round(max(sl, price + 5.50), 2)
-                    sl = round(min(sl, price + 12.00), 2)
+                    sl = round(max(sl, price + 1.40), 2)
+                    sl = round(min(sl, price + 3.50), 2)
                     risk_dist = round(sl - price, 2)
-                    if risk_dist < 5.00 or risk_dist > 12.00:
+                    if risk_dist < 1.20 or risk_dist > 3.50:
                         return None
 
-                    tp = round(price - (2.0 * risk_dist), 2)
+                    tp = round(price - (1.85 * risk_dist), 2)
                     rr = round((price - tp) / risk_dist, 2)
-                    if rr < 1.8:
+                    if rr < 1.7:
                         return None
 
                     return CandidateSetup(

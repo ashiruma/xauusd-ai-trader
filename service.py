@@ -905,15 +905,15 @@ class TradingCoordinator:
         return result
 
     def _is_zone_mitigated(self, side: OrderSide, entry_price: float, now_utc: datetime) -> bool:
-        """Prevent repeated whipsaw re-entries at an already-traded price zone ($3.00 radius for 90m)."""
-        cutoff_sec = 5400.0
+        """Prevent repeated whipsaw re-entries at an already-traded price zone ($1.50 radius for 30m in scalping mode)."""
+        cutoff_sec = 1800.0
         kept: List[tuple[datetime, OrderSide, float]] = []
         hit = False
         for z_time, z_side, z_price in self._mitigated_live_zones:
             age = (now_utc - z_time).total_seconds()
             if 0.0 <= age <= cutoff_sec:
                 kept.append((z_time, z_side, z_price))
-                if z_side == side and abs(z_price - entry_price) <= 3.00:
+                if z_side == side and abs(z_price - entry_price) <= 1.50:
                     hit = True
         self._mitigated_live_zones = kept
         if hit:
