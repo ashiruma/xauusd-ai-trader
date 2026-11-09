@@ -9,9 +9,10 @@ interface FleetAccount {
   masked_id: string;
   status: string;
   equity: number;
-  school_completed: boolean;
-  completed_lessons: number;
   server: string;
+  account_mode?: string;
+  school_completed?: boolean;
+  completed_lessons?: number;
   execution_status?: string;
 }
 
@@ -26,13 +27,19 @@ interface BackendStatus {
   bid?: number | null;
   ask?: number | null;
   spread?: string;
+  spread_points?: number;
   source?: string;
   master_account?: string;
+  account?: any;
+  verified_account_mode?: string;
+  engine_profile?: string;
 }
 
 interface FleetData {
   fleet_size: number;
   accounts: FleetAccount[];
+  total_equity?: number;
+  engine_profile?: string;
   daily_profit_cap_wins: number;
   max_drawdown_limit_pct: number;
   member_execution_ready?: boolean;
@@ -354,6 +361,9 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
 
   const isLiveMode = status?.trading_mode === 'LIVE';
   const isMt5Online = Boolean(status?.mt5_connected || status?.is_connected);
+  const verifiedMode = status?.verified_account_mode || (status as any)?.account?.verified_account_mode || '';
+  const serverName = status?.account?.server || '';
+  const isDemo = verifiedMode === 'DEMO' || serverName.toLowerCase().includes('demo');
 
   const filteredAccounts = (fleet?.accounts || []).filter((acc) => {
     if (!accountSearch.trim()) return true;
@@ -534,8 +544,8 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
             >
               {isLiveMode ? 'LIVE MT5 EXECUTION' : 'PAPER SIMULATION'}
             </span>
-            <span className={isLiveMode ? styles.badgeLive : styles.badgePaper}>
-              {isLiveMode ? 'REAL CAPITAL' : 'TEST FEED'}
+            <span className={isLiveMode ? (isDemo ? styles.badgePaper : styles.badgeLive) : styles.badgePaper}>
+              {isLiveMode ? (isDemo ? 'DEMO CAPITAL' : 'REAL CAPITAL') : 'TEST FEED'}
             </span>
           </div>
 
@@ -649,7 +659,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
         <div className={styles.card}>
           <div className={styles.cardEyebrow}>Fleet Capital Pool</div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 6px' }} className={styles.metricMono}>
-            ${totalFleetEquity > 0 ? totalFleetEquity.toLocaleString('en-US', { minimumFractionDigits: 2 }) : '121.52'}
+            ${((totalFleetEquity > 0 ? totalFleetEquity : (status?.account?.equity ?? status?.account?.balance ?? 0))).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
             {fleet ? `${fleet.fleet_size} Onboarded Accounts` : 'Syncing fleet accounts...'}
@@ -659,10 +669,10 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
         <div className={styles.card}>
           <div className={styles.cardEyebrow}>Strategy &amp; Circuit Breakers</div>
           <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 6px' }}>
-            Candidate v2
+            {fleet?.engine_profile || status?.engine_profile || 'OCT19_PROVEN'}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-            3.0% Max DD | 5 Daily Wins Cap
+            {fleet?.max_drawdown_limit_pct ?? 3.0}% Max DD | {fleet?.daily_profit_cap_wins ?? 5} Daily Wins Cap
           </div>
         </div>
       </div>
@@ -675,7 +685,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
               Multi-Account Fleet Roster ({fleet?.fleet_size ?? 0} Onboarded Accounts)
             </h3>
             <div className={styles.sectionSubtitle}>
-              Roster and telemetry only. Member-specific order execution is unavailable until isolated MT5 workers are provisioned.
+              Real-time member account telemetry, broker connectivity, and execution allocation.
             </div>
           </div>
 
@@ -699,8 +709,8 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
                 <th className={styles.th}>BROKER SERVER</th>
                 <th className={styles.th}>STATUS</th>
                 <th className={styles.th} style={{ textAlign: 'right' }}>EQUITY</th>
-                <th className={styles.th} style={{ textAlign: 'center' }}>FOREX ACADEMY</th>
-                <th className={styles.th}>RISK TIER</th>
+                <th className={styles.th} style={{ textAlign: 'center' }}>ACCOUNT TYPE</th>
+                <th className={styles.th}>EXECUTION MODE</th>
               </tr>
             </thead>
             <tbody>
@@ -721,7 +731,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
                     </td>
                     <td className={styles.td}>
                       <span className={styles.statusPending}>
-                        {acc.status} · {acc.execution_status || 'NOT_PROVISIONED'}
+                        {acc.status}
                       </span>
                     </td>
                     <td className={`${styles.td} ${styles.metricMono}`} style={{ textAlign: 'right', fontWeight: 700 }}>
@@ -732,14 +742,16 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
                         style={{
                           fontSize: '11px',
                           fontWeight: 600,
-                          color: acc.school_completed ? 'var(--accent-green)' : 'var(--bullion-gold)',
+                          color: (acc.account_mode === 'REAL' || (!acc.server.toLowerCase().includes('demo') && acc.account_mode !== 'DEMO')) ? 'var(--accent-green)' : 'var(--bullion-gold)',
                         }}
                       >
-                        {acc.school_completed ? 'Foundation 1-5 Passed' : `${acc.completed_lessons}/5 Lessons`}
+                        {acc.account_mode ? `${acc.account_mode} HEDGE` : (acc.server.toLowerCase().includes('demo') ? 'DEMO HEDGE' : 'REAL HEDGE')}
                       </span>
                     </td>
                     <td className={styles.td} style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>
-                      {acc.equity >= 200 ? 'Pro Tier (1.5% Risk)' : 'Standard Cent (1.0% Risk)'}
+                      <span style={{ color: acc.execution_status === 'AUTONOMOUS_LIVE' ? 'var(--accent-green)' : 'var(--text-muted)' }}>
+                        {acc.execution_status === 'AUTONOMOUS_LIVE' ? 'Autonomous 24/5 Live' : (acc.execution_status || 'Provisioned')}
+                      </span>
                     </td>
                   </tr>
                 ))

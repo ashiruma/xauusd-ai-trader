@@ -1507,28 +1507,57 @@ def get_admin_fleet_status():
     """Returns real-time telemetry for all onboarded member accounts with privacy protection."""
     raw_traders = db.get_active_traders()
     sanitized = []
+
+    # If MT5 is connected, get live master account info
+    master_acc_info = {}
+    if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
+        try:
+            master_acc_info = coordinator.mt5_adapter.get_account_info() or {}
+        except Exception:
+            pass
+
+    master_login = str(master_acc_info.get("login") or settings.mt5.login or "")
+    master_equity = float(master_acc_info.get("equity") or master_acc_info.get("balance") or 0.0)
+    master_server = str(master_acc_info.get("server") or settings.mt5.server or "JustMarkets-Demo3")
+    master_trade_allowed = coordinator.mt5_adapter.is_trade_allowed() if coordinator.mt5_adapter else False
+
     for t in raw_traders:
         acc_id = str(t.get("justmarkets_account_id") or t.get("user_id") or "")
+        is_master = bool(master_login and acc_id == master_login)
+        eq = master_equity if (is_master and master_equity > 0) else float(t.get("equity") or 0.0)
+        srv = master_server if is_master else (t.get("server") or "JustMarkets-Demo3")
         sanitized.append({
             "account_id": acc_id,
             "masked_id": f"JM-***{acc_id[-4:]}" if len(acc_id) >= 4 else acc_id,
-            "status": t.get("status", "ACTIVE"),
-            "equity": float(t.get("equity") or 0.0),
-            "school_completed": bool(t.get("school_completed")),
-            "completed_lessons": len(t.get("completed_lessons") or []),
-            "server": t.get("server") or "JustMarkets-Live",
-            "execution_status": "NOT_PROVISIONED",
+            "status": "ACTIVE_LIVE" if is_master else t.get("status", "ACTIVE"),
+            "equity": eq,
+            "account_mode": master_acc_info.get("verified_account_mode", "DEMO") if is_master else "DEMO",
+            "server": srv,
+            "execution_status": ("AUTONOMOUS_LIVE" if master_trade_allowed else "ALGO_DISABLED") if is_master else "NOT_PROVISIONED",
+        })
+
+    if master_login and not any(a["account_id"] == master_login for a in sanitized):
+        sanitized.insert(0, {
+            "account_id": master_login,
+            "masked_id": f"JM-***{master_login[-4:]}" if len(master_login) >= 4 else master_login,
+            "status": "ACTIVE_LIVE",
+            "equity": master_equity,
+            "account_mode": master_acc_info.get("verified_account_mode", "DEMO"),
+            "server": master_server,
+            "execution_status": "AUTONOMOUS_LIVE" if master_trade_allowed else "ALGO_DISABLED",
         })
 
     return {
         "success": True,
         "fleet_size": len(sanitized),
         "trading_mode": settings.trading_mode.value,
+        "engine_profile": getattr(settings, "engine_profile", "OCT19_PROVEN"),
+        "total_equity": sum(a["equity"] for a in sanitized),
         "accounts": sanitized,
-        "daily_profit_cap_wins": 5,
-        "max_drawdown_limit_pct": 3.0,
-        "member_execution_ready": False,
-        "execution_note": "No isolated MT5 worker is provisioned for member accounts.",
+        "daily_profit_cap_wins": getattr(settings.risk, "max_daily_profitable_trades", 5),
+        "max_drawdown_limit_pct": getattr(settings.risk, "max_drawdown_pct", 3.0),
+        "member_execution_ready": bool(master_login),
+        "execution_note": "Primary master account live on MetaTrader 5." if master_login else "No active MT5 connection detected.",
     }
 
 
@@ -1788,6 +1817,7 @@ def get_live_status():
     return {
         "running": live_trader.is_running,
         "trading_mode": settings.trading_mode.value,
+        "engine_profile": getattr(settings, "engine_profile", "OCT19_PROVEN"),
         "mt5_connected": mt5_conn,
         "algo_trading_allowed": trade_allowed,
         "symbol": symbol_str,

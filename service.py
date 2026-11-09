@@ -458,13 +458,14 @@ class TradingCoordinator:
         step2_trigger = 190.0
         step2_lock = 105.0
         tier_label = "STANDARD"
+        launch_trailing_at_be = getattr(settings.risk, "launch_trailing_at_break_even", True)
 
         if is_live_oct19:
             # Prevent premature +$0.25 break-even scratches from legacy .env values on live XAUUSD M15 setups
             be_trigger = max(be_trigger, 125.0)
             be_lock = max(be_lock, 45.0)
-            trailing_trigger = max(trailing_trigger, 240.0)
-            trailing_dist = max(trailing_dist, 95.0)
+            trailing_trigger = be_trigger if launch_trailing_at_be else max(trailing_trigger, 240.0)
+            trailing_dist = max(trailing_dist, 80.0)
             tier_label = "OCT19_INSTITUTIONAL"
         elif getattr(settings.risk, "enable_adaptive_tiers", False):
             active_equity = 1000.0
@@ -476,9 +477,12 @@ class TradingCoordinator:
             tier_params = settings.risk.get_tier_parameters(active_equity)
             be_trigger = tier_params.get("be_trigger_points", be_trigger)
             be_lock = tier_params.get("be_lock_points", be_lock)
-            trailing_trigger = tier_params.get("trailing_trigger_points", trailing_trigger)
+            trailing_trigger = be_trigger if launch_trailing_at_be else tier_params.get("trailing_trigger_points", trailing_trigger)
             trailing_dist = tier_params.get("trailing_distance_points", trailing_dist)
             tier_label = tier_params.get("tier", "STANDARD")
+        else:
+            if launch_trailing_at_be:
+                trailing_trigger = be_trigger
 
         for pos in positions:
             # Determine structural risk distance (R)
@@ -524,10 +528,15 @@ class TradingCoordinator:
                     if new_sl < target_s2:
                         new_sl = target_s2
 
-                # 2. Dynamic Trailing Stop check
-                effective_trail_trigger = max(trailing_trigger, 2.0 * risk_points) if is_live_oct19 else trailing_trigger
+                # 2. Dynamic Trailing Stop check (launches at break-even when configured)
+                effective_trail_trigger = be_trigger if launch_trailing_at_be else (max(trailing_trigger, 2.0 * risk_points) if is_live_oct19 else trailing_trigger)
                 if settings.risk.enable_trailing_stop and profit_points >= effective_trail_trigger:
                     target_trail = round(current_bid - (trailing_dist * point_size), 2)
+                    # When launched at break-even, ensure SL never falls below the locked break-even floor
+                    if settings.risk.enable_break_even and profit_points >= be_trigger:
+                        target_be = round(pos.entry_price + (be_lock * point_size), 2)
+                        if target_trail < target_be:
+                            target_trail = target_be
                     if target_trail > new_sl:
                         new_sl = target_trail
 
@@ -581,10 +590,15 @@ class TradingCoordinator:
                     if pos.stop_loss == 0.0 or target_s2 < new_sl:
                         new_sl = target_s2
 
-                # 2. Dynamic Trailing Stop check
-                effective_trail_trigger = max(trailing_trigger, 2.0 * risk_points) if is_live_oct19 else trailing_trigger
+                # 2. Dynamic Trailing Stop check (launches at break-even when configured)
+                effective_trail_trigger = be_trigger if launch_trailing_at_be else (max(trailing_trigger, 2.0 * risk_points) if is_live_oct19 else trailing_trigger)
                 if settings.risk.enable_trailing_stop and profit_points >= effective_trail_trigger:
                     target_trail = round(current_ask + (trailing_dist * point_size), 2)
+                    # When launched at break-even, ensure SL never falls below the locked break-even ceiling
+                    if settings.risk.enable_break_even and profit_points >= be_trigger:
+                        target_be = round(pos.entry_price - (be_lock * point_size), 2)
+                        if target_trail > target_be:
+                            target_trail = target_be
                     if pos.stop_loss == 0.0 or target_trail < new_sl:
                         new_sl = target_trail
 

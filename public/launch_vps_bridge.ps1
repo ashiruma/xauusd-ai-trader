@@ -178,6 +178,7 @@ if (Test-Path (Join-Path $root ".venv\Scripts\python.exe")) {
 Write-Host "`n[2/4] Starting Python Trading Engine on 127.0.0.1:$enginePort and [::1]:$enginePort..." -ForegroundColor Yellow
 
 $engineLog = Join-Path $root "data\engine.log"
+$crashLog = Join-Path $root "data\engine_crash.log"
 $dataDir = Join-Path $root "data"
 if (-not (Test-Path $dataDir)) { New-Item -ItemType Directory -Path $dataDir -Force | Out-Null }
 
@@ -189,7 +190,7 @@ $pythonArgs = if (Test-Path $dualLauncher) {
     "-u -m uvicorn api.app:app --host 127.0.0.1 --port $enginePort --no-access-log --log-level warning --timeout-keep-alive 30"
 }
 
-$pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
+$pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -WorkingDirectory $root -RedirectStandardError $crashLog -PassThru -WindowStyle Minimized
 Write-Host " -> Python Uvicorn engine launched (PID: $($pythonProcess.Id)) on port $enginePort" -ForegroundColor Green
 
 Start-Sleep -Seconds 2
@@ -447,13 +448,43 @@ while ($true) {
         }
 
         if ($isExited) {
-            try { Write-Host "`n[FATAL] Python trading engine exited unexpectedly! Restarting..." -ForegroundColor Red } catch {}
-            try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
-            Start-Sleep -Seconds 2
-            $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
+            if (-not $fatalCrashCount) { $fatalCrashCount = 0 }
+            $fatalCrashCount++
+            try { Write-Host "`n[FATAL] Python trading engine exited unexpectedly! (Attempt #$fatalCrashCount)" -ForegroundColor Red } catch {}
+            if (Test-Path $crashLog) {
+                try {
+                    $recentCrash = Get-Content $crashLog -Tail 15 -ErrorAction SilentlyContinue
+                    if ($recentCrash) {
+                        Write-Host "--- Python Crash Stderr ($crashLog) ---" -ForegroundColor Yellow
+                        $recentCrash | Write-Host -ForegroundColor Red
+                        Write-Host "---------------------------------------" -ForegroundColor Yellow
+                    }
+                } catch {}
+            }
+            # Terminate stale listeners on enginePort before restarting
+            try {
+                $staleListeners = Get-NetTCPConnection -LocalPort $enginePort -State Listen -ErrorAction SilentlyContinue
+                if ($staleListeners) {
+                    foreach ($conn in $staleListeners) {
+                        if ($conn.OwningProcess -gt 4) {
+                            Write-Host " -> Terminating stale process (PID $($conn.OwningProcess)) holding port $enginePort..." -ForegroundColor Yellow
+                            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+                        }
+                    }
+                }
+            } catch {}
+            try { Get-Process python, pythonw -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
+            $restartWait = if ($fatalCrashCount -gt 3) { 10 } else { 2 }
+            if ($fatalCrashCount -gt 3) {
+                Write-Host " -> Repeated crashes detected. Pausing ${restartWait}s before restart attempt..." -ForegroundColor Yellow
+            }
+            Start-Sleep -Seconds $restartWait
+            $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -WorkingDirectory $root -RedirectStandardError $crashLog -PassThru -WindowStyle Minimized
             $consecutiveFailures = 0
             Start-Sleep -Seconds 4
             continue
+        } else {
+            $fatalCrashCount = 0
         }
 
         # 2. Ensure cloudflared service stays running if installed

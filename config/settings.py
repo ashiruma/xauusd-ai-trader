@@ -87,6 +87,7 @@ class RiskConfig(BaseModel):
     break_even_trigger_points: float = Field(default=80.0, description="Points in profit before moving SL to BE (80 points = $0.80)")
     break_even_lock_points: float = Field(default=25.0, description="Points above entry to lock in when moving to BE (25 points = $0.25)")
     enable_trailing_stop: bool = Field(default=True, description="Enable dynamic trailing stop")
+    launch_trailing_at_break_even: bool = Field(default=True, description="Immediately launch dynamic trailing stop when trade hits the break-even trigger, maintaining SL at or above BE lock")
     trailing_trigger_points: float = Field(default=150.0, description="Points in profit before activating trailing stop (150 points = $1.50)")
     trailing_distance_points: float = Field(default=80.0, description="Distance behind current price to maintain trailing SL (80 points = $0.80)")
 

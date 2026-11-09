@@ -196,6 +196,92 @@ def test_trailing_stop_sell(test_coordinator):
     assert adapter._positions[ticket].stop_loss == 2648.30
 
 
+def test_trailing_stop_launches_at_break_even_buy(test_coordinator, monkeypatch):
+    """
+    Verifies that when launch_trailing_at_break_even is active:
+    1. At BE trigger (80 pts = $0.80), SL locks at entry + 25 pts ($0.25).
+    2. At +120 pts ($1.20) profit, trailing stop (80 pts dist) immediately ratchets SL to 2650.40.
+    """
+    monkeypatch.setattr(settings.risk, "launch_trailing_at_break_even", True)
+    monkeypatch.setattr(settings.risk, "break_even_trigger_points", 80.0)
+    monkeypatch.setattr(settings.risk, "break_even_lock_points", 25.0)
+    monkeypatch.setattr(settings.risk, "trailing_distance_points", 80.0)
+    monkeypatch.setattr(settings.risk, "enable_trailing_stop", True)
+    monkeypatch.setattr(settings.risk, "enable_break_even", True)
+
+    adapter = test_coordinator.paper_adapter
+    ticket = 7000199
+    adapter._positions[ticket] = Position(
+        ticket=ticket,
+        symbol="XAUUSD",
+        side=OrderSide.BUY,
+        lots=0.01,
+        entry_price=2650.00,
+        current_price=2650.00,
+        stop_loss=2645.00,
+        take_profit=2670.00,
+        floating_pnl=0.0,
+        magic_number=108824,
+        open_time=datetime.now(timezone.utc)
+    )
+
+    # Step 1: Market hits exactly BE trigger (+85 pts = $0.85)
+    mods = test_coordinator.manage_open_positions(2650.85, 2651.10)
+    assert len(mods) == 1
+    assert mods[0]["new_sl"] == 2650.25  # BE lock: 2650.00 + 0.25
+
+    # Step 2: Market extends to +120 pts ($1.20 move, bid=2651.20)
+    # Trailing stop at 80 pts distance: 2651.20 - 0.80 = 2650.40 (above BE lock of 2650.25!)
+    mods2 = test_coordinator.manage_open_positions(2651.20, 2651.45)
+    assert len(mods2) == 1
+    assert mods2[0]["trigger"] == "TRAILING_STOP"
+    assert mods2[0]["new_sl"] == 2650.40
+    assert adapter._positions[ticket].stop_loss == 2650.40
+
+
+def test_trailing_stop_launches_at_break_even_sell(test_coordinator, monkeypatch):
+    """
+    Verifies that for SELL:
+    1. At BE trigger (80 pts = $0.80 drop), SL locks at entry - 25 pts ($0.25).
+    2. At +130 pts ($1.30 drop, ask=2648.70), trailing stop (80 pts dist) immediately ratchets SL to 2649.50.
+    """
+    monkeypatch.setattr(settings.risk, "launch_trailing_at_break_even", True)
+    monkeypatch.setattr(settings.risk, "break_even_trigger_points", 80.0)
+    monkeypatch.setattr(settings.risk, "break_even_lock_points", 25.0)
+    monkeypatch.setattr(settings.risk, "trailing_distance_points", 80.0)
+    monkeypatch.setattr(settings.risk, "enable_trailing_stop", True)
+    monkeypatch.setattr(settings.risk, "enable_break_even", True)
+
+    adapter = test_coordinator.paper_adapter
+    ticket = 7000200
+    adapter._positions[ticket] = Position(
+        ticket=ticket,
+        symbol="XAUUSD",
+        side=OrderSide.SELL,
+        lots=0.01,
+        entry_price=2650.00,
+        current_price=2650.00,
+        stop_loss=2655.00,
+        take_profit=2630.00,
+        floating_pnl=0.0,
+        magic_number=108824,
+        open_time=datetime.now(timezone.utc)
+    )
+
+    # Step 1: Market drops past BE trigger (+85 pts drop, ask=2649.15)
+    mods = test_coordinator.manage_open_positions(2648.90, 2649.15)
+    assert len(mods) == 1
+    assert mods[0]["new_sl"] == 2649.75  # BE lock: 2650.00 - 0.25
+
+    # Step 2: Market extends lower to +130 pts drop (ask=2648.70)
+    # Trailing stop at 80 pts distance: 2648.70 + 0.80 = 2649.50 (tighter than BE lock of 2649.75!)
+    mods2 = test_coordinator.manage_open_positions(2648.45, 2648.70)
+    assert len(mods2) == 1
+    assert mods2[0]["trigger"] == "TRAILING_STOP"
+    assert mods2[0]["new_sl"] == 2649.50
+    assert adapter._positions[ticket].stop_loss == 2649.50
+
+
 def test_account_connect_rejects_under_100_deposit(monkeypatch):
     """
     Verifies that the retired /api/account/connect endpoint fails closed with HTTP 410.

@@ -39,7 +39,7 @@ class LiquiditySweepStrategy(BaseStrategy):
             ("SwingLow", state.recent_swing_low),
         ]
 
-        if not macro_bear_stack and state.regime != MarketRegimeType.TREND_DOWN and state.m1_impulse_dollars > -2.00:
+        if not macro_bear_stack and state.regime != MarketRegimeType.TREND_DOWN and state.m1_impulse_dollars > -0.80:
             for label, support_level in support_candidates:
                 if not support_level:
                     continue

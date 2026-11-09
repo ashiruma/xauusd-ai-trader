@@ -12,6 +12,7 @@ import asyncio
 import os
 import socket
 import sys
+import time
 from pathlib import Path
 from typing import List
 
@@ -23,15 +24,29 @@ if str(ROOT) not in sys.path:
 import uvicorn
 
 
-def _bind_loopback_sockets(port: int) -> List[socket.socket]:
+def _bind_loopback_sockets(port: int, max_retries: int = 5) -> List[socket.socket]:
     sockets: List[socket.socket] = []
 
-    # 1. IPv4 loopback: 127.0.0.1:<port>
-    s4 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s4.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s4.bind(("127.0.0.1", port))
-    s4.set_inheritable(True)
-    sockets.append(s4)
+    # 1. IPv4 loopback: 127.0.0.1:<port> with retry if port is briefly held
+    s4 = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            s4 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s4.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s4.bind(("127.0.0.1", port))
+            s4.set_inheritable(True)
+            sockets.append(s4)
+            break
+        except OSError as e:
+            if s4:
+                try:
+                    s4.close()
+                except OSError:
+                    pass
+            if attempt < max_retries:
+                time.sleep(1.0)
+            else:
+                raise OSError(f"Failed to bind IPv4 loopback on 127.0.0.1:{port} after {max_retries} attempts: {e}")
 
     # 2. IPv6 loopback: [::1]:<port> (strictly V6-only so it coexists cleanly with s4)
     try:
@@ -43,7 +58,7 @@ def _bind_loopback_sockets(port: int) -> List[socket.socket]:
         s6.set_inheritable(True)
         sockets.append(s6)
     except OSError:
-        # IPv6 disabled on host OS; IPv4 loopback remains active
+        # IPv6 disabled on host OS or port occupied; IPv4 loopback remains active
         pass
 
     return sockets
@@ -77,7 +92,20 @@ def main() -> None:
             port = int(sys.argv[1])
         except ValueError:
             pass
-    asyncio.run(_serve(port))
+    try:
+        asyncio.run(_serve(port))
+    except Exception as e:
+        import traceback
+        err_msg = traceback.format_exc()
+        print(f"[FATAL UVICORN CRASH] {err_msg}", file=sys.stderr)
+        try:
+            crash_file = ROOT / "data" / "engine_crash.log"
+            crash_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(crash_file, "a", encoding="utf-8") as f:
+                f.write(f"\n[{time.strftime('%Y-%m-%d %H:%M:%S')}] {err_msg}\n")
+        except Exception:
+            pass
+        sys.exit(1)
 
 
 if __name__ == "__main__":
