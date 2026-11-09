@@ -185,11 +185,12 @@ class LegacyRiskEngine:
         daily_loss_pct = 0.0
         if self.daily_starting_equity and self.daily_starting_equity > 0:
             daily_loss_pct = max(0.0, -self.daily_pnl) / self.daily_starting_equity * 100.0
-        if daily_loss_pct >= settings.risk.max_daily_loss_pct:
-            return reject("REJECT_MAX_DAILY_LOSS", f"Daily loss limit reached ({daily_loss_pct:.2f}% >= {settings.risk.max_daily_loss_pct}%)")
+        eff_daily_loss_pct = max(settings.risk.max_daily_loss_pct, 8.0) if (self.daily_starting_equity and self.daily_starting_equity < 250.0) else settings.risk.max_daily_loss_pct
+        if daily_loss_pct >= eff_daily_loss_pct:
+            return reject("REJECT_MAX_DAILY_LOSS", f"Daily loss limit reached ({daily_loss_pct:.2f}% >= {eff_daily_loss_pct}%)")
         # Daily profit target lockout: scale dynamically by percentage for accounts < $400
         # (avoiding an inappropriate $20 implied target on a $10 micro account)
-        daily_target_pct = OCT19_DAILY_PROFIT_TARGET_PCT
+        daily_target_pct = getattr(settings.risk, "daily_profit_target_pct", 10.0)
         if self.daily_starting_equity and self.daily_starting_equity < 400.0:
             target_usd = round(self.daily_starting_equity * (daily_target_pct / 100.0), 2)
         else:

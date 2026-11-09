@@ -132,9 +132,14 @@ class AccountDailySession:
                 return False, f"Post-trade anti-whipsaw breather active ({rem}s remaining)."
 
         # Daily loss circuit breaker check
-        max_daily_loss_pct = getattr(settings.risk, "max_daily_loss_pct", 3.0)
-        # For small micro accounts ($10 - $50), adapt loss limit to permit minimum broker execution (up to $2.00 risk on $10 account)
-        effective_loss_pct = max(max_daily_loss_pct, 20.0) if self.starting_balance < 50.0 else max_daily_loss_pct
+        max_daily_loss_pct = getattr(settings.risk, "max_daily_loss_pct", 6.0)
+        # Adapt loss limit for accounts < $250 to allow normal micro-lot stopout buffer
+        if self.starting_balance < 50.0:
+            effective_loss_pct = max(max_daily_loss_pct, 20.0)
+        elif self.starting_balance < 250.0:
+            effective_loss_pct = max(max_daily_loss_pct, 8.0)
+        else:
+            effective_loss_pct = max_daily_loss_pct
         if self.starting_balance > 0:
             current_loss_pct = max(0.0, -self.daily_realized_pnl) / self.starting_balance * 100.0
             if current_loss_pct >= effective_loss_pct:

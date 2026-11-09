@@ -386,6 +386,30 @@ class TradingCoordinator:
         self.risk_engine.reset_drawdown_baseline(new_equity)
         self._green_day_locked_date = None
         self._green_day_lock_reason = None
+
+        # Synchronize multi_account_governor session so active sessions clear their daily loss locks immediately
+        adapter = self.get_active_adapter()
+        if adapter and adapter.is_connected():
+            try:
+                acc_info = adapter.get_account_info()
+                primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
+                session = multi_account_governor.get_or_register_account(
+                    primary_acc_id,
+                    current_balance=new_equity,
+                    current_date=datetime.now(timezone.utc).date()
+                )
+                session.starting_balance = round(new_equity, 2)
+                session.current_balance = round(new_equity, 2)
+                session.daily_realized_pnl = 0.0
+                session.daily_profitable_trades = 0
+                session.daily_losing_trades = 0
+                session.is_daily_locked = False
+                session.lock_reason = None
+                session.last_loss_exit_time = None
+                session.last_trade_exit_time = None
+            except Exception as e:
+                logger.debug(f"Governor reset note: {e}")
+
         return {
             "success": True,
             "message": f"Risk engine baseline reset to ${new_equity:.2f}",
@@ -461,11 +485,11 @@ class TradingCoordinator:
         launch_trailing_at_be = getattr(settings.risk, "launch_trailing_at_break_even", True)
 
         if is_live_oct19:
-            # Prevent premature +$0.25 break-even scratches from legacy .env values on live XAUUSD M15 setups
-            be_trigger = max(be_trigger, 125.0)
-            be_lock = max(be_lock, 45.0)
+            # Prevent premature break-even scratches on live XAUUSD M15 setups
+            be_trigger = max(be_trigger, 160.0)
+            be_lock = max(be_lock, 35.0)
             trailing_trigger = be_trigger if launch_trailing_at_be else max(trailing_trigger, 240.0)
-            trailing_dist = max(trailing_dist, 80.0)
+            trailing_dist = max(trailing_dist, 110.0)
             tier_label = "OCT19_INSTITUTIONAL"
         elif getattr(settings.risk, "enable_adaptive_tiers", False):
             active_equity = 1000.0
@@ -743,7 +767,12 @@ class TradingCoordinator:
 
                 # 2. Post-boot daily loss circuit breaker
                 if can_proceed and primary_session.starting_balance > 0:
-                    eff_loss_pct = max(settings.risk.max_daily_loss_pct, 20.0) if primary_session.starting_balance < 50.0 else settings.risk.max_daily_loss_pct
+                    if primary_session.starting_balance < 50.0:
+                        eff_loss_pct = max(settings.risk.max_daily_loss_pct, 20.0)
+                    elif primary_session.starting_balance < 250.0:
+                        eff_loss_pct = max(settings.risk.max_daily_loss_pct, 8.0)
+                    else:
+                        eff_loss_pct = settings.risk.max_daily_loss_pct
                     cur_loss_pct = max(0.0, -primary_session.daily_realized_pnl) / primary_session.starting_balance * 100.0
                     if cur_loss_pct >= eff_loss_pct:
                         can_proceed = False
