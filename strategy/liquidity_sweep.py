@@ -37,7 +37,7 @@ class LiquiditySweepStrategy(BaseStrategy):
             ("AsianLow", state.asian_range_low),
         ]
 
-        if state.m1_impulse_dollars > -0.80:
+        if state.m1_impulse_dollars > -2.00:
             for label, support_level in support_candidates:
                 if not support_level or state.regime == MarketRegimeType.TREND_DOWN:
                     continue

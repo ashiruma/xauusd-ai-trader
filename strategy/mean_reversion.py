@@ -15,16 +15,17 @@ class MeanReversionStrategy(BaseStrategy):
         super().__init__(strategy_id="XAU_MEAN_REVERSION", name="XAUUSD Range Liquidity Reversion")
 
     def evaluate(self, state: MarketState) -> Optional[CandidateSetup]:
-        # Strictly range-bound mean reversion: never fade active trends, high-vol spikes, news, or London/NY overlap
-        if state.regime != MarketRegimeType.RANGE:
+        # Avoid trading against strong trend/volatility regimes, illiquid rollover, or wide spreads
+        if state.regime in (
+            MarketRegimeType.TREND_UP,
+            MarketRegimeType.TREND_DOWN,
+            MarketRegimeType.HIGH_VOLATILITY,
+            MarketRegimeType.NEWS_EVENT,
+        ):
             return None
-        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS, SessionName.LONDON_NY_OVERLAP):
+        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS):
             return None
         if state.spread_points > 30.0:
-            return None
-
-        # Velocity check: never buy into an active downward impulse (falling knife)
-        if state.m1_impulse_dollars <= -0.75:
             return None
 
         price = state.current_price
@@ -36,7 +37,7 @@ class MeanReversionStrategy(BaseStrategy):
             support_level
             and 0.0 <= (price - support_level) <= (0.8 * atr)
             and state.rsi_14 <= 38.0
-            and state.m1_impulse_dollars > -0.75
+            and state.m1_impulse_dollars > -2.00
         ):
             if state.last_candle_open is not None and state.last_candle_low is not None:
                 if state.atr_14 > max(5.50, 0.0025 * price):
