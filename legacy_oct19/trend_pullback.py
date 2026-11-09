@@ -18,59 +18,55 @@ class TrendPullbackStrategy(BaseStrategy):
         # Only trade in confirmed directional regimes with healthy spread
         if state.regime not in (MarketRegimeType.TREND_UP, MarketRegimeType.TREND_DOWN):
             return None
-        if state.spread_points > 32.0:
+        if state.spread_points > 35.0:
+            return None
+
+        # Exclude illiquid rollover and off-hours; trade active sessions
+        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS):
             return None
 
         has_candle_ctx = state.last_candle_open is not None
-        if has_candle_ctx:
-            # Active intraday scalping across London, London/NY Overlap, and New York
-            if state.session not in (SessionName.LONDON, SessionName.LONDON_NY_OVERLAP, SessionName.NEW_YORK):
-                return None
-
         price = state.current_price
         atr = max(state.atr_14, 1.5)
 
         # 1. Bullish Setup (TREND_UP)
         if state.regime == MarketRegimeType.TREND_UP:
-            if price < state.ema_200 or state.ema_50 < state.ema_200:
-                return None
-
             if has_candle_ctx:
-                # Require directional bullish confirmation (never buy a red falling-knife candle)
-                if price <= state.last_candle_open or price < (state.ema_9 - 0.15 * atr) or state.m1_impulse_dollars <= -1.80:
+                # Prevent buying falling-knife impulse dumps
+                if state.m1_impulse_dollars <= -2.50:
                     return None
 
-            pullback_zone_top = max(state.ema_21, state.ema_9) + (0.55 * atr)
-            pullback_zone_bottom = state.ema_50 - (0.50 * atr)
+            pullback_zone_top = max(state.ema_21, state.ema_9) + (0.65 * atr)
+            pullback_zone_bottom = state.ema_50 - (0.65 * atr)
 
-            is_value_pullback = (pullback_zone_bottom <= price <= pullback_zone_top) and (35.0 <= state.rsi_14 <= 68.0)
+            is_value_pullback = (pullback_zone_bottom <= price <= pullback_zone_top) and (30.0 <= state.rsi_14 <= 76.0)
             is_ema9_flag = (
                 has_candle_ctx
-                and state.ema_9 > state.ema_21 > state.ema_50
+                and state.ema_9 > state.ema_21
                 and state.last_candle_low is not None
-                and state.last_candle_low <= (state.ema_9 + 0.45 * atr)
-                and state.ema_21 <= price <= (state.ema_9 + 0.55 * atr)
-                and 38.0 <= state.rsi_14 <= 76.0
+                and state.last_candle_low <= (state.ema_9 + 0.50 * atr)
+                and state.ema_21 <= price <= (state.ema_9 + 0.65 * atr)
+                and 35.0 <= state.rsi_14 <= 78.0
             )
 
             if is_value_pullback or is_ema9_flag:
-                sl_dist = round(min(max(0.85 * atr, 1.50), 3.00), 2)
-                if state.recent_swing_low and 1.20 <= (price - state.recent_swing_low) <= 3.20:
+                sl_dist = round(min(max(0.85 * atr, 1.50), 3.20), 2)
+                if state.recent_swing_low and 1.20 <= (price - state.recent_swing_low) <= 3.50:
                     sl = state.recent_swing_low - 0.20
-                elif has_candle_ctx and state.last_candle_low is not None and 1.20 <= (price - state.last_candle_low) <= 3.20:
+                elif has_candle_ctx and state.last_candle_low is not None and 1.20 <= (price - state.last_candle_low) <= 3.50:
                     sl = state.last_candle_low - 0.25
                 else:
                     sl = price - sl_dist
 
-                sl = round(min(sl, price - 1.40), 2)
-                sl = round(max(sl, price - 3.50), 2)
+                sl = round(min(sl, price - 1.30), 2)
+                sl = round(max(sl, price - 3.80), 2)
                 risk_dist = round(price - sl, 2)
-                if risk_dist < 1.20 or risk_dist > 3.50:
+                if risk_dist < 1.10 or risk_dist > 3.80:
                     return None
 
-                tp = round(price + (1.85 * risk_dist), 2)
+                tp = round(price + (1.60 * risk_dist), 2)
                 rr = round((tp - price) / risk_dist, 2)
-                if rr < 1.7:
+                if rr < 1.3:
                     return None
 
                 return CandidateSetup(
@@ -88,44 +84,42 @@ class TrendPullbackStrategy(BaseStrategy):
 
         # 2. Bearish Setup (TREND_DOWN)
         elif state.regime == MarketRegimeType.TREND_DOWN:
-            if price > state.ema_200 or state.ema_50 > state.ema_200:
-                return None
-
             if has_candle_ctx:
-                if price >= state.last_candle_open or price > (state.ema_9 + 0.15 * atr) or state.m1_impulse_dollars >= 1.80:
+                # Prevent shorting violent upward spikes
+                if state.m1_impulse_dollars >= 2.50:
                     return None
 
-            pullback_zone_bottom = min(state.ema_21, state.ema_9) - (0.55 * atr)
-            pullback_zone_top = state.ema_50 + (0.35 * atr)
+            pullback_zone_bottom = min(state.ema_21, state.ema_9) - (0.65 * atr)
+            pullback_zone_top = state.ema_50 + (0.65 * atr)
 
-            is_value_pullback = (pullback_zone_bottom <= price <= pullback_zone_top) and (32.0 <= state.rsi_14 <= 65.0)
+            is_value_pullback = (pullback_zone_bottom <= price <= pullback_zone_top) and (24.0 <= state.rsi_14 <= 70.0)
             is_ema9_flag = (
                 has_candle_ctx
-                and state.ema_9 < state.ema_21 < state.ema_50
+                and state.ema_9 < state.ema_21
                 and state.last_candle_high is not None
-                and state.last_candle_high >= (state.ema_9 - 0.45 * atr)
-                and (state.ema_9 - 0.55 * atr) <= price <= state.ema_21
-                and 24.0 <= state.rsi_14 <= 62.0
+                and state.last_candle_high >= (state.ema_9 - 0.50 * atr)
+                and (state.ema_9 - 0.65 * atr) <= price <= state.ema_21
+                and 22.0 <= state.rsi_14 <= 65.0
             )
 
             if is_value_pullback or is_ema9_flag:
-                sl_dist = round(min(max(0.85 * atr, 1.50), 3.00), 2)
-                if state.recent_swing_high and 1.20 <= (state.recent_swing_high - price) <= 3.20:
+                sl_dist = round(min(max(0.85 * atr, 1.50), 3.20), 2)
+                if state.recent_swing_high and 1.20 <= (state.recent_swing_high - price) <= 3.50:
                     sl = state.recent_swing_high + 0.20
-                elif has_candle_ctx and state.last_candle_high is not None and 1.20 <= (state.last_candle_high - price) <= 3.20:
+                elif has_candle_ctx and state.last_candle_high is not None and 1.20 <= (state.last_candle_high - price) <= 3.50:
                     sl = state.last_candle_high + 0.25
                 else:
                     sl = price + sl_dist
 
-                sl = round(max(sl, price + 1.40), 2)
-                sl = round(min(sl, price + 3.50), 2)
+                sl = round(max(sl, price + 1.30), 2)
+                sl = round(min(sl, price + 3.80), 2)
                 risk_dist = round(sl - price, 2)
-                if risk_dist < 1.20 or risk_dist > 3.50:
+                if risk_dist < 1.10 or risk_dist > 3.80:
                     return None
 
-                tp = round(price - (1.85 * risk_dist), 2)
+                tp = round(price - (1.60 * risk_dist), 2)
                 rr = round((price - tp) / risk_dist, 2)
-                if rr < 1.7:
+                if rr < 1.3:
                     return None
 
                 return CandidateSetup(

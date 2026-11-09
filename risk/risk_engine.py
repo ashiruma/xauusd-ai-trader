@@ -184,14 +184,14 @@ class RiskEngine:
             self._mitigated_zones = [
                 (z_ts, z_side, z_px)
                 for (z_ts, z_side, z_px) in self._mitigated_zones
-                if 0.0 <= (now_eval_utc - z_ts).total_seconds() < 10800.0
+                if 0.0 <= (now_eval_utc - z_ts).total_seconds() < 180.0
             ]
             for z_ts, z_side, z_px in self._mitigated_zones:
-                if abs(signal.entry - z_px) <= 4.00:
+                if z_side == signal.side and abs(signal.entry - z_px) <= 0.50:
                     elapsed_m = int((now_eval_utc - z_ts).total_seconds() // 60)
                     return reject(
                         "REJECT_MITIGATED_ZONE",
-                        f"Price zone ${z_px:.2f} (+/- $4.00) already traded {elapsed_m}m ago"
+                        f"Price zone ${z_px:.2f} (+/- $0.50) already traded {elapsed_m}m ago"
                     )
 
         # 6. Max Open Positions

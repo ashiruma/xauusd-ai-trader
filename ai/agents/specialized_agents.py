@@ -7,6 +7,7 @@ Implements focused, purpose-driven multi-agent architecture without needless blo
 """
 
 from typing import Dict, Any, List
+from config.settings import settings
 from data.models import MarketState, CandidateSetup, OrderSide, MarketRegimeType
 
 
@@ -62,20 +63,20 @@ class VolatilityMomentumAnalyst:
         # RSI conditions
         is_trend_cont = setup.strategy_id in ("XAU_TREND_PULLBACK", "XAU_TREND_CONTINUATION_V2")
         if setup.side == OrderSide.BUY:
-            if 40.0 <= state.rsi_14 <= (74.0 if (is_trend_cont and state.regime == MarketRegimeType.TREND_UP) else 60.0):
+            if 30.0 <= state.rsi_14 <= (78.0 if (is_trend_cont and state.regime == MarketRegimeType.TREND_UP) else 68.0):
                 score += 0.25
                 reasons.append(f"RSI in healthy bullish momentum zone ({state.rsi_14:.1f})")
-            elif state.rsi_14 > 78.0:
+            elif state.rsi_14 > 80.0:
                 score -= 0.3
                 reasons.append(f"RSI severely overbought ({state.rsi_14:.1f}), high risk of exhaustion")
             elif state.rsi_14 < 30.0:
                 score += 0.15
                 reasons.append(f"Oversold bounce potential (RSI {state.rsi_14:.1f})")
         elif setup.side == OrderSide.SELL:
-            if (26.0 if (is_trend_cont and state.regime == MarketRegimeType.TREND_DOWN) else 40.0) <= state.rsi_14 <= 60.0:
+            if (22.0 if (is_trend_cont and state.regime == MarketRegimeType.TREND_DOWN) else 32.0) <= state.rsi_14 <= 70.0:
                 score += 0.25
                 reasons.append(f"RSI in healthy bearish momentum zone ({state.rsi_14:.1f})")
-            elif state.rsi_14 < 22.0:
+            elif state.rsi_14 < 20.0:
                 score -= 0.3
                 reasons.append(f"RSI severely oversold ({state.rsi_14:.1f}), high risk of exhaustion")
             elif state.rsi_14 > 70.0:
@@ -100,9 +101,10 @@ class TradeReviewer:
         reasons = []
         is_viable = True
 
-        if setup.risk_reward < 1.5:
+        min_rr = getattr(settings.risk, "min_risk_reward_ratio", 1.3)
+        if setup.risk_reward < min_rr:
             is_viable = False
-            reasons.append(f"Risk/reward {setup.risk_reward:.2f} is under institutional minimum 1.50")
+            reasons.append(f"Risk/reward {setup.risk_reward:.2f} is under institutional minimum {min_rr:.2f}")
         else:
             reasons.append(f"Risk/reward ratio {setup.risk_reward:.2f} satisfies criteria")
 

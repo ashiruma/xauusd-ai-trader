@@ -15,114 +15,124 @@ class TrendPullbackStrategy(BaseStrategy):
         super().__init__(strategy_id="XAU_TREND_PULLBACK", name="XAUUSD Trend Pullback")
 
     def evaluate(self, state: MarketState) -> Optional[CandidateSetup]:
-        # Only trade in confirmed directional regimes
+        # Only trade in confirmed directional regimes with healthy spread
         if state.regime not in (MarketRegimeType.TREND_UP, MarketRegimeType.TREND_DOWN):
             return None
-        if state.spread_points > 30.0:
+        if state.spread_points > 35.0:
             return None
 
-        if state.last_candle_open is not None:
-            if state.session not in (SessionName.LONDON, SessionName.LONDON_NY_OVERLAP, SessionName.NEW_YORK):
-                return None
+        # Exclude illiquid rollover and off-hours; trade active sessions
+        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS):
+            return None
 
+        has_candle_ctx = state.last_candle_open is not None
         price = state.current_price
         atr = max(state.atr_14, 1.5)
 
         # 1. Bullish Setup (TREND_UP)
         if state.regime == MarketRegimeType.TREND_UP:
-            if state.last_candle_open is not None and state.last_candle_low is not None:
-                if price <= state.last_candle_open or price < state.ema_9 or state.m1_impulse_dollars <= -1.50:
+            if has_candle_ctx:
+                # Prevent buying falling-knife impulse dumps
+                if state.m1_impulse_dollars <= -2.50:
                     return None
-                if state.last_candle_low > (state.ema_21 + 0.15 * atr) or price > (state.ema_21 + 0.35 * atr):
+
+            pullback_zone_top = max(state.ema_21, state.ema_9) + (0.65 * atr)
+            pullback_zone_bottom = state.ema_50 - (0.65 * atr)
+
+            is_value_pullback = (pullback_zone_bottom <= price <= pullback_zone_top) and (30.0 <= state.rsi_14 <= 76.0)
+            is_ema9_flag = (
+                has_candle_ctx
+                and state.ema_9 > state.ema_21
+                and state.last_candle_low is not None
+                and state.last_candle_low <= (state.ema_9 + 0.50 * atr)
+                and state.ema_21 <= price <= (state.ema_9 + 0.65 * atr)
+                and 35.0 <= state.rsi_14 <= 78.0
+            )
+
+            if is_value_pullback or is_ema9_flag:
+                sl_dist = round(min(max(0.85 * atr, 1.50), 3.20), 2)
+                if state.recent_swing_low and 1.20 <= (price - state.recent_swing_low) <= 3.50:
+                    sl = state.recent_swing_low - 0.20
+                elif has_candle_ctx and state.last_candle_low is not None and 1.20 <= (price - state.last_candle_low) <= 3.50:
+                    sl = state.last_candle_low - 0.25
+                else:
+                    sl = price - sl_dist
+
+                sl = round(min(sl, price - 1.30), 2)
+                sl = round(max(sl, price - 3.80), 2)
+                risk_dist = round(price - sl, 2)
+                if risk_dist < 1.10 or risk_dist > 3.80:
                     return None
-            # Macro trend alignment: price and EMA50 must remain above EMA200
-            if price < state.ema_200 or state.ema_50 < state.ema_200:
-                return None
 
-            # Price pulls back close to EMA21 or between EMA21 and EMA50
-            pullback_zone_top = max(state.ema_21, state.ema_9) + (0.6 * atr)
-            pullback_zone_bottom = state.ema_50 - (0.6 * atr)
+                tp = round(price + (1.60 * risk_dist), 2)
+                rr = round((tp - price) / risk_dist, 2)
+                if rr < 1.3:
+                    return None
 
-            if pullback_zone_bottom <= price <= pullback_zone_top:
-                # RSI not overbought, showing room to run (between 35 and 65)
-                if 35.0 <= state.rsi_14 <= 65.0:
-                    sl_dist = round(min(max(0.85 * atr, 1.50), 3.00), 2)
-                    if state.recent_swing_low and 1.20 <= (price - state.recent_swing_low) <= 3.20:
-                        sl = state.recent_swing_low - 0.20
-                    else:
-                        sl = price - sl_dist
-
-                    sl = round(min(sl, price - 1.40), 2)
-                    sl = round(max(sl, price - 3.50), 2)
-                    risk_dist = round(price - sl, 2)
-                    if risk_dist < 1.20 or risk_dist > 3.50:
-                        return None
-
-                    # Take Profit at 1.85x Risk (1:1.85 R:R minimum)
-                    tp = round(price + (1.85 * risk_dist), 2)
-                    rr = round((tp - price) / risk_dist, 2)
-                    if rr < 1.7:
-                        return None
-
-                    return CandidateSetup(
-                        strategy_id=self.strategy_id,
-                        symbol=state.symbol,
-                        side=OrderSide.BUY,
-                        entry=price,
-                        stop_loss=sl,
-                        take_profit=tp,
-                        risk_reward=rr,
-                        reason=f"Bullish pullback to EMA21 ({state.ema_21:.1f}) in TREND_UP. RSI={state.rsi_14:.1f}",
-                        timestamp=state.timestamp,
-                        expiry=state.timestamp + timedelta(hours=2)
-                    )
+                return CandidateSetup(
+                    strategy_id=self.strategy_id,
+                    symbol=state.symbol,
+                    side=OrderSide.BUY,
+                    entry=price,
+                    stop_loss=sl,
+                    take_profit=tp,
+                    risk_reward=rr,
+                    reason=f"Bullish trend pullback to EMA9/21 ({state.ema_9:.1f}/{state.ema_21:.1f}) in TREND_UP. RSI={state.rsi_14:.1f}",
+                    timestamp=state.timestamp,
+                    expiry=state.timestamp + timedelta(hours=2)
+                )
 
         # 2. Bearish Setup (TREND_DOWN)
         elif state.regime == MarketRegimeType.TREND_DOWN:
-            if state.last_candle_open is not None and state.last_candle_high is not None:
-                if price >= state.last_candle_open or price > state.ema_9 or state.m1_impulse_dollars >= 1.50:
+            if has_candle_ctx:
+                # Prevent shorting violent upward spikes
+                if state.m1_impulse_dollars >= 2.50:
                     return None
-                if state.last_candle_high < (state.ema_21 - 0.15 * atr) or price < (state.ema_21 - 0.35 * atr):
+
+            pullback_zone_bottom = min(state.ema_21, state.ema_9) - (0.65 * atr)
+            pullback_zone_top = state.ema_50 + (0.65 * atr)
+
+            is_value_pullback = (pullback_zone_bottom <= price <= pullback_zone_top) and (24.0 <= state.rsi_14 <= 70.0)
+            is_ema9_flag = (
+                has_candle_ctx
+                and state.ema_9 < state.ema_21
+                and state.last_candle_high is not None
+                and state.last_candle_high >= (state.ema_9 - 0.50 * atr)
+                and (state.ema_9 - 0.65 * atr) <= price <= state.ema_21
+                and 22.0 <= state.rsi_14 <= 65.0
+            )
+
+            if is_value_pullback or is_ema9_flag:
+                sl_dist = round(min(max(0.85 * atr, 1.50), 3.20), 2)
+                if state.recent_swing_high and 1.20 <= (state.recent_swing_high - price) <= 3.50:
+                    sl = state.recent_swing_high + 0.20
+                elif has_candle_ctx and state.last_candle_high is not None and 1.20 <= (state.last_candle_high - price) <= 3.50:
+                    sl = state.last_candle_high + 0.25
+                else:
+                    sl = price + sl_dist
+
+                sl = round(max(sl, price + 1.30), 2)
+                sl = round(min(sl, price + 3.80), 2)
+                risk_dist = round(sl - price, 2)
+                if risk_dist < 1.10 or risk_dist > 3.80:
                     return None
-            # Macro trend alignment: price and EMA50 must remain below EMA200
-            if price > state.ema_200 or state.ema_50 > state.ema_200:
-                return None
 
-            # Price pulls back up to EMA21 or between EMA21 and EMA50
-            pullback_zone_bottom = min(state.ema_21, state.ema_9) - (0.6 * atr)
-            pullback_zone_top = state.ema_50 + (0.3 * atr)
+                tp = round(price - (1.60 * risk_dist), 2)
+                rr = round((price - tp) / risk_dist, 2)
+                if rr < 1.3:
+                    return None
 
-            if pullback_zone_bottom <= price <= pullback_zone_top:
-                # RSI not oversold (between 35 and 65)
-                if 35.0 <= state.rsi_14 <= 65.0:
-                    sl_dist = round(min(max(0.85 * atr, 1.50), 3.00), 2)
-                    if state.recent_swing_high and 1.20 <= (state.recent_swing_high - price) <= 3.20:
-                        sl = state.recent_swing_high + 0.20
-                    else:
-                        sl = price + sl_dist
-
-                    sl = round(max(sl, price + 1.40), 2)
-                    sl = round(min(sl, price + 3.50), 2)
-                    risk_dist = round(sl - price, 2)
-                    if risk_dist < 1.20 or risk_dist > 3.50:
-                        return None
-
-                    tp = round(price - (1.85 * risk_dist), 2)
-                    rr = round((price - tp) / risk_dist, 2)
-                    if rr < 1.7:
-                        return None
-
-                    return CandidateSetup(
-                        strategy_id=self.strategy_id,
-                        symbol=state.symbol,
-                        side=OrderSide.SELL,
-                        entry=price,
-                        stop_loss=sl,
-                        take_profit=tp,
-                        risk_reward=rr,
-                        reason=f"Bearish pullback to EMA21 ({state.ema_21:.1f}) in TREND_DOWN. RSI={state.rsi_14:.1f}",
-                        timestamp=state.timestamp,
-                        expiry=state.timestamp + timedelta(hours=2)
-                    )
+                return CandidateSetup(
+                    strategy_id=self.strategy_id,
+                    symbol=state.symbol,
+                    side=OrderSide.SELL,
+                    entry=price,
+                    stop_loss=sl,
+                    take_profit=tp,
+                    risk_reward=rr,
+                    reason=f"Bearish trend pullback to EMA9/21 ({state.ema_9:.1f}/{state.ema_21:.1f}) in TREND_DOWN. RSI={state.rsi_14:.1f}",
+                    timestamp=state.timestamp,
+                    expiry=state.timestamp + timedelta(hours=2)
+                )
 
         return None

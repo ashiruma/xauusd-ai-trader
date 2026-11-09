@@ -40,7 +40,7 @@ You MUST respond strictly with a valid JSON object matching this schema:
 
 Rules:
 1. If the candidate setup violates structure, risk parameters, or macro caution, output "decision": "NO_TRADE" and "setup_valid": false.
-2. Ensure stop_loss and take_profit provide a minimum 1.5 risk/reward.
+2. Ensure stop_loss and take_profit provide a minimum 1.3 risk/reward.
 3. Return raw JSON ONLY. No markdown formatting, no conversational preamble.
 """
 

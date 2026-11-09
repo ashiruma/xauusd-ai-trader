@@ -1,7 +1,6 @@
 """
 XAU_LIQUIDITY_SWEEP Strategy.
-Institutional smart-money liquidity sweep strategy specialized for XAUUSD.
-Detects stop-runs and false breakouts past key swing points, PDH/PDL, and Asian extremes,
+Detects institutional liquidity sweeps outside key swing levels, PDH/PDL, and Asian range boundaries,
 capitalizing on rapid mean-reversion rejections with asymmetric R:R.
 """
 
@@ -20,9 +19,9 @@ class LiquiditySweepStrategy(BaseStrategy):
         # Do not trade during high-impact news, disordered high-vol spikes, off-hours, or wide spreads
         if state.regime in (MarketRegimeType.NEWS_EVENT, MarketRegimeType.HIGH_VOLATILITY):
             return None
-        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS, SessionName.ASIAN):
+        if state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS):
             return None
-        if state.spread_points > 32.0:
+        if state.spread_points > 35.0:
             return None
 
         price = state.current_price
@@ -39,35 +38,33 @@ class LiquiditySweepStrategy(BaseStrategy):
             ("SwingLow", state.recent_swing_low),
         ]
 
-        if not macro_bear_stack and state.regime != MarketRegimeType.TREND_DOWN and state.m1_impulse_dollars > -2.00:
+        if not macro_bear_stack and state.regime != MarketRegimeType.TREND_DOWN and state.m1_impulse_dollars > -2.50:
             for label, support_level in support_candidates:
                 if not support_level:
                     continue
 
-                # Require actual reclaim above support (0.0 <= dist <= 0.85 ATR) - never buy active breakdown below support
+                # Require actual reclaim above support (0.0 <= dist <= 0.95 ATR)
                 dist_from_support = price - support_level
-                if 0.0 <= dist_from_support <= 0.85 * atr:
+                if 0.0 <= dist_from_support <= 0.95 * atr:
                     if state.last_candle_open is not None and state.last_candle_low is not None:
-                        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP):
+                        # Candle must have dipped into/below support zone
+                        if state.last_candle_low > (support_level + 0.30 * atr):
                             continue
-                        # Candle must have dipped into/below support zone and closed bullishly above open
-                        if state.last_candle_low > (support_level + 0.20 * atr):
-                            continue
-                        if price <= state.last_candle_open or (price - state.last_candle_low) < 0.25:
+                        if price <= (state.last_candle_open - 0.15 * atr):
                             continue
 
-                    if state.rsi_14 <= 50.0:
-                        sl_dist = round(min(max(0.85 * atr, 1.40), 3.00), 2)
+                    if state.rsi_14 <= 54.0:
+                        sl_dist = round(min(max(0.85 * atr, 1.40), 3.20), 2)
                         sl = round(max(min(price, support_level) - 0.35, price - sl_dist), 2)
-                        sl = round(min(sl, price - 1.30), 2)
-                        sl = round(max(sl, price - 3.20), 2)
+                        sl = round(min(sl, price - 1.20), 2)
+                        sl = round(max(sl, price - 3.50), 2)
                         risk_dist = round(price - sl, 2)
-                        if risk_dist <= 0 or risk_dist > 3.20:
+                        if risk_dist <= 0 or risk_dist > 3.50:
                             continue
 
-                        tp = round(price + (1.85 * risk_dist), 2)
+                        tp = round(price + (1.60 * risk_dist), 2)
                         rr = round((tp - price) / risk_dist, 2)
-                        if rr < 1.7:
+                        if rr < 1.3:
                             continue
 
                         return CandidateSetup(
@@ -92,34 +89,32 @@ class LiquiditySweepStrategy(BaseStrategy):
             ("SwingHigh", state.recent_swing_high),
         ]
 
-        if not macro_bull_stack and state.regime != MarketRegimeType.TREND_UP and state.m1_impulse_dollars < 2.00:
+        if not macro_bull_stack and state.regime != MarketRegimeType.TREND_UP and state.m1_impulse_dollars < 2.50:
             for label, resistance_level in resistance_candidates:
                 if not resistance_level:
                     continue
 
-                # Require actual reclaim below resistance (0.0 <= dist <= 0.85 ATR) - never short active breakout above resistance
+                # Require actual reclaim below resistance (0.0 <= dist <= 0.95 ATR)
                 dist_from_resistance = resistance_level - price
-                if 0.0 <= dist_from_resistance <= 0.85 * atr:
+                if 0.0 <= dist_from_resistance <= 0.95 * atr:
                     if state.last_candle_open is not None and state.last_candle_high is not None:
-                        if state.session not in (SessionName.LONDON, SessionName.NEW_YORK, SessionName.LONDON_NY_OVERLAP):
+                        if state.last_candle_high < (resistance_level - 0.30 * atr):
                             continue
-                        if state.last_candle_high < (resistance_level - 0.20 * atr):
-                            continue
-                        if price >= state.last_candle_open or (state.last_candle_high - price) < 0.25:
+                        if price >= (state.last_candle_open + 0.15 * atr):
                             continue
 
-                    if state.rsi_14 >= 50.0:
-                        sl_dist = round(min(max(0.85 * atr, 1.40), 3.00), 2)
+                    if state.rsi_14 >= 46.0:
+                        sl_dist = round(min(max(0.85 * atr, 1.40), 3.20), 2)
                         sl = round(min(max(price, resistance_level) + 0.35, price + sl_dist), 2)
-                        sl = round(max(sl, price + 1.30), 2)
-                        sl = round(min(sl, price + 3.20), 2)
+                        sl = round(max(sl, price + 1.20), 2)
+                        sl = round(min(sl, price + 3.50), 2)
                         risk_dist = round(sl - price, 2)
-                        if risk_dist <= 0 or risk_dist > 3.20:
+                        if risk_dist <= 0 or risk_dist > 3.50:
                             continue
 
-                        tp = round(price - (1.85 * risk_dist), 2)
+                        tp = round(price - (1.60 * risk_dist), 2)
                         rr = round((price - tp) / risk_dist, 2)
-                        if rr < 1.7:
+                        if rr < 1.3:
                             continue
 
                         return CandidateSetup(
