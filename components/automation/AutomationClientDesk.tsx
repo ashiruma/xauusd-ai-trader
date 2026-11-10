@@ -75,7 +75,7 @@ export default function AutomationClientDesk({
       if (action === 'ACTIVATE_DEMO') {
         payload.confirmAccount = accountId;
         payload.confirmEnvironment = 'DEMO';
-        payload.confirmStrategy = 'Trend Continuation v2';
+        payload.confirmStrategy = 'Dynamic Trend Model (v2)';
         payload.confirmRiskSettings = true;
       }
 
@@ -439,7 +439,7 @@ export default function AutomationClientDesk({
           </div>
           <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '6px', padding: '12px' }}>
             <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>4. Broker API Formalization:</span>
-            <div style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>Partner Client List Sync &amp; EA Bridge</div>
+            <div style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>Partner Client List Sync &amp; MT5 Execution Bridge</div>
           </div>
           <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '6px', padding: '12px' }}>
             <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>5. Legal &amp; Compliance Signoff:</span>

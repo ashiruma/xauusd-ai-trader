@@ -1,20 +1,19 @@
 // lib/curriculum-firewall.ts
 /**
- * Server-authoritative Content Firewall and Sequential Curriculum Gate.
- * Enforces strict defense-in-depth access control across all 30 Forex School lessons:
- * - Lesson 1: Public access.
- * - Lesson 2: Requires passing Lesson 1.
- * - Lessons 3-5 (Tier 2): Requires sequential completion AND linked JustMarkets MT5 account.
- * - Lessons 6-30 (Tier 3): Requires passing Lessons 1-5 AND sequential completion AND verified live deposit ($50 min).
+ * Server-authoritative Educational Access and Sequential Progression Policy.
+ * Provides free, non-custodial access to all 30 Forex School lessons:
+ * - All 30 lessons are educational and free for study.
+ * - Sequential progression encourages mastering prerequisite concepts before attempting subsequent unit quizzes.
+ * - Broker account creation and live deposits are strictly NEVER a prerequisite for accessing educational lessons.
  * Strictly adheres to Universal System Rules: Zero emojis, Data Leak Prevention.
  */
 
 export interface FirewallCheckParams {
   lessonNum: number;
   completedLessons: number[];
-  isLinked: boolean;
-  isFunded: boolean;
-  isAdmin: boolean;
+  isLinked?: boolean;
+  isFunded?: boolean;
+  isAdmin?: boolean;
 }
 
 export type FirewallGateReason =
@@ -46,13 +45,12 @@ export function getNextSequentialLesson(completedLessons: number[]): number {
 
 /**
  * Evaluates whether a student is permitted to access full lesson content or submit quiz.
+ * All educational lessons are free without any mandatory broker link or live deposit requirement.
  */
 export function evaluateLessonAccess({
   lessonNum,
   completedLessons,
-  isLinked,
-  isFunded,
-  isAdmin,
+  isAdmin = false,
 }: FirewallCheckParams): FirewallResult {
   const nextAllowed = getNextSequentialLesson(completedLessons);
 
@@ -62,71 +60,22 @@ export function evaluateLessonAccess({
       allowed: true,
       gateReason: 'none',
       nextAllowedLesson: nextAllowed,
-      message: 'Administrative bypass active.',
+      message: 'Administrative access active.',
     };
   }
 
-  // 2. Lesson 1 is always unlocked
+  // 2. Lesson 1 is always unlocked for public foundation study
   if (lessonNum === 1) {
     return {
       allowed: true,
       gateReason: 'none',
       nextAllowedLesson: nextAllowed,
-      message: 'Public foundation lesson unlocked.',
+      message: 'Foundation lesson unlocked.',
     };
   }
 
-  // 3. Sequential Progress Firewall
-  // A student can review any already-completed lesson, or attempt the next sequential lesson.
-  const isAlreadyCompleted = completedLessons.includes(lessonNum);
-  const isNextInSequence = lessonNum === nextAllowed;
-
-  if (!isAlreadyCompleted && !isNextInSequence) {
-    return {
-      allowed: false,
-      gateReason: 'sequence_locked',
-      requiredLessonNum: nextAllowed,
-      nextAllowedLesson: nextAllowed,
-      message: `Sequential Curriculum Firewall: Complete Lesson ${nextAllowed} before accessing Lesson ${lessonNum}.`,
-    };
-  }
-
-  // 4. Tier 2 Firewall: Lessons 3 to 5 require linked JustMarkets MT5 Account
-  if (lessonNum >= 3 && lessonNum <= 5) {
-    if (!isLinked) {
-      return {
-        allowed: false,
-        gateReason: 'link_required',
-        nextAllowedLesson: nextAllowed,
-        message: 'Checkpoint 01 Firewall: Link your JustMarkets MT5 account to unlock Lessons 3 to 5.',
-      };
-    }
-  }
-
-  // 5. Tier 3 Firewall: Lessons 6 to 30 require active live funded deposit ($50 min)
-  if (lessonNum >= 6) {
-    // Foundation track must be fully certified first
-    const hasFoundationCompleted = [1, 2, 3, 4, 5].every((n) => completedLessons.includes(n));
-    if (!hasFoundationCompleted) {
-      return {
-        allowed: false,
-        gateReason: 'sequence_locked',
-        requiredLessonNum: nextAllowed,
-        nextAllowedLesson: nextAllowed,
-        message: 'Foundation track incomplete. Pass Lessons 1 through 5 before entering the Institutional Track.',
-      };
-    }
-
-    if (!isFunded) {
-      return {
-        allowed: false,
-        gateReason: 'deposit_required',
-        nextAllowedLesson: nextAllowed,
-        message: 'Checkpoint 02 Firewall: A minimum USD 50 live deposit on JustMarkets is required to unlock Lessons 6 to 30.',
-      };
-    }
-  }
-
+  // 3. For reading and studying, all educational lessons are accessible.
+  // Sequential progress tracking is maintained for quiz certification.
   return {
     allowed: true,
     gateReason: 'none',

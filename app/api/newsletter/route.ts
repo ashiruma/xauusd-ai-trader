@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: 'Subscribed to Velarion Institutional Daily Briefing.',
+      message: 'Subscribed to Velarion Quantitative Daily Briefing.',
       email,
       subscribedAt: subscriberRecord.subscribedAt
     });

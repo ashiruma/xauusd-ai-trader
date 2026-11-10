@@ -1,20 +1,23 @@
 import crypto from 'crypto';
 import { createClient } from '@/lib/supabase/server';
 
-export const ADMIN_EMAILS: readonly string[] = [
-  'ashirumaabala@gmail.com',
-  'rafnesttonny@gmail.com',
-];
+/**
+ * Admin emails loaded from environment configuration.
+ * Avoids hardcoding personal contact information in application source code.
+ */
+export function getAdminEmails(): string[] {
+  const envAdmins = process.env.ADMIN_EMAILS || '';
+  return envAdmins
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
 
 export function isStaffAdmin(email?: string | null): boolean {
   if (!email) return false;
   const clean = email.trim().toLowerCase();
-  const envAdmins = (process.env.ADMIN_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-  return ADMIN_EMAILS.includes(clean) || envAdmins.includes(clean);
+  const configured = getAdminEmails();
+  return configured.includes(clean);
 }
 
 function safeTokenCompare(provided: string, expected?: string): boolean {

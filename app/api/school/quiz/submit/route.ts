@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateLessonAccess } from '@/lib/curriculum-firewall';
 import { getQuizForLesson } from '@/lib/quizData';
+import { isStaffAdmin } from '@/lib/admin';
 import {
   MANDATORY_STUDY_MS,
   TOTAL_TIMEOUT_MS,
@@ -53,7 +54,6 @@ export async function POST(request: Request) {
     }
 
     // 1. Authoritative Server Content Firewall Check
-    const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
     let isAdmin = false;
     let isFunded = false;
     let mt5AccountId: string | null = null;
@@ -68,8 +68,7 @@ export async function POST(request: Request) {
           .eq('id', data.user.id)
           .maybeSingle();
 
-        const isStaffEmail = data.user.email ? ADMIN_EMAILS.includes(data.user.email.toLowerCase()) : false;
-        isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
+        isAdmin = Boolean(profile?.is_admin) || isStaffAdmin(data.user.email);
         isFunded = Boolean(profile?.is_funded) || isAdmin;
         mt5AccountId = profile?.mt5_account_id || null;
       }
@@ -234,7 +233,7 @@ export async function POST(request: Request) {
           lockedUntil: newLockedUntil,
           timeoutAt: newTimeoutAt,
           remainingSeconds: Math.ceil(MANDATORY_STUDY_MS / 1000),
-          message: 'Failed twice. Institutional protocol requires you to re-read the entire lesson for at least 10 minutes before retrying.',
+          message: 'Failed twice. School protocol requires you to re-read the entire lesson for at least 10 minutes before retrying.',
         });
       }
     }

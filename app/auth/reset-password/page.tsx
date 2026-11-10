@@ -52,7 +52,7 @@ export default function ResetPasswordPage() {
   return (
     <main className={styles.page} aria-labelledby="reset-title">
       <div className={styles.card}>
-        <span className={styles.eyebrow}>Velarion Markets</span>
+        <span className={styles.eyebrow}>Velarion</span>
         <h1 id="reset-title" className={styles.title}>
           Set New Password
         </h1>

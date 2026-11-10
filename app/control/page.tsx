@@ -260,7 +260,7 @@ export default async function Control({ searchParams }: { searchParams: Promise<
               </h2>
             </div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              Alerts dispatched to: <code>{process.env.ADMIN_EMAILS || 'ashirumaabala@gmail.com, rafnesttonny@gmail.com'}</code>
+              Alerts dispatched to: <code>{process.env.ADMIN_EMAILS || 'support@velarion.co.ke'}</code>
             </div>
           </div>
 

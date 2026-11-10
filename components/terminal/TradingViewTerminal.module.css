@@ -1,10 +1,10 @@
 /* ==========================================================================
-   Velarion Institutional Trading Terminal — Scoped Presentation System
+   Velarion Quantitative Trading Terminal — Scoped Presentation System
    Palette, Typography, Spacing (4px grid), Responsive Layout & Accessibility
    ========================================================================== */
 
 .terminalRoot {
-  /* Institutional Dark-Green Design Tokens (Default for Terminal & Dark Mode) */
+  /* Quantitative Dark-Green Design Tokens (Default for Terminal & Dark Mode) */
   --term-bg-main: #07130F;
   --term-bg-secondary: #0B1C16;
   --term-bg-card: #0E2119;

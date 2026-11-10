@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Risk Disclosure | Velarion Markets',
+  title: 'Risk Disclosure | Velarion',
   description: 'Detailed risk disclosure covering leveraged Spot Gold (XAUUSD) trading, algorithmic execution risks, market volatility, and slippage.',
 };
 
@@ -55,7 +55,7 @@ export default function RiskDisclosurePage() {
             2. Slippage, Gap Risk, and Market Execution
           </h2>
           <p>
-            During macroeconomic news events (e.g. US Non-Farm Payrolls, CPI, FOMC rate decisions) or weekend market opens, price discovery may gap beyond predetermined stop-loss levels. In extreme volatility, market orders may be executed at prices significantly different from the requested price (slippage). Velarion Markets cannot eliminate or guarantee against execution slippage.
+            During macroeconomic news events (e.g. US Non-Farm Payrolls, CPI, FOMC rate decisions) or weekend market opens, price discovery may gap beyond predetermined stop-loss levels. In extreme volatility, market orders may be executed at prices significantly different from the requested price (slippage). Velarion cannot eliminate or guarantee against execution slippage.
           </p>
         </section>
 

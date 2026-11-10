@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LevelDefinition } from '@/lib/curriculum-levels';
+import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 interface LevelCelebrationModalProps {
   level: LevelDefinition;
@@ -377,7 +378,7 @@ export default function LevelCelebrationModal({
                 marginBottom: '10px',
               }}
             >
-              Verified Institutional Competencies
+              Verified Quantitative Competencies
             </div>
             <div style={{ display: 'grid', gap: '8px', fontSize: '13px', color: 'var(--text-primary)' }}>
               {level.verifiedSkills.map((skill, idx) => (
@@ -408,12 +409,12 @@ export default function LevelCelebrationModal({
               >
                 <strong style={{ color: 'var(--text-primary)' }}>Next Milestone: Advanced SMC Access</strong>
                 <p style={{ margin: '4px 0 0' }}>
-                  Fund at least USD 50 in your JustMarkets account under partner code <strong>tohstb0d83</strong> to unlock Lessons 6 through 30 and activate the AI live trading terminal.
+                  Fund at least USD 50 in your JustMarkets account under partner code <strong>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong> to unlock Lessons 6 through 30 and activate the AI live trading terminal.
                 </p>
               </div>
 
               <Link
-                href="https://one.justmarkets.link/a/tohstb0d83" target="_blank" rel="noopener noreferrer sponsored"
+                href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored"
                 className="btn btn-primary"
                 style={{
                   padding: '13px 24px',

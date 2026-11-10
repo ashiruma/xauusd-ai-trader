@@ -7,7 +7,16 @@ import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 export default function Footer() {
   const pathname = usePathname();
-  if (pathname === '/') return null;
+  // Do not render on member-only portal dashboards
+  const isMemberApp =
+    pathname.startsWith('/overview') ||
+    pathname.startsWith('/accounts') ||
+    pathname.startsWith('/automation') ||
+    pathname.startsWith('/activity') ||
+    pathname.startsWith('/settings') ||
+    pathname.startsWith('/control');
+
+  if (isMemberApp) return null;
 
   const partnerLink = DEFAULT_PARTNER_CONFIG.primaryLink;
 
@@ -17,16 +26,16 @@ export default function Footer() {
       style={{
         background: 'var(--bg-surface-1)',
         borderTop: '1px solid var(--border-default)',
-        padding: '54px 24px 40px',
+        padding: '56px 24px 40px',
         marginTop: 'auto',
       }}
     >
-      <div className="footer-container" style={{ maxWidth: '1200px', margin: '0 auto' }}>
+      <div className="footer-container" style={{ maxWidth: '1240px', margin: '0 auto' }}>
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
           gap: '36px',
-          marginBottom: '40px'
+          marginBottom: '44px'
         }}>
           {/* Brand Column */}
           <div>
@@ -42,62 +51,86 @@ export default function Footer() {
                 />
               </picture>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '0.8px' }}>
+                <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '0.8px' }}>
                   VELARION MARKETS
                 </span>
-                <span style={{ fontSize: '9px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.5px' }}>
-                  QUANTITATIVE TRADING / XAUUSD
+                <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.5px' }}>
+                  FOREX EDUCATION &amp; TRADING DEVELOPMENT
                 </span>
               </div>
             </Link>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '340px' }}>
-              Independent institutional XAUUSD education and quantitative trading platform. Master Smart Money Concepts, sync your MT5 account, and deploy algorithmic execution models with regulated partner broker JustMarkets.
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.65, maxWidth: '340px' }}>
+              A structured Forex education and trading development platform helping individuals understand financial markets, develop analytical skills, and approach trading with discipline.
             </p>
             <div style={{ marginTop: '16px' }}>
               <span className="status-badge status-neutral" style={{ fontSize: '10.5px' }}>
-                FUNDS HELD WITH YOUR BROKER / TRADING RISK APPLIES
+                FUNDS REMAIN WITH REGULATED BROKER &bull; NON-CUSTODIAL
               </span>
             </div>
           </div>
 
-          {/* Core Navigation */}
+          {/* Forex Academy Column */}
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
-              Platform Navigation
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
+              Forex Academy
             </div>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
               <li>
-                <Link href="/why-gold" style={{ color: 'var(--text-secondary)' }}>Why Spot Gold (XAUUSD)</Link>
+                <Link href="/academy" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>30-Lesson Curriculum</Link>
               </li>
               <li>
-                <Link href="/strategies" style={{ color: 'var(--text-secondary)' }}>Quantitative Models</Link>
+                <Link href="/academy/lesson-1" style={{ color: 'var(--text-secondary)' }}>01. Forex Fundamentals</Link>
               </li>
               <li>
-                <Link href="/school-preview" style={{ color: 'var(--text-secondary)' }}>School Preview</Link>
+                <Link href="/academy/lesson-8" style={{ color: 'var(--text-secondary)' }}>02. Technical Analysis</Link>
               </li>
               <li>
-                <Link href="/tools/growth-calculator" style={{ color: 'var(--text-secondary)' }}>200-Pip Growth Calculator</Link>
+                <Link href="/academy/lesson-15" style={{ color: 'var(--text-secondary)' }}>03. Smart Money Concepts</Link>
               </li>
               <li>
-                <Link href="/onboarding" style={{ color: 'var(--text-secondary)' }}>Onboarding &amp; Verification</Link>
+                <Link href="/academy/lesson-21" style={{ color: 'var(--text-secondary)' }}>04. Trading Strategies</Link>
               </li>
               <li>
-                <Link href="/terminal" style={{ color: 'var(--text-secondary)' }}>Trading Terminal</Link>
+                <Link href="/academy/lesson-26" style={{ color: 'var(--text-secondary)' }}>05. Risk &amp; Psychology</Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Platform & Methodology */}
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
+              Platform &amp; Tools
+            </div>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
+              <li>
+                <Link href="/strategies" style={{ color: 'var(--text-secondary)' }}>Trading Strategies</Link>
               </li>
               <li>
-                <Link href="/control" style={{ color: 'var(--text-secondary)' }}>Admin Dashboard</Link>
+                <Link href="/terminal" style={{ color: 'var(--text-secondary)' }}>Trading Technology</Link>
+              </li>
+              <li>
+                <Link href="/how-it-works" style={{ color: 'var(--text-secondary)' }}>How Velarion Works</Link>
+              </li>
+              <li>
+                <Link href="/about" style={{ color: 'var(--text-secondary)' }}>About Velarion</Link>
+              </li>
+              <li>
+                <Link href="/risk-and-performance" style={{ color: 'var(--text-secondary)' }}>Risk &amp; Performance Audit</Link>
               </li>
             </ul>
           </div>
 
           {/* Legal & Compliance Disclosures */}
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
-              Legal &amp; Compliance
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
+              Transparency &amp; Legal
             </div>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
               <li>
                 <Link href="/legal/terms" style={{ color: 'var(--text-secondary)' }}>Terms of Service</Link>
+              </li>
+              <li>
+                <Link href="/legal/privacy" style={{ color: 'var(--text-secondary)' }}>Privacy Policy</Link>
               </li>
               <li>
                 <Link href="/legal/risk-disclosure" style={{ color: 'var(--text-secondary)' }}>Risk Disclosure</Link>
@@ -106,51 +139,40 @@ export default function Footer() {
                 <Link href="/legal/ib-disclosure" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Affiliate Disclosure</Link>
               </li>
               <li>
-                <Link href="/legal/privacy" style={{ color: 'var(--text-secondary)' }}>Privacy &amp; Security Policy</Link>
-              </li>
-              <li>
-                <Link href="/legal/complaints" style={{ color: 'var(--text-secondary)' }}>Support &amp; Complaints Route</Link>
+                <Link href="/legal/complaints" style={{ color: 'var(--text-secondary)' }}>Support &amp; Inquiries</Link>
               </li>
             </ul>
-          </div>
-
-          {/* Official Broker Partner Column */}
-          <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
-              Optional partner link
+            <div style={{ marginTop: '16px' }}>
+              <a
+                href={partnerLink}
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+                className="btn btn-secondary"
+                style={{ fontSize: '11.5px', padding: '6px 12px', display: 'inline-block' }}
+              >
+                Broker Partner Details &rarr;
+              </a>
             </div>
-            <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '14px' }}>
-              Use JustMarkets link/code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code> if you choose. Velarion may receive compensation under the applicable partner agreement. JustMarkets handles its broker services; trading carries risk.
-            </p>
-            <a
-              href={partnerLink}
-              target="_blank"
-              rel="noopener noreferrer sponsored"
-              className="btn btn-primary"
-              style={{ fontSize: '12px', padding: '8px 14px', display: 'inline-block' }}
-            >
-              Visit JustMarkets &rarr;
-            </a>
           </div>
         </div>
 
-        {/* Detailed Regulatory & IB Conflict Disclaimer */}
+        {/* Streamlined Regulatory & Affiliate Transparency */}
         <div style={{
           borderTop: '1px solid var(--border-default)',
-          paddingTop: '24px',
-          fontSize: '11.5px',
+          paddingTop: '18px',
+          fontSize: '11px',
           color: 'var(--text-muted)',
-          lineHeight: 1.7
+          lineHeight: 1.55
         }}>
-          <p style={{ marginBottom: '10px' }}>
-            <strong>High-Risk Investment Warning:</strong> Trading foreign exchange and Spot Gold (XAUUSD) Contracts for Difference (CFDs) with leverage carries a high degree of risk and can result in the loss of your entire deposited capital. Spreads, overnight financing swaps, and market execution slippage apply to all broker orders. Past performance, hypothetical backtests, and growth compounding simulations are not indicative of future results.
+          <p style={{ marginBottom: '8px' }}>
+            <strong>Risk Warning:</strong> Leveraged Forex and CFD trading carries high risk of capital loss. Educational materials and analytical tools are provided strictly for training purposes and do not constitute financial advice.
           </p>
-          <p style={{ marginBottom: '10px' }}>
-            <strong>Affiliate relationship:</strong> Velarion is an independent education and affiliate platform. We may receive compensation under the applicable JustMarkets partner agreement when you use partner code <strong>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong>. This may create a commercial incentive. JustMarkets manages its own client accounts and broker services. Trading carries risk.
+          <p style={{ marginBottom: '12px' }}>
+            <strong>Broker Disclosure:</strong> Velarion is an independent educational platform, not a broker or financial custodian. We maintain an affiliate referral relationship with JustMarkets (Partner Code: <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>) and may receive compensation from qualifying account activity. All broker accounts, deposits, and orders are managed directly by JustMarkets.
           </p>
-          <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <span>&copy; {new Date().getFullYear()} Velarion Markets. All rights reserved. Education &amp; affiliate platform.</span>
-            <span className="mono-nums">PARTNER: JUSTMARKETS (CODE: {DEFAULT_PARTNER_CONFIG.primaryCode})</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '11px' }}>
+            <span>&copy; {new Date().getFullYear()} Velarion Markets. All rights reserved.</span>
+            <span className="mono-nums">Affiliate Code: {DEFAULT_PARTNER_CONFIG.primaryCode}</span>
           </div>
         </div>
       </div>

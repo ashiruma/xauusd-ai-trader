@@ -6,16 +6,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticPages = [
     '',
-    '/why-gold',
-    '/strategies',
     '/academy',
+    '/strategies',
+    '/how-it-works',
+    '/about',
+    '/risk-and-performance',
+    '/why-gold',
     '/tools/growth-calculator',
-    '/onboarding',
+    '/legal/terms',
+    '/legal/privacy',
+    '/legal/risk-disclosure',
+    '/legal/ib-disclosure',
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),
     changeFrequency: 'daily' as const,
-    priority: route === '' ? 1.0 : 0.8,
+    priority: route === '' ? 1.0 : route === '/academy' ? 0.9 : 0.8,
   }));
 
   const lessonPages = Array.from({ length: 30 }, (_, i) => ({

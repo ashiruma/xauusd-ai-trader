@@ -319,7 +319,7 @@ export default function GrowthCalculator() {
             border: '1px solid rgba(214,173,82,0.25)',
             fontWeight: 700
           }}>
-            INSTITUTIONAL COMPOUNDING
+            QUANTITATIVE COMPOUNDING
           </span>
         </div>
 

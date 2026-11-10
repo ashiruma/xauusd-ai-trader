@@ -80,10 +80,10 @@ export default function SchoolPreviewPage() {
               letterSpacing: '-0.5px',
             }}
           >
-            Velarion Forex School Preview
+            Velarion Forex School Curriculum
           </h1>
           <p style={{ fontSize: '15px', color: 'var(--text-secondary)', maxWidth: '720px', marginTop: '8px', lineHeight: 1.6 }}>
-            Explore the complete 30-lesson Smart Money Concepts (SMC) curriculum. Lessons 1 through 5 are free. Complete lessons and fund your JustMarkets account with $50 to unlock the full institutional syllabus and AI trading terminal.
+            Explore the complete 30-lesson structured curriculum. All lessons are free to study &mdash; from foundational market mechanics to advanced risk management. Develop your analysis with structured education before risking capital.
           </p>
         </div>
       </section>
@@ -171,33 +171,31 @@ export default function SchoolPreviewPage() {
           }}
         >
           <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase' }}>
-            PREVIEW ONLY
+            START LEARNING TODAY
           </span>
           <h3 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '8px 0 10px' }}>
-            What is available now?
+            Ready to Begin Your Education?
           </h3>
           <p style={{ fontSize: '14px', color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto 24px', lineHeight: 1.6 }}>
-            Start your institutional trading education today. Master market structure in Lessons 1 to 5, link your JustMarkets MT5 account, and unlock the 200-pip growth matrix. <Link href="/how-it-works">See how it works</Link>, read the <Link href="/legal/ib-disclosure">partner disclosure</Link>, and review the <Link href="/legal/risk-disclosure">risks</Link>.
+            Access all 30 lessons free in the Velarion Academy. Master currency mechanics, technical structure, Smart Money Concepts, and risk management. No broker account or deposit required.
           </p>
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <a
-              href={DEFAULT_PARTNER_CONFIG.primaryLink}
-              target="_blank"
-              rel="noopener noreferrer sponsored"
+            <Link
+              href="/academy"
               style={{
                 padding: '11px 22px',
                 fontSize: '13.5px',
                 fontWeight: 700,
                 backgroundColor: 'var(--accent-gold)',
-                color: '#000000',
+                color: '#07130F',
                 borderRadius: '6px',
                 textDecoration: 'none',
               }}
             >
-              Visit JustMarkets &rarr;
-            </a>
+              Enter Forex Academy &rarr;
+            </Link>
             <Link
-              href="/login"
+              href="/how-it-works"
               style={{
                 padding: '11px 20px',
                 fontSize: '13.5px',
@@ -206,9 +204,10 @@ export default function SchoolPreviewPage() {
                 backgroundColor: 'var(--bg-card)',
                 color: 'var(--text-primary)',
                 borderRadius: '6px',
+                textDecoration: 'none',
               }}
             >
-              Member Sign In
+              How Velarion Works
             </Link>
           </div>
         </div>

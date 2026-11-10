@@ -295,7 +295,7 @@ export default function LessonQuiz({
             </span>
             <span className="lesson-quiz-progress-secondary" style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-gold)' }} />
-              Institutional Track: Lessons 6&ndash;30 (Live JustMarkets Funded)
+              Advanced Quantitative Track: Lessons 6&ndash;30 (Live JustMarkets Funded)
             </span>
           </div>
 
@@ -370,7 +370,7 @@ export default function LessonQuiz({
             </h4>
 
             <p style={{ margin: '0 0 16px', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-              You have failed twice. Institutional regulations require you to re-read the entire lesson for <strong>at least 10 minutes</strong> before the assessment will unlock.
+              You have failed twice. School protocol requires you to re-read the entire lesson for <strong>at least 10 minutes</strong> before the assessment will unlock.
             </p>
 
             {/* Timers Grid */}
@@ -605,7 +605,7 @@ export default function LessonQuiz({
                       lineHeight: 1.55
                     }}
                   >
-                    <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: '3px' }}>Institutional Takeaway:</strong>
+                    <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: '3px' }}>Key Takeaway:</strong>
                     {q.explanation}
                   </div>
                 )}
@@ -660,7 +660,7 @@ export default function LessonQuiz({
             </h2>
 
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '24px' }}>
-              You exceeded the allowed review and assessment window for Lesson {globalNum}. In accordance with institutional school governance, your curriculum progress has been reversed by two previous lessons to <strong>Lesson {reversedTargetLesson}</strong>. Complete foundational modules sequentially before advancing.
+              You exceeded the allowed review and assessment window for Lesson {globalNum}. In accordance with systematic school governance, your curriculum progress has been reversed by two previous lessons to <strong>Lesson {reversedTargetLesson}</strong>. Complete foundational modules sequentially before advancing.
             </p>
 
             <button
@@ -859,7 +859,7 @@ export default function LessonQuiz({
             </h2>
 
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '20px' }}>
-              Congratulations on mastering Lessons 1 to 5! To unlock the remaining 25 institutional lessons (Lessons 6 through 30) and activate the Live AI Trading Terminal, fund your JustMarkets account with a minimum of USD 50.
+              Congratulations on mastering Lessons 1 to 5! To unlock the remaining 25 quantitative lessons (Lessons 6 through 30) and activate the Live AI Trading Terminal, fund your JustMarkets account with a minimum of USD 50.
             </p>
 
             {/* 4 Compelling Value Drivers */}
@@ -890,7 +890,7 @@ export default function LessonQuiz({
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: '#10B981', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Institutional Risk Shield:</strong> Max 2% risk governor, automated stop loss, zero martingale/grid.</span>
+                <span><strong>Quantitative Risk Shield:</strong> Max 2% risk governor, automated stop loss, zero martingale/grid.</span>
               </div>
             </div>
 

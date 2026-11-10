@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import SignOutButton from '@/components/SignOutButton';
 import OnboardingAccountForm from '@/components/onboarding/OnboardingAccountForm';
+import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { isStaffAdmin } from '@/lib/admin';
 import styles from './onboarding.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -35,9 +37,7 @@ export default async function Onboarding() {
         .maybeSingle();
 
       mt5AccountId = profile?.mt5_account_id || null;
-      const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
-      const isStaffEmail = user.email ? ADMIN_EMAILS.includes(user.email.toLowerCase()) : false;
-      isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
+      isAdmin = Boolean(profile?.is_admin) || isStaffAdmin(user.email);
       isVerified = profile?.status === 'approved' || isAdmin;
 
       if (isVerified && mt5AccountId) redirect('/academy');
@@ -77,14 +77,14 @@ export default async function Onboarding() {
               </div>
             )}
             <div className={styles.cardLinks}>
-              <Link href="/academy" className={styles.primaryAction}>Open the Academy <span aria-hidden="true">↗</span></Link>
+              <Link href="/academy" className={styles.primaryAction}>Open Forex Academy <span aria-hidden="true">&rarr;</span></Link>
               <Link href="/accounts" className={styles.secondaryAction}>Account linking desk <span aria-hidden="true">→</span></Link>
             </div>
             <div className={styles.partnerCard}>
               <span className={styles.miniLabel}>BROKER CONNECTION</span>
               <strong>JustMarkets partner route</strong>
               <p>Use the official partner link for broker registration. Velarion access and broker activity remain separate.</p>
-              <a href="https://one.justmarkets.link/a/tohstb0d83" target="_blank" rel="noopener noreferrer sponsored">Open broker link <span aria-hidden="true">↗</span></a>
+              <a href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">Open broker link <span aria-hidden="true">&rarr;</span></a>
             </div>
             <div className={styles.accountActions}>
               {isAdmin && <Link href="/control" className={styles.secondaryAction}>Admin dashboard <span aria-hidden="true">→</span></Link>}
@@ -112,16 +112,16 @@ export default async function Onboarding() {
           <h2 id="setup-card-title">Start with your workspace</h2>
           <p className={styles.cardIntro}>Create your Velarion login, then return whenever you are ready to connect a demo MT5 account.</p>
           <div className={styles.actionStack}>
-            <Link href="/login?mode=signup" className={styles.primaryAction}>Create your account <span aria-hidden="true">↗</span></Link>
+            <Link href="/login?mode=signup" className={styles.primaryAction}>Create your account <span aria-hidden="true">&rarr;</span></Link>
             <Link href="/login" className={styles.secondaryAction}>I already have an account <span aria-hidden="true">→</span></Link>
           </div>
           <div className={styles.partnerCard}>
             <span className={styles.miniLabel}>OPTIONAL BROKER STEP</span>
             <strong>Need an MT5 demo account?</strong>
             <p>Register through the official partner route, keep your account ID, and never share your broker password.</p>
-            <a href="https://one.justmarkets.link/a/tohstb0d83" target="_blank" rel="noopener noreferrer sponsored">Open JustMarkets <span aria-hidden="true">↗</span></a>
+            <a href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">Open JustMarkets <span aria-hidden="true">↗</span></a>
           </div>
-          <div className={styles.cardFooter}><Link href="/academy">Preview the learning path <span aria-hidden="true">→</span></Link><span>Free to explore</span></div>
+          <div className={styles.cardFooter}><Link href="/school-preview">Preview the learning path <span aria-hidden="true">→</span></Link><span>Free to explore</span></div>
         </section>
       </div>
     </main>

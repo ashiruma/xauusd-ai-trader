@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service | Velarion Markets',
+  title: 'Terms of Service | Velarion',
   description: 'Terms for using Velarion’s education and affiliate platform.',
 };
 
@@ -84,7 +84,7 @@ export default function TermsPage() {
             7. Limitation of Liability
           </h2>
           <p>
-            Velarion Markets and its operators shall not be liable for any direct, indirect, incidental, or consequential losses resulting from trading execution, broker slippage, internet disconnections, software bugs, or market volatility.
+            Velarion and its operators shall not be liable for any direct, indirect, incidental, or consequential losses resulting from trading execution, broker slippage, internet disconnections, software bugs, or market volatility.
           </p>
         </section>
       </div>

@@ -8,6 +8,7 @@ import { getLessonById } from '@/lib/curriculum';
 import LessonQuiz from '@/components/LessonQuiz';
 import CourseProgressGate from '@/components/CourseProgressGate';
 import LessonCheatSheet from '@/components/academy/LessonCheatSheet';
+import LessonVoicePlayer from '@/components/academy/LessonVoicePlayer';
 import {
   SmcLiquiditySweepDiagram,
   FvgOrderBlockDiagram,
@@ -18,6 +19,7 @@ import {
 import { getQuizForLesson, getCheatSheetData } from '@/lib/quizData';
 import { evaluateLessonAccess, FirewallGateReason } from '@/lib/curriculum-firewall';
 import { RELEASE_POLICY } from '@/lib/release-policy';
+import { isStaffAdmin } from '@/lib/admin';
 
 interface LessonPageProps {
   params: Promise<{
@@ -31,7 +33,7 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
 
   if (!lesson) {
     return {
-      title: 'Lesson Not Found | Velarion Markets Forex School'
+      title: 'Lesson Not Found | Velarion Forex School'
     };
   }
 
@@ -94,7 +96,6 @@ export default async function LessonPage({ params }: LessonPageProps) {
   }
 
   // 2. Check Supabase Auth & Verified Profile
-  const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
   let isAdmin = false;
   let isFunded = false;
   let mt5AccountId: string | null = null;
@@ -109,8 +110,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
         .eq('id', data.user.id)
         .maybeSingle();
 
-      const isStaffEmail = data.user.email ? ADMIN_EMAILS.includes(data.user.email.toLowerCase()) : false;
-      isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
+      isAdmin = Boolean(profile?.is_admin) || isStaffAdmin(data.user.email);
       isFunded = Boolean(profile?.is_funded) || isAdmin;
       mt5AccountId = profile?.mt5_account_id || null;
     }
@@ -165,7 +165,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
     isAccessibleForFree: true,
     provider: {
       '@type': 'Organization',
-      name: 'Velarion Markets',
+      name: 'Velarion',
       url: process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app'
     }
   };
@@ -233,22 +233,20 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 ? 'status-warning'
                 : 'status-danger'
             }`}>
-              {lesson.levelTitle.toUpperCase()} &bull; TIER {lesson.level === 'beginner' ? '1' : lesson.level === 'intermediate' ? '2' : '3'}
+              {lesson.globalNum <= 7
+                ? 'STAGE 01 • FOREX FUNDAMENTALS'
+                : lesson.globalNum <= 14
+                ? 'STAGE 02 • TECHNICAL ANALYSIS'
+                : lesson.globalNum <= 20
+                ? 'STAGE 03 • SMART MONEY CONCEPTS'
+                : lesson.globalNum <= 25
+                ? 'STAGE 04 • TRADING STRATEGIES'
+                : 'STAGE 05 • RISK & PSYCHOLOGY'}
             </span>
 
-            {lesson.globalNum <= 2 ? (
-              <span className="status-badge status-completed">
-                FOUNDATION TRACK &bull; FREE
-              </span>
-            ) : lesson.globalNum <= 5 ? (
-              <span className="status-badge" style={{ background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', borderColor: 'rgba(56, 189, 248, 0.35)' }}>
-                DYNAMICS TRACK &bull; MT5 LINK REQUIRED
-              </span>
-            ) : (
-              <span className="status-badge" style={{ background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', borderColor: 'var(--border-accent)' }}>
-                CURRICULUM PREVIEW
-              </span>
-            )}
+            <span className="status-badge status-completed">
+              FREE EDUCATIONAL ACCESS
+            </span>
 
             <span className="mono-nums" style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
               Lesson {lesson.globalNum} of 30
@@ -266,6 +264,17 @@ export default async function LessonPage({ params }: LessonPageProps) {
             {lesson.summary}
           </p>
         </header>
+
+        <LessonVoicePlayer
+          lessonId={`lesson-${lesson.globalNum}`}
+          title={`Lesson ${lesson.globalNum}: ${lesson.title}`}
+          summary={lesson.summary}
+          objectives={lesson.objectives}
+          content={lesson.content}
+          example={lesson.example}
+          takeaways={cheatSheet.takeaways}
+          audioSrc={`/audio/lessons/lesson-${lesson.globalNum}.mp3`}
+        />
 
         {/* Learning Objectives */}
         {lesson.objectives && lesson.objectives.length > 0 && (
@@ -611,7 +620,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
               </span>
             </div>
             <h3 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
-              Progress to Institutional SMC Mastery
+              Progress to Advanced SMC Mastery
             </h3>
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '720px', marginBottom: '16px' }}>
               Complete the quiz above to advance. Master Lessons 1 through 5, then link your JustMarkets MT5 account to unlock all 30 lessons and activate the autonomous AI trading terminal.
@@ -622,7 +631,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 Zero Subscription Tuition
               </div>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                All 30 institutional lessons are fully partner-subsidized when you open and fund an MT5 account on JustMarkets using code tohstb0d83.
+                All 30 quantitative lessons are fully partner-subsidized when you open and fund an MT5 account on JustMarkets using code tohstb0d83.
               </p>
             </div>
 

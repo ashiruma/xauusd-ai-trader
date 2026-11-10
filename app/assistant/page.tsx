@@ -4,6 +4,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import MemberNav from '@/components/MemberNav';
+import VoiceReaderButton from '@/components/common/VoiceReaderButton';
 
 interface ChatMessage {
   id: string;
@@ -24,7 +25,7 @@ const DEFAULT_MESSAGES: ChatMessage[] = [
 How can I help you benefit from the Velarion ecosystem today?
 1. Follow the 5-step member journey to unlock free platform access via JustMarkets.
 2. Choose between the $10 Standard Cent account (micro 1 oz lots) and the $200 Pro account.
-3. Understand the Forex School curriculum and pass your checkpoint quizzes.
+3. Understand the Forex Academy curriculum and pass your checkpoint quizzes.
 4. Set up your MetaTrader 5 Investor (read-only) password without exposing master credentials.
 5. Review the mathematical truth behind loss asymmetry and our Candidate Strategy v2 rules.
 
@@ -34,7 +35,7 @@ Select one of the quick topics below or enter your question.`,
       'Explain $10 Cent vs Standard Account',
       'What is an Investor Password?',
       'Why did the 160-trade test lose money?',
-      'How do I pass School quizzes?',
+      'How do I pass Academy quizzes?',
       'Request Human Support'
     ],
     timestamp: 'Initial session'
@@ -178,7 +179,7 @@ export default function AssistantPage() {
             AI System Guide & Member Support Desk
           </h1>
           <p style={{ fontSize: '15px', color: 'var(--text-muted, #64748B)', maxWidth: '780px', margin: 0 }}>
-            Interactive guidance on navigating the 5-step member funnel, choosing your account tier, mastering the Forex School, connecting least-privilege investor passwords, and understanding quantitative risk.
+            Interactive guidance on navigating the 6-step member journey, choosing your account tier, mastering the Forex Academy, connecting least-privilege investor passwords, and understanding quantitative risk.
           </p>
         </div>
 
@@ -515,8 +516,16 @@ export default function AssistantPage() {
                     )}
                   </div>
 
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted, #64748B)', marginTop: '4px', padding: '0 4px' }}>
-                    {m.timestamp}
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted, #64748B)', marginTop: '4px', padding: '0 4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '88%' }}>
+                    <span>{m.timestamp}</span>
+                    {m.role === 'assistant' && (
+                      <VoiceReaderButton
+                        id={`asst-page-${m.id}`}
+                        textToRead={m.text}
+                        size="xs"
+                        label="Listen"
+                      />
+                    )}
                   </div>
 
                   {m.suggestions && m.suggestions.length > 0 && (

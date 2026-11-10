@@ -262,11 +262,13 @@ async def lifespan(app: FastAPI):
     env_live = (
         os.environ.get("TRADING_MODE", "").upper() == "LIVE" or
         os.environ.get("VELARION_VPS_AUTO_LIVE", "").lower() in ("true", "1") or
-        settings.trading_mode == TradingMode.LIVE
+        os.environ.get("AUTONOMOUS_EXECUTION", "").lower() in ("true", "1") or
+        settings.trading_mode == TradingMode.LIVE or
+        (getattr(settings, "autonomous_execution", False) and os.environ.get("TRADING_MODE", "").upper() != "PAPER" and os.environ.get("PYTEST_CURRENT_TEST") is None)
     )
 
     if env_live:
-        logger.info("[STARTUP] LIVE trading mode requested. Launching background MT5 loop...")
+        logger.info("[STARTUP] Autonomous unattended MT5 background loop active.")
         settings.trading_mode = TradingMode.LIVE
         settings.data_mode = DataMode.LIVE_MT5
         coordinator.execution_adapter = coordinator.mt5_adapter
@@ -274,7 +276,7 @@ async def lifespan(app: FastAPI):
             from execution.live_trader import live_trader
             if not live_trader.is_running:
                 live_trader.start(background=True)
-                logger.info("[STARTUP] Live trading background loop active.")
+                logger.info("[STARTUP] Autonomous unattended MT5 background loop active.")
         except Exception as e:
             logger.error(f"[STARTUP] Could not start live trader: {e}")
     else:

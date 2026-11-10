@@ -9,6 +9,7 @@ import MemberNav from '@/components/MemberNav';
 import TradingViewTerminal from '@/components/terminal/TradingViewTerminal';
 import TerminalAccountStatus from '@/components/TerminalAccountStatus';
 import Link from 'next/link';
+import { isStaffAdmin } from '@/lib/admin';
 
 export const metadata: Metadata = {
   title: 'Member Overview | Velarion Trading Desk',
@@ -36,9 +37,7 @@ export default async function OverviewPage() {
         .maybeSingle();
 
       profileMt5Id = profile?.mt5_account_id || null;
-      const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
-      const isStaffEmail = data.user.email ? ADMIN_EMAILS.includes(data.user.email.toLowerCase()) : false;
-      isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
+      isAdmin = Boolean(profile?.is_admin) || isStaffAdmin(data.user.email);
       isApproved = profile?.status === 'approved' || isAdmin;
     }
   } catch {
@@ -129,7 +128,7 @@ export default async function OverviewPage() {
     nextAction = {
       step: 'ACTIVE',
       title: 'Demo Automation Armed',
-      description: 'Monitoring real-time XAUUSD liquidity sweeps under Candidate Strategy v2 rules.',
+      description: 'Monitoring real-time XAUUSD liquidity sweeps under Dynamic Trend Model (v2) rules.',
       buttonText: 'Manage Automation & Stop Controls',
       buttonHref: '/automation',
     };

@@ -633,7 +633,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
         </div>
       </div>
 
-      {/* 4 Key Institutional Telemetry Metrics */}
+      {/* 4 Key Engine Telemetry Metrics */}
       <div className={styles.grid4}>
         <div className={styles.card}>
           <div className={styles.cardEyebrow}>Spot Gold Quote</div>

@@ -58,3 +58,5 @@ navbar_*.png
 
 # Local Auth/SSR review outputs; source scripts and review notes remain versioned.
 .local-auth-validation/
+temp/
+public/audio/samples/

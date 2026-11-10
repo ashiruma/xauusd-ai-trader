@@ -79,6 +79,7 @@ foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
 if (-not $env:VELARION_VPS_AUTO_LIVE) {
     $env:VELARION_VPS_AUTO_LIVE = "true"
 }
+$env:AUTONOMOUS_EXECUTION = "true"
 $env:TRADING_MODE = "LIVE"
 $env:DATA_MODE = "LIVE_MT5"
 $env:AUTO_DETECT_MT5_ACCOUNT = "true"

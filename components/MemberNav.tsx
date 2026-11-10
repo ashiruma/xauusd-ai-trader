@@ -89,7 +89,7 @@ export default function MemberNav({
       <div className="member-shell__inner">
         <div className="member-shell__brand-group">
           <Link href="/overview" className="member-shell__brand">
-            <img src={theme === 'dark' ? '/velarion_brand_dark.png' : '/velarion_brand_navy.png'} alt="Velarion Markets" />
+            <img src={theme === 'dark' ? '/velarion_brand_dark.png' : '/velarion_brand_navy.png'} alt="Velarion" />
             <span className="member-shell__portal-label">MEMBER PORTAL</span>
           </Link>
           <nav className="desktop-member-links" aria-label="Member navigation">
@@ -120,7 +120,18 @@ export default function MemberNav({
           <button type="button" onClick={handleLogout} className="member-shell__signout">Sign Out</button>
           <button type="button" className="member-shell__menu-button" aria-expanded={menuOpen} aria-controls="member-mobile-menu" onClick={() => setMenuOpen((open) => !open)}>
             <span className="sr-only">{menuOpen ? 'Close' : 'Open'} member menu</span>
-            <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
+            {menuOpen ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            )}
           </button>
         </div>
       </div>

@@ -273,7 +273,7 @@ export async function GET(req: Request) {
         riskExposurePct: 1.5,
         openTime: p.open_time || new Date().toISOString(),
         strategy: 'SMC/ICT Confluence Engine',
-        lessonReference: 'Institutional Liquidity & Orderblocks',
+        lessonReference: 'Market Liquidity & Orderblocks',
         whyThisTrade: null,
         status: 'OPEN'
       };
@@ -302,8 +302,8 @@ export async function GET(req: Request) {
         pips,
         openTime: t.entry_time || new Date().toISOString(),
         closeTime: t.exit_time || new Date().toISOString(),
-        strategy: t.strategy_id || 'Institutional Model',
-        lessonReference: 'Institutional Liquidity',
+        strategy: t.strategy_id || 'Quantitative Model',
+        lessonReference: 'Market Liquidity',
         exitReason: t.exit_reason || 'Stop loss'
       };
     });

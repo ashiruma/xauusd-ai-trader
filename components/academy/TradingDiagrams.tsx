@@ -154,8 +154,8 @@ export function SmcLiquiditySweepDiagram() {
 
       <div style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: '#94A3B8', borderTop: '1px solid #1E293B', paddingTop: '10px' }}>
         <div><strong style={{ color: '#FDE68A' }}>Step 1:</strong> Equal Highs induce retail breakout buyers and store sell stops.</div>
-        <div><strong style={{ color: '#FDE68A' }}>Step 2:</strong> Sweep wick fills institutional sell liquidity.</div>
-        <div><strong style={{ color: '#FDE68A' }}>Step 3:</strong> MSS displacement validates institutional order flow.</div>
+        <div><strong style={{ color: '#FDE68A' }}>Step 2:</strong> Sweep wick fills market sell liquidity.</div>
+        <div><strong style={{ color: '#FDE68A' }}>Step 3:</strong> MSS displacement validates directional order flow.</div>
       </div>
     </div>
   );
@@ -338,7 +338,7 @@ export function SessionKillzonesDiagram() {
               24-Hour Market Rhythm
             </span>
             <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
-              How Institutional Desks Trade Gold Across the Day
+              How Liquidity Providers Trade Gold Across the Day
             </span>
           </div>
           <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -418,7 +418,7 @@ export function SessionKillzonesDiagram() {
             London Open (Europe)
           </h4>
           <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '0 0 14px', lineHeight: 1.55, flexGrow: 1 }}>
-            European desks open with high volume. Institutional desks frequently spike price outside the Asian range to trip retail stop-losses before reversing.
+            European desks open with high volume. Liquidity providers frequently spike price outside the Asian range to trip retail stop-losses before reversing.
           </p>
 
           <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '6px', padding: '10px 12px', fontSize: '12px' }}>
@@ -668,7 +668,7 @@ export function DiagramTeaserPreview({ lessonNum }: { lessonNum: number }) {
             PROPRIETARY EXECUTION SCHEMATIC
           </span>
           <span style={{ fontSize: '13px', fontWeight: 700, color: '#F8FAFC' }}>
-            Lesson {lessonNum} Institutional Blueprint
+            Lesson {lessonNum} Blueprint
           </span>
         </div>
         <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: '#F59E0B' }}>
@@ -707,7 +707,7 @@ export function DiagramTeaserPreview({ lessonNum }: { lessonNum: number }) {
         boxShadow: '0 8px 32px rgba(0,0,0,0.6)'
       }}>
         <div style={{ fontSize: '11px', fontWeight: 800, color: '#F59E0B', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '4px' }}>
-          INSTITUTIONAL DIAGRAM PROTECTED
+          QUANTITATIVE DIAGRAM PROTECTED
         </div>
         <div style={{ fontSize: '13px', color: '#F8FAFC', fontWeight: 600 }}>
           Connect JustMarkets MT5 to Unlock High-Resolution Vector Chart

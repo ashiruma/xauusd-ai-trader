@@ -10,8 +10,10 @@ import CelebrationTriggerButton from '@/components/celebration/CelebrationTrigge
 import { RELEASE_POLICY } from '@/lib/release-policy';
 import ConnectionPending from '@/components/ConnectionPending';
 
+type CategoryFilter = 'all' | 'fundamentals' | 'technical' | 'smc' | 'strategies' | 'risk';
+
 export default function AcademyPage() {
-  const [selectedLevel, setSelectedLevel] = useState<'all' | 'beginner' | 'intermediate' | 'advanced'>('all');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('all');
   const [completedLessons, setCompletedLessons] = useState<number[]>([]);
   const allLessons = useMemo(() => getAllLessons(), []);
 
@@ -26,14 +28,18 @@ export default function AcademyPage() {
     return () => window.removeEventListener(COURSE_PROGRESS_CHANGED_EVENT, refreshProgress);
   }, []);
 
-  const filteredLessons = useMemo(() => {
-    if (selectedLevel === 'all') return allLessons;
-    return allLessons.filter((l) => l.level === selectedLevel);
-  }, [allLessons, selectedLevel]);
+  const getLessonCategory = (num: number): { key: CategoryFilter; name: string } => {
+    if (num <= 7) return { key: 'fundamentals', name: '01. Fundamentals' };
+    if (num <= 14) return { key: 'technical', name: '02. Technical Analysis' };
+    if (num <= 20) return { key: 'smc', name: '03. Smart Money' };
+    if (num <= 25) return { key: 'strategies', name: '04. Strategies' };
+    return { key: 'risk', name: '05. Risk & Psychology' };
+  };
 
-  const beginnerCount = allLessons.filter((l) => l.level === 'beginner').length;
-  const intermediateCount = allLessons.filter((l) => l.level === 'intermediate').length;
-  const advancedCount = allLessons.filter((l) => l.level === 'advanced').length;
+  const filteredLessons = useMemo(() => {
+    if (selectedCategory === 'all') return allLessons;
+    return allLessons.filter((l) => getLessonCategory(l.globalNum).key === selectedCategory);
+  }, [allLessons, selectedCategory]);
 
   const totalLessons = allLessons.length;
   const passedCount = completedLessons.length;
@@ -50,83 +56,88 @@ export default function AcademyPage() {
       <CourseSchema />
 
       <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
-        {/* Navigation / Breadcrumb */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', borderBottom: '1px solid var(--hb-hairline-amber)', paddingBottom: '16px' }}>
+        {/* Navigation Breadcrumb */}
+        <nav aria-label="Breadcrumb" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', borderBottom: '1px solid var(--hb-hairline-amber)', paddingBottom: '16px' }}>
           <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--hb-accent-amber)' }}>
             <Link href="/" style={{ color: 'var(--hb-text-cream)', textDecoration: 'none' }}>VELARION</Link>
             <span style={{ margin: '0 8px', color: 'var(--hb-hairline-amber)' }}>/</span>
-            <span style={{ color: 'var(--hb-accent-citron)' }}>FOREX SCHOOL CURRICULUM</span>
+            <span style={{ color: 'var(--hb-accent-citron)' }}>FOREX ACADEMY</span>
           </div>
-          <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--hb-accent-vermillion)' }}>
-            CURRICULUM SPECIMEN FOLIO
+          <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--hb-accent-citron)' }}>
+            30-LESSON STRUCTURED CURRICULUM
           </div>
-        </div>
+        </nav>
 
         {/* Section 01: Hero Header */}
-        <header style={{ marginBottom: '56px' }}>
+        <header style={{ marginBottom: '48px' }}>
           <div className="herbaria-plate-kicker">
             <span>SECTION 01</span>
             <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
-            <span>EVIDENCE-BASED TRADING ACADEMY</span>
+            <span>STRUCTURED FOREX EDUCATION</span>
           </div>
 
-          <h1 className="herbaria-title">
-            Forex School: The 30-Lesson Quantitative Curriculum
+          <h1 className="herbaria-title" style={{ fontSize: 'clamp(28px, 3.8vw, 44px)', fontWeight: 800, marginBottom: '16px' }}>
+            Forex Academy: The 30-Lesson Structured Curriculum
           </h1>
 
-          <div className="herbaria-italic-quote">
-            &ldquo;A progressive, evidence-based syllabus engineered to build systematic execution discipline from first principles &mdash; subsidized through our official Introducing Broker partnership.&rdquo;
+          <div className="herbaria-italic-quote" style={{ marginBottom: '20px' }}>
+            &ldquo;A progressive, rule-based syllabus engineered to build disciplined trading skills from first principles &mdash; accessible to all developing traders with zero platform fees.&rdquo;
           </div>
 
-          <p style={{ fontSize: '16px', lineHeight: 1.7, color: 'var(--text-secondary)', maxWidth: '820px', marginBottom: '32px' }}>
-            Lessons 1 and 2 are open for public foundation study. Link your JustMarkets account to unlock Lessons 3 through 5. Activate your live account with a minimum USD 50 deposit to unlock Lessons 6 through 30 and the Autonomous Live Trading Terminal. Zero platform subscription fees &mdash; 100% capital custody in your regulated broker account.
+          <p style={{ fontSize: '15.5px', lineHeight: 1.7, color: 'var(--text-secondary)', maxWidth: '820px', margin: 0 }}>
+            Master currency mechanics, chart analysis, institutional Smart Money Concepts, and rigorous risk management across five structured stages. Every lesson includes verified learning objectives, real-market examples, technical diagrams, and comprehension quizzes.
           </p>
         </header>
 
-        {/* Section 02: Progress Dossier (Plate II) */}
-        <section style={{
-          border: '1px solid var(--hb-hairline-citron)',
-          backgroundColor: 'var(--hb-bg-primary)',
-          padding: '36px 32px',
-          marginBottom: '56px',
-          borderRadius: 0,
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '24px', marginBottom: '24px' }}>
+        {/* Section 02: Progress Tracker */}
+        <section
+          style={{
+            border: '1px solid var(--hb-hairline-citron)',
+            backgroundColor: 'var(--hb-bg-primary)',
+            padding: '32px',
+            marginBottom: '48px',
+          }}
+          aria-label="Student Curriculum Progress"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px', marginBottom: '20px' }}>
             <div>
-              <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', letterSpacing: '0.25em', color: 'var(--hb-accent-citron)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                SECTION 02 / CURRICULUM PROGRESS TRACKER
+              <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10.5px', letterSpacing: '0.2em', color: 'var(--hb-accent-citron)', textTransform: 'uppercase', marginBottom: '6px' }}>
+                CURRICULUM PROGRESS TRACKER
               </div>
-              <h2 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '26px', color: 'var(--text-primary)', margin: '0 0 6px', fontWeight: 400 }}>
+              <h2 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '24px', color: 'var(--text-primary)', margin: '0 0 4px', fontWeight: 500 }}>
                 {passedCount} of {totalLessons} Units Certified ({progressPercent}%)
               </h2>
-              <div style={{ fontSize: '13.5px', color: 'var(--text-secondary)' }}>
-                Fully subsidized through JustMarkets IB partner code <strong style={{ color: 'var(--hb-accent-citron)', fontFamily: 'var(--font-herbaria-mono)' }}>tohstb0d83</strong>
+              <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                100% Free Educational Access &bull; Self-Paced Progression
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
               {passedCount >= 5 && (
                 <CelebrationTriggerButton
                   levelKey={passedCount >= 30 ? 'advanced' : passedCount >= 22 ? 'intermediate' : passedCount >= 12 ? 'beginner' : 'foundation'}
-                  label={passedCount >= 30 ? 'Master Credential' : passedCount >= 22 ? 'Level 3 Honors' : passedCount >= 12 ? 'Level 2 Honors' : 'Level 1 Honors'}
+                  label={passedCount >= 30 ? 'Master Certificate' : passedCount >= 22 ? 'Level 3 Honors' : passedCount >= 12 ? 'Level 2 Honors' : 'Level 1 Honors'}
                 />
               )}
               <Link
                 href={courseComplete ? '/academy' : `/academy/lesson-${firstIncompleteLesson}`}
-                className="herbaria-btn-citron"
+                className="btn btn-primary"
+                style={{
+                  backgroundColor: 'var(--accent-gold)',
+                  color: '#07130F',
+                  fontWeight: 700,
+                  fontSize: '13px',
+                  padding: '10px 20px',
+                  borderRadius: '4px',
+                  textDecoration: 'none'
+                }}
               >
-                {courseComplete ? 'Curriculum Complete' : passedCount > 0 ? `Resume Lesson ${String(firstIncompleteLesson).padStart(2, '0')}` : 'Begin Lesson 01 (Public)'} &rarr;
-              </Link>
-              <Link
-                href="/accounts"
-                className="herbaria-btn-secondary"
-              >
-                Link MT5 Account &rarr;
+                {courseComplete ? 'Curriculum Complete' : passedCount > 0 ? `Resume Lesson ${String(firstIncompleteLesson).padStart(2, '0')}` : 'Begin Lesson 01'} &rarr;
               </Link>
             </div>
           </div>
 
-          {/* Sharp Progress Bar */}
+          {/* Progress Bar */}
           <div
             role="progressbar"
             aria-label="Course progress"
@@ -138,7 +149,6 @@ export default function AcademyPage() {
               height: '8px',
               background: 'var(--bg-surface-2)',
               border: '1px solid var(--hb-hairline-amber)',
-              borderRadius: 0,
               overflow: 'hidden'
             }}
           >
@@ -153,146 +163,195 @@ export default function AcademyPage() {
           </div>
         </section>
 
-        {/* Section 03: Three-Tier Specimen Triptych (Plate III) */}
-        <section style={{ marginBottom: '56px' }}>
-          <div className="herbaria-plate-kicker">
-            <span>SECTION 03</span>
-            <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
-            <span>THREE CURRICULUM TIERS</span>
+        {/* Section 03: The 5 Curriculum Stages */}
+        <section style={{ marginBottom: '48px' }}>
+          <div style={{ marginBottom: '20px' }}>
+            <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--hb-accent-amber)', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
+              CURRICULUM ARCHITECTURE
+            </span>
+            <h2 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', margin: '6px 0 0' }}>
+              Five Progressive Learning Stages
+            </h2>
           </div>
 
-          <div className="herbaria-triptych">
-            {/* Tier 1: Foundations */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
             <div
-              onClick={() => setSelectedLevel('beginner')}
-              className={`herbaria-triptych-col ${selectedLevel === 'beginner' ? 'herbaria-panel-green' : 'herbaria-panel-dark'}`}
-              style={{ cursor: 'pointer' }}
+              onClick={() => setSelectedCategory('fundamentals')}
+              style={{
+                background: selectedCategory === 'fundamentals' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
+                border: `1px solid ${selectedCategory === 'fundamentals' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
+                padding: '20px',
+                cursor: 'pointer',
+                borderRadius: '6px',
+                transition: 'border-color 0.15s ease'
+              }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <span className="herbaria-badge-sharp" style={{ background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', border: '1px solid var(--border-accent)' }}>
-                  TIER 1
-                </span>
-                <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--accent-gold)' }}>
-                  FOUNDATIONS
-                </span>
+              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
+                STAGE 01 &bull; LESSONS 1-7
               </div>
-
-              <div className="herbaria-numeral" style={{ marginBottom: '10px' }}>
-                {beginnerCount} Units
-              </div>
-
-              <h3 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '22px', fontWeight: 500, color: 'var(--text-primary)', margin: '0 0 10px' }}>
-                Forex Foundations
+              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
+                Forex Fundamentals
               </h3>
-
-              <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: 'var(--text-secondary)', flex: 1, margin: '0 0 16px' }}>
-                Market structure, killzones, liquidity sweep wicks, lot sizing, and risk mechanics. Units 1&ndash;2 are open public access; Units 3&ndash;5 unlock upon account linking.
+              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                Currency pairs, quotes, bid/ask spreads, pip calculations, and contract lot sizing.
               </p>
-
-              <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--accent-gold)', borderTop: '1px solid var(--border-subtle)', paddingTop: '10px' }}>
-                Lessons 01&ndash;12 / Foundational
-              </div>
             </div>
 
-            {/* Tier 2: Dynamics */}
             <div
-              onClick={() => setSelectedLevel('intermediate')}
-              className={`herbaria-triptych-col ${selectedLevel === 'intermediate' ? 'herbaria-panel-cream' : 'herbaria-panel-dark'}`}
-              style={{ cursor: 'pointer' }}
+              onClick={() => setSelectedCategory('technical')}
+              style={{
+                background: selectedCategory === 'technical' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
+                border: `1px solid ${selectedCategory === 'technical' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
+                padding: '20px',
+                cursor: 'pointer',
+                borderRadius: '6px',
+                transition: 'border-color 0.15s ease'
+              }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <span className="herbaria-badge-sharp" style={{ background: 'rgba(56, 189, 248, 0.14)', color: '#38BDF8', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
-                  TIER 2
-                </span>
-                <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--accent-gold)' }}>
-                  DYNAMICS
-                </span>
+              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
+                STAGE 02 &bull; LESSONS 8-14
               </div>
-
-              <div className="herbaria-numeral" style={{ color: 'var(--accent-gold)', marginBottom: '10px' }}>
-                {intermediateCount} Units
-              </div>
-
-              <h3 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '22px', fontWeight: 500, color: 'var(--text-primary)', margin: '0 0 10px' }}>
-                Analysis &amp; Market Structure
+              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
+                Technical Analysis
               </h3>
-
-              <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: 'var(--text-secondary)', flex: 1, margin: '0 0 16px' }}>
-                Fair Value Gaps, institutional order blocks, multi-timeframe alignment, and session expansion triggers. Gated behind active live account deposit ($50).
+              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                Leverage, margin, MT5 navigation, order types, candlestick patterns, and support/resistance.
               </p>
-
-              <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--accent-gold)', borderTop: '1px solid var(--border-subtle)', paddingTop: '10px' }}>
-                Lessons 13&ndash;22 / Min. $50 Deposit
-              </div>
             </div>
 
-            {/* Tier 3: Institutional */}
             <div
-              onClick={() => setSelectedLevel('advanced')}
-              className={`herbaria-triptych-col ${selectedLevel === 'advanced' ? 'herbaria-panel-green' : 'herbaria-panel-dark'}`}
-              style={{ cursor: 'pointer' }}
+              onClick={() => setSelectedCategory('smc')}
+              style={{
+                background: selectedCategory === 'smc' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
+                border: `1px solid ${selectedCategory === 'smc' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
+                padding: '20px',
+                cursor: 'pointer',
+                borderRadius: '6px',
+                transition: 'border-color 0.15s ease'
+              }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <span className="herbaria-badge-sharp" style={{ background: 'var(--accent-green-subtle)', color: 'var(--accent-green)', border: '1px solid var(--accent-green-border)' }}>
-                  TIER 3
-                </span>
-                <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--accent-gold)' }}>
-                  INSTITUTIONAL
-                </span>
+              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
+                STAGE 03 &bull; LESSONS 15-20
               </div>
-
-              <div className="herbaria-numeral" style={{ marginBottom: '10px' }}>
-                {advancedCount} Units
-              </div>
-
-              <h3 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '22px', fontWeight: 500, color: 'var(--text-primary)', margin: '0 0 10px' }}>
-                Asymmetric Risk &amp; Strategy
+              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
+                Smart Money Concepts
               </h3>
-
-              <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: 'var(--text-secondary)', flex: 1, margin: '0 0 16px' }}>
-                Mathematical position sizing, asymmetric drawdown mechanics, execution psychology, backtesting rigor, and XAUUSD mechanics.
+              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                Market structure trends, multiple timeframe analysis, economic events, and session liquidity.
               </p>
+            </div>
 
-              <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--accent-gold)', borderTop: '1px solid var(--border-subtle)', paddingTop: '10px' }}>
-                Lessons 23&ndash;30 / Master Quantitative
+            <div
+              onClick={() => setSelectedCategory('strategies')}
+              style={{
+                background: selectedCategory === 'strategies' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
+                border: `1px solid ${selectedCategory === 'strategies' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
+                padding: '20px',
+                cursor: 'pointer',
+                borderRadius: '6px',
+                transition: 'border-color 0.15s ease'
+              }}
+            >
+              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
+                STAGE 04 &bull; LESSONS 21-25
               </div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
+                Trading Strategies
+              </h3>
+              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                Risk-to-reward asymmetry, trade journaling, position sizing math, and capital preservation.
+              </p>
+            </div>
+
+            <div
+              onClick={() => setSelectedCategory('risk')}
+              style={{
+                background: selectedCategory === 'risk' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
+                border: `1px solid ${selectedCategory === 'risk' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
+                padding: '20px',
+                cursor: 'pointer',
+                borderRadius: '6px',
+                transition: 'border-color 0.15s ease'
+              }}
+            >
+              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
+                STAGE 05 &bull; LESSONS 26-30
+              </div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
+                Risk &amp; Psychology
+              </h3>
+              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                Trading psychology, strategy backtesting, spot gold mechanics, and expectancy evaluation.
+              </p>
             </div>
           </div>
         </section>
 
-        {/* Section 04: Filter Bar & Catalog (Plate IV) */}
+        {/* Section 04: Filter Bar & Lesson Cards */}
         <section style={{ marginBottom: '72px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px', borderBottom: '1px solid var(--hb-hairline-amber)', paddingBottom: '16px' }}>
             <div className="herbaria-plate-kicker" style={{ margin: 0 }}>
-              <span>SECTION 04</span>
+              <span>CURRICULUM SPECIMEN CATALOG</span>
               <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
-              <span>CURRICULUM SPECIMEN CATALOG ({filteredLessons.length} UNITS)</span>
+              <span>SHOWING {filteredLessons.length} OF 30 UNITS</span>
             </div>
 
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {(['all', 'beginner', 'intermediate', 'advanced'] as const).map((lvl) => (
-                <button
-                  key={lvl}
-                  onClick={() => setSelectedLevel(lvl)}
-                  style={{
-                    fontFamily: 'var(--font-herbaria-mono)',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    letterSpacing: '0.15em',
-                    textTransform: 'uppercase',
-                    padding: '8px 16px',
-                    borderRadius: 0,
-                    border: '1px solid',
-                    borderColor: selectedLevel === lvl ? 'var(--hb-accent-citron)' : 'var(--hb-hairline-amber)',
-                    backgroundColor: selectedLevel === lvl ? 'var(--hb-accent-citron)' : 'transparent',
-                    color: selectedLevel === lvl ? '#f7f7f0' : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  {lvl === 'all' ? 'ALL MODULES' : lvl.toUpperCase()} ({lvl === 'all' ? 30 : lvl === 'beginner' ? 12 : lvl === 'intermediate' ? 10 : 8})
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                style={{
+                  fontFamily: 'var(--font-herbaria-mono)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  padding: '6px 12px',
+                  borderRadius: '4px',
+                  border: '1px solid',
+                  borderColor: selectedCategory === 'all' ? 'var(--hb-accent-citron)' : 'var(--hb-hairline-amber)',
+                  backgroundColor: selectedCategory === 'all' ? 'var(--hb-accent-citron)' : 'transparent',
+                  color: selectedCategory === 'all' ? '#07130F' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                All (30)
+              </button>
+              {(['fundamentals', 'technical', 'smc', 'strategies', 'risk'] as const).map((cat) => {
+                const label =
+                  cat === 'fundamentals'
+                    ? '01. Fundamentals'
+                    : cat === 'technical'
+                    ? '02. Technical'
+                    : cat === 'smc'
+                    ? '03. Smart Money'
+                    : cat === 'strategies'
+                    ? '04. Strategies'
+                    : '05. Risk & Psych';
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    style={{
+                      fontFamily: 'var(--font-herbaria-mono)',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      letterSpacing: '0.1em',
+                      textTransform: 'uppercase',
+                      padding: '6px 12px',
+                      borderRadius: '4px',
+                      border: '1px solid',
+                      borderColor: selectedCategory === cat ? 'var(--hb-accent-citron)' : 'var(--hb-hairline-amber)',
+                      backgroundColor: selectedCategory === cat ? 'var(--hb-accent-citron)' : 'transparent',
+                      color: selectedCategory === cat ? '#07130F' : 'var(--text-secondary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -302,13 +361,11 @@ export default function AcademyPage() {
               const isCompleted = completedLessons.includes(lesson.globalNum);
               const wordCount = lesson.content ? lesson.content.split(/\s+/).length : 500;
               const estReadingTime = `${Math.max(3, Math.ceil(wordCount / 180))} min read`;
-              const isPublic = lesson.globalNum <= 2;
-              const isLinkRequired = lesson.globalNum >= 3 && lesson.globalNum <= 5;
-              const isSequenceLocked = lesson.globalNum > firstIncompleteLesson;
+              const catInfo = getLessonCategory(lesson.globalNum);
 
               let statusBadge = (
-                <span className="herbaria-badge-sharp" style={{ background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', border: '1px solid var(--border-accent)' }}>
-                  MIN. $50 DEPOSIT
+                <span className="herbaria-badge-sharp" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-primary)', border: '1px solid var(--border-default)' }}>
+                  AVAILABLE TO STUDY
                 </span>
               );
 
@@ -318,28 +375,10 @@ export default function AcademyPage() {
                     PASSED
                   </span>
                 );
-              } else if (isSequenceLocked) {
-                statusBadge = (
-                  <span className="herbaria-badge-sharp" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-muted)', border: '1px solid var(--border-subtle)' }}>
-                    LOCKED - PASS PRIOR UNIT
-                  </span>
-                );
               } else if (lesson.globalNum === firstIncompleteLesson) {
                 statusBadge = (
-                  <span className="herbaria-badge-sharp" style={{ background: 'var(--accent-gold-subtle)', color: 'var(--hb-accent-citron)', border: '1px solid var(--hb-accent-citron)' }}>
-                    NEXT IN SEQUENCE
-                  </span>
-                );
-              } else if (isPublic) {
-                statusBadge = (
-                  <span className="herbaria-badge-sharp" style={{ background: 'var(--bg-surface-1)', color: 'var(--text-primary)', border: '1px solid var(--hb-hairline-cream)' }}>
-                    PUBLIC ACCESS
-                  </span>
-                );
-              } else if (isLinkRequired) {
-                statusBadge = (
-                  <span className="herbaria-badge-sharp" style={{ background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
-                    MT5 LINK REQUIRED
+                  <span className="herbaria-badge-sharp" style={{ background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', border: '1px solid var(--border-accent)' }}>
+                    NEXT LESSON
                   </span>
                 );
               }
@@ -348,75 +387,45 @@ export default function AcademyPage() {
                 <article
                   key={lesson.id}
                   style={{
-                    backgroundColor: 'var(--hb-bg-dark-card)',
-                    border: '1px solid var(--hb-hairline-amber)',
-                    borderRadius: 0,
+                    backgroundColor: 'var(--bg-surface-1)',
+                    border: `1px solid ${lesson.globalNum === firstIncompleteLesson ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
+                    borderRadius: '8px',
                     padding: '24px',
                     display: 'flex',
                     flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    transition: 'border-color 0.2s ease',
+                    transition: 'border-color 0.2s ease, transform 0.2s ease',
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--hb-accent-citron)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--hb-hairline-amber)')}
                 >
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', borderBottom: '1px dotted var(--hb-hairline-amber)', paddingBottom: '10px' }}>
-                      <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--hb-accent-citron)', fontWeight: 700 }}>
-                        Lesson {lesson.globalNum < 10 ? `0${lesson.globalNum}` : lesson.globalNum}
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>
-                          {estReadingTime}
-                        </span>
-                        {statusBadge}
-                      </div>
-                    </div>
-
-                    <h3 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '18px', fontWeight: 400, color: 'var(--text-primary)', margin: '0 0 10px', lineHeight: 1.3 }}>
-                      {lesson.title}
-                    </h3>
-
-                    <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '20px' }}>
-                      {lesson.summary}
-                    </p>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                    <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold)' }}>
+                      LESSON {String(lesson.globalNum).padStart(2, '0')}
+                    </span>
+                    {statusBadge}
                   </div>
 
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    paddingTop: '14px',
-                    borderTop: '1px solid var(--hb-hairline-amber)'
-                  }}>
-                    <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10.5px', color: 'var(--hb-accent-amber)', textTransform: 'uppercase' }}>
-                      Tier {lesson.level === 'beginner' ? '1 Foundations' : lesson.level === 'intermediate' ? '2 Dynamics' : '3 Asymmetric'}
-                    </span>
+                  <div style={{ fontSize: '10.5px', fontFamily: 'monospace', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    {catInfo.name} &bull; {estReadingTime}
+                  </div>
 
-                    {isSequenceLocked ? (
-                      <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10.5px', color: 'var(--text-muted)' }}>
-                        Unlock via Unit {firstIncompleteLesson}
-                      </span>
-                    ) : (
-                      <Link
-                        href={`/academy/lesson-${lesson.globalNum}`}
-                        style={{
-                          fontFamily: 'var(--font-herbaria-mono)',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          letterSpacing: '0.15em',
-                          textTransform: 'uppercase',
-                          textDecoration: 'none',
-                          color: '#f7f7f0',
-                          backgroundColor: 'var(--hb-accent-citron)',
-                          padding: '6px 14px',
-                          borderRadius: 0,
-                          transition: 'background 0.2s ease'
-                        }}
-                      >
-                        {isCompleted ? 'Review Unit' : isPublic ? 'Study (Public)' : isLinkRequired ? 'Study (Link MT5)' : 'Study (Deposit $50)'} &rarr;
-                      </Link>
-                    )}
+                  <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 10px', lineHeight: 1.35 }}>
+                    {lesson.title}
+                  </h3>
+
+                  <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 20px', flex: 1 }}>
+                    {lesson.summary}
+                  </p>
+
+                  <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      Comprehension Quiz Included
+                    </span>
+                    <Link
+                      href={`/academy/lesson-${lesson.globalNum}`}
+                      className="btn btn-secondary"
+                      style={{ fontSize: '12.5px', padding: '6px 14px', borderRadius: '4px' }}
+                    >
+                      {isCompleted ? 'Review Unit' : 'Start Lesson'} &rarr;
+                    </Link>
                   </div>
                 </article>
               );
@@ -424,48 +433,30 @@ export default function AcademyPage() {
           </div>
         </section>
 
-        {/* Section 05: Subsidized Footnote & IB Verification */}
-        <section style={{
-          border: '1px solid var(--hb-hairline-amber)',
-          backgroundColor: 'var(--hb-bg-primary)',
-          borderRadius: 0,
-          padding: '36px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '24px'
-        }}>
-          <div style={{ maxWidth: '640px' }}>
-            <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', letterSpacing: '0.25em', color: 'var(--hb-accent-citron)', textTransform: 'uppercase', marginBottom: '8px' }}>
-              SECTION 05 / LIFETIME SPONSORED TRADING EDUCATION
+        {/* Section 05: Broker Partnership Transparency */}
+        <section
+          style={{
+            borderTop: '1px solid var(--hb-hairline-amber)',
+            paddingTop: '36px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '24px',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>
+              BROKER PARTNERSHIP TRANSPARENCY
             </div>
-            <h3 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '24px', color: 'var(--text-primary)', margin: '0 0 10px', fontWeight: 400 }}>
-              Zero Subscription Fees &mdash; Subsidized by JustMarkets
-            </h3>
-            <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-              Units 1 and 2 are open for public study. Link your JustMarkets MT5 account to unlock Units 3 through 5. Activate your live account with a minimum USD 50 deposit to unlock Units 6 through 30 and the Autonomous Live Trading Terminal. Zero platform subscription fees.
+            <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '780px', margin: 0, lineHeight: 1.6 }}>
+              Velarion Markets has an affiliate partnership with JustMarkets. A broker account or deposit is never required to access educational lessons. When learners choose to trade, your funds remain in your custody with the regulated broker under its terms and licenses.
             </p>
           </div>
-
-          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-            <Link
-              href="/accounts"
-              className="herbaria-btn-citron"
-            >
-              Unlock Full Curriculum &rarr;
-            </Link>
-            <a
-              href={DEFAULT_PARTNER_CONFIG.primaryLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="herbaria-btn-secondary"
-            >
-              Create an account &rarr;
-            </a>
-          </div>
+          <Link href="/legal/ib-disclosure" className="btn btn-ghost" style={{ border: '1px solid var(--border-default)', fontSize: '12px' }}>
+            Read Partner Disclosure &rarr;
+          </Link>
         </section>
-
       </div>
     </div>
   );

@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | Velarion Markets',
-  description: 'Velarion Markets privacy policy explaining zero credential retention, minimal data telemetry, and user privacy protections.',
+  title: 'Privacy Policy | Velarion',
+  description: 'Velarion privacy policy explaining zero credential retention, minimal data telemetry, and user privacy protections.',
 };
 
 export default function PrivacyPage() {
@@ -40,7 +40,7 @@ export default function PrivacyPage() {
               We Never Collect or Store Broker Passwords
             </strong>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-primary)' }}>
-              Velarion Markets strictly enforces a least-privilege security model. We never request, record, or store your JustMarkets MT5 master password, investor password, or broker withdrawal authorization codes. All account funding and withdrawal operations are executed exclusively inside the broker secure portal.
+              Velarion strictly enforces a least-privilege security model. We never request, record, or store your JustMarkets MT5 master password, investor password, or broker withdrawal authorization codes. All account funding and withdrawal operations are executed exclusively inside the broker secure portal.
             </p>
           </div>
         </section>
@@ -74,7 +74,7 @@ export default function PrivacyPage() {
             4. Data Retention and Erasure
           </h2>
           <p>
-            You may request complete erasure of your contact details and account verification records at any time; our data protection contact channel is pending verification. Requests are processed within 48 business hours.
+            You may request complete erasure of your contact details and account verification records at any time by emailing <a href="mailto:privacy@velarion.co.ke" style={{ color: 'var(--accent-gold)' }}>privacy@velarion.co.ke</a> or <a href="mailto:support@velarion.co.ke" style={{ color: 'var(--accent-gold)' }}>support@velarion.co.ke</a>. Requests are processed within 48 business hours.
           </p>
         </section>
       </div>

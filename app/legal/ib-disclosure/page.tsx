@@ -4,7 +4,7 @@ import { Metadata } from 'next';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 export const metadata: Metadata = {
-  title: 'Affiliate & Conflict Disclosure | Velarion Markets',
+  title: 'Affiliate & Conflict Disclosure | Velarion',
   description: 'How Velarion’s JustMarkets affiliate relationship may be compensated and what it means for visitors.',
 };
 

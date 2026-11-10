@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import VoiceReaderButton from '@/components/common/VoiceReaderButton';
 
 interface Message {
   id: string;
@@ -585,6 +586,12 @@ export default function AiAssistantWidget() {
                   >
                     {m.text}
 
+                    {m.role === 'assistant' && (
+                      <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'flex-start' }}>
+                        <VoiceReaderButton textToRead={m.text} label="Listen to Answer" size="sm" />
+                      </div>
+                    )}
+
                     {m.referenceLinks && m.referenceLinks.length > 0 && (
                       <div
                         style={{
@@ -631,9 +638,20 @@ export default function AiAssistantWidget() {
                       color: 'var(--text-muted, #64748B)',
                       marginTop: '4px',
                       padding: '0 4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
                     }}
                   >
-                    {m.timestamp}
+                    <span>{m.timestamp}</span>
+                    {m.role === 'assistant' && (
+                      <VoiceReaderButton
+                        id={`asst-widget-${m.id}`}
+                        textToRead={m.text}
+                        size="xs"
+                        label="Listen"
+                      />
+                    )}
                   </div>
 
                   {m.suggestions && m.suggestions.length > 0 && (

@@ -76,7 +76,7 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
                   Forex School &amp; Academy
                 </h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  Follow the structured 30-lesson institutional SMC curriculum. Test your knowledge with server-verified quizzes.
+                  Follow the structured 30-lesson Smart Money Concepts curriculum. Test your knowledge with server-verified quizzes.
                 </p>
               </div>
               <div style={{ marginTop: '20px' }}>
@@ -101,7 +101,7 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
                   200-Pip Growth Matrix
                 </h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  Simulate disciplined compounding models from micro-lots to institutional scale with daily target pips and loss caps.
+                  Simulate disciplined compounding models from micro-lots to advanced scale with daily target pips and loss caps.
                 </p>
               </div>
               <div style={{ marginTop: '20px' }}>
@@ -148,7 +148,7 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
                 Register with JustMarkets
               </h3>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Create your MT5 account through our official link using partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>. Enjoy institutional spreads and full custody of your funds.
+                Create your MT5 account through our official link using partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>. Enjoy tight broker spreads and full custody of your funds.
               </p>
             </div>
             <div style={{ marginTop: '24px' }}>

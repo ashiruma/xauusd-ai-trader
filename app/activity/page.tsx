@@ -195,7 +195,7 @@ export default async function ActivityPage() {
 
           {positions.length === 0 ? (
             <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', background: 'var(--bg-surface-1)', borderRadius: '8px' }}>
-              No open market positions. System is monitoring for Candidate Strategy v2 setups.
+              No open market positions. System is monitoring for Dynamic Trend Model (v2) setups.
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>

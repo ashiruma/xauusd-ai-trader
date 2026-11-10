@@ -21,7 +21,7 @@ export default function Navbar() {
   } | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>(isTerminalPage ? 'dark' : 'light');
 
-  // Synchronize client eye-comfort theme preference (Terminal defaults to institutional dark green)
+  // Synchronize client eye-comfort theme preference (Terminal defaults to dark green)
   useEffect(() => {
     try {
       if (isTerminalPage) {
@@ -118,35 +118,27 @@ export default function Navbar() {
     isAdmin: session?.isAdmin,
   });
 
-  const navLinks = isAuthenticated
-    ? [
-        { href: '/overview', label: 'Dashboard' },
-        { href: '/school', label: 'School' },
-        { href: '/accounts', label: 'Accounts' },
-        { href: '/assistant', label: 'AI Assistant' },
-        ...(session?.isAdmin ? [{ href: '/control', label: 'Admin' }] : []),
-      ]
-    : [
-        { href: '/', label: 'Home' },
-        { href: '/how-it-works', label: 'How It Works' },
-        { href: '/school-preview', label: 'School Preview' },
-        { href: '/risk-and-performance', label: 'Risk & Performance' },
-        { href: '/assistant', label: 'AI Assistant' },
-      ];
+  const navLinks = [
+    { href: '/', label: 'Home' },
+    { href: '/academy', label: 'Forex Academy' },
+    { href: '/strategies', label: 'Strategies' },
+    { href: '/terminal', label: 'Technology' },
+    { href: '/how-it-works', label: 'How It Works' },
+    { href: '/about', label: 'About' },
+  ];
 
   const isMemberPortalPage =
     pathname.startsWith('/overview') ||
     pathname.startsWith('/accounts') ||
     pathname.startsWith('/automation') ||
     pathname.startsWith('/activity') ||
-    pathname.startsWith('/settings') ||
-    pathname === '/school';
+    pathname.startsWith('/settings');
 
   const isAuthAssistant =
     pathname.startsWith('/assistant') &&
     (isAuthenticated || (typeof document !== 'undefined' && document.cookie.includes('jm_auth_session')));
 
-  if (isMemberPortalPage || isAuthAssistant || pathname === '/') {
+  if (isMemberPortalPage || isAuthAssistant) {
     return null;
   }
 
@@ -166,7 +158,7 @@ export default function Navbar() {
           <Link
             href="/"
             className="brand-group"
-            aria-label="Velarion Markets Homepage"
+            aria-label="Velarion Homepage"
             style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }}
           >
             <picture>
@@ -175,7 +167,7 @@ export default function Navbar() {
                   <source srcSet="/velarion_brand_dark.webp" type="image/webp" />
                   <img
                     src="/velarion_brand_dark.png"
-                    alt="VELARION MARKETS"
+                    alt="VELARION"
                     width={140}
                     height={36}
                     style={{ height: isTerminalPage ? '30px' : '32px', width: 'auto', display: 'block' }}
@@ -187,7 +179,7 @@ export default function Navbar() {
                   <source srcSet="/velarion_brand_navy.webp" type="image/webp" />
                   <img
                     src="/velarion_brand_navy.png"
-                    alt="VELARION MARKETS"
+                    alt="VELARION"
                     width={140}
                     height={36}
                     style={{ height: isTerminalPage ? '30px' : '32px', width: 'auto', display: 'block' }}
@@ -219,28 +211,6 @@ export default function Navbar() {
           <nav className="nav-desktop" aria-label="Main Navigation">
             {navLinks.map((item) => {
               const isActive = pathname === item.href;
-              if (item.href === '/assistant' && isTerminalPage) {
-                return (
-                  <button
-                    key={item.href}
-                    type="button"
-                    onClick={() => {
-                      window.dispatchEvent(new CustomEvent('open-ai-assistant'));
-                    }}
-                    className={`nav-link-item ${isActive ? 'active' : ''}`}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      font: 'inherit',
-                      padding: '6px 12px',
-                    }}
-                    aria-label="Summon AI Assistant"
-                  >
-                    {item.label}
-                  </button>
-                );
-              }
               return (
                 <Link
                   key={item.href}
@@ -344,6 +314,26 @@ export default function Navbar() {
                   </Link>
                 )}
 
+                <Link
+                  href="/overview"
+                  className="btn btn-secondary"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    height: '34px',
+                    padding: '0 12px',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    borderRadius: '6px',
+                    background: 'var(--bg-surface-2)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-default)',
+                    textDecoration: 'none',
+                  }}
+                >
+                  Dashboard
+                </Link>
+
                 {!isTerminalPage && (
                   <Link
                     href="/terminal"
@@ -391,19 +381,6 @@ export default function Navbar() {
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Link
-                  href="/control"
-                  style={{
-                    padding: '6px 10px',
-                    fontSize: '12.5px',
-                    color: 'var(--text-secondary)',
-                    textDecoration: 'none',
-                    fontWeight: 500,
-                  }}
-                  title="Admin Dashboard"
-                >
-                  Admin
-                </Link>
-                <Link
                   href="/login"
                   className="btn btn-ghost"
                   style={{
@@ -420,31 +397,29 @@ export default function Navbar() {
                     background: 'var(--bg-card)',
                   }}
                 >
-                  Sign In
+                  Login
                 </Link>
-                <a
-                  href="https://one.justmarkets.link/a/tohstb0d83"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  href="/academy"
                   className="btn btn-primary"
                   style={{
                     height: '34px',
                     padding: '0 16px',
                     fontSize: '12.5px',
                     backgroundColor: 'var(--accent-gold)',
-                    color: '#FFFFFF',
+                    color: '#07130F',
                     borderRadius: '6px',
-                    fontWeight: 600,
+                    fontWeight: 700,
                     textDecoration: 'none',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
                     border: 'none',
                   }}
-                  aria-label="Register on JustMarkets with partner code"
+                  aria-label="Start Learning Free on Forex Academy"
                 >
-                  Register on JustMarkets
-                </a>
+                  Start Learning Free
+                </Link>
               </div>
             )}
 
@@ -500,31 +475,6 @@ export default function Navbar() {
           >
             {navLinks.map((item) => {
               const isActive = pathname === item.href;
-              if (item.href === '/assistant' && isTerminalPage) {
-                return (
-                  <button
-                    key={item.href}
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      window.dispatchEvent(new CustomEvent('open-ai-assistant'));
-                    }}
-                    className={`mobile-nav-link ${isActive ? 'active' : ''}`}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      textAlign: 'left',
-                      width: '100%',
-                      cursor: 'pointer',
-                      color: isActive ? 'var(--accent-gold)' : 'var(--text-primary)',
-                      fontWeight: isActive ? 700 : 500,
-                    }}
-                    aria-label="Summon AI Assistant"
-                  >
-                    <span>{item.label}</span>
-                  </button>
-                );
-              }
               return (
                 <Link
                   key={item.href}
@@ -575,29 +525,21 @@ export default function Navbar() {
 
               {!isAuthenticated ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <a
-                    href="https://one.justmarkets.link/a/tohstb0d83"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    href="/academy"
+                    onClick={() => setMobileMenuOpen(false)}
                     className="btn btn-primary"
-                    style={{ width: '100%', padding: '12px', fontSize: '13px', textAlign: 'center', backgroundColor: 'var(--accent-gold)', color: '#FFFFFF', borderRadius: '6px', fontWeight: 700, textDecoration: 'none' }}
+                    style={{ width: '100%', padding: '12px', fontSize: '13px', textAlign: 'center', backgroundColor: 'var(--accent-gold)', color: '#07130F', borderRadius: '6px', fontWeight: 700, textDecoration: 'none' }}
                   >
-                    Register on JustMarkets
-                  </a>
+                    Start Learning Free
+                  </Link>
                   <Link
                     href="/login"
                     onClick={() => setMobileMenuOpen(false)}
                     className="btn btn-secondary"
                     style={{ width: '100%', padding: '10px', fontSize: '13px', textAlign: 'center', textDecoration: 'none', background: 'var(--bg-surface-2)', color: 'var(--text-primary)', border: '1px solid var(--border-default)', borderRadius: '6px' }}
                   >
-                    Sign In
-                  </Link>
-                  <Link
-                    href="/control"
-                    onClick={() => setMobileMenuOpen(false)}
-                    style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'none', padding: '6px' }}
-                  >
-                    Admin Dashboard
+                    Login
                   </Link>
                 </div>
               ) : (
@@ -636,23 +578,22 @@ export default function Navbar() {
                     </button>
                   </div>
                   <Link
-                    href="/control"
+                    href="/overview"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="btn btn-secondary"
+                    className="btn btn-primary"
                     style={{
                       width: '100%',
-                      padding: '10px',
+                      padding: '12px',
                       fontSize: '13px',
                       textAlign: 'center',
                       textDecoration: 'none',
-                      background: 'rgba(212, 175, 55, 0.1)',
-                      color: 'var(--accent-gold, #D4AF37)',
-                      border: '1px solid rgba(212, 175, 55, 0.4)',
+                      backgroundColor: 'var(--accent-gold)',
+                      color: '#07130F',
                       borderRadius: '6px',
-                      fontWeight: 600,
+                      fontWeight: 700,
                     }}
                   >
-                    Admin Dashboard
+                    Go to Dashboard &rarr;
                   </Link>
                 </div>
               )}

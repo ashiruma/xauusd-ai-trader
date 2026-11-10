@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Complaints & Support Procedure | Velarion Markets',
-  description: 'Velarion Markets dispute escalation procedure, complaint submission guidelines, and regulatory support routing.',
+  title: 'Complaints & Support Procedure | Velarion',
+  description: 'Velarion dispute escalation procedure, complaint submission guidelines, and regulatory support routing.',
 };
 
 export default function ComplaintsPage() {
@@ -43,8 +43,8 @@ export default function ComplaintsPage() {
             gap: '8px',
             fontSize: '13.5px'
           }}>
-            <div><strong>General Inquiries:</strong> Contact channel pending verification.</div>
-            <div><strong>Compliance &amp; Disputes:</strong> Contact channel pending verification.</div>
+            <div><strong>General Inquiries:</strong> <a href="mailto:support@velarion.co.ke" style={{ color: 'var(--accent-gold)' }}>support@velarion.co.ke</a></div>
+            <div><strong>Compliance &amp; Disputes:</strong> <a href="mailto:compliance@velarion.co.ke" style={{ color: 'var(--accent-gold)' }}>compliance@velarion.co.ke</a></div>
             <div><strong>Operating Hours:</strong> Monday &ndash; Friday, 08:00 &ndash; 18:00 UTC+3 (Nairobi Time)</div>
           </div>
         </section>

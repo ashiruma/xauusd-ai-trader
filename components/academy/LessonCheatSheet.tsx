@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import VoiceReaderButton from '@/components/common/VoiceReaderButton';
 
 interface LessonCheatSheetProps {
   lessonNum: number;
@@ -21,15 +22,15 @@ export default function LessonCheatSheet({
     'Spot Gold (XAUUSD) trades on sovereign liquidity and real interest rate differentials, not retail technical indicators alone.',
     'Always identify Asian Range boundaries (00:00 - 06:00 UTC) before executing London open manipulation setups.',
     'Maintain strict 1:3 minimum Risk-to-Reward. Never risk more than 2.0% of account equity on any single execution.',
-    'Institutional algorithms seek stop-loss clusters resting above Equal Highs and below Equal Lows before expanding price.'
+    'Systematic quantitative algorithms seek stop-loss clusters resting above Equal Highs and below Equal Lows before expanding price.'
   ];
 
   const items = takeaways && takeaways.length > 0 ? takeaways : defaultTakeaways;
 
-  const tip = proTip || 'XAUUSD Execution Rule: Never place hard stop-losses directly on obvious swing levels. Always include a 15-20 pip volatility buffer to absorb institutional sweep wicks.';
+  const tip = proTip || 'XAUUSD Execution Rule: Never place hard stop-losses directly on obvious swing levels. Always include a 15-20 pip volatility buffer to absorb liquidity sweep wicks.';
 
   const handleCopy = () => {
-    const text = `VELARION MARKETS - XAUUSD CHEAT SHEET (LESSON ${lessonNum}: ${title})\n\n` +
+    const text = `VELARION - XAUUSD CHEAT SHEET (LESSON ${lessonNum}: ${title})\n\n` +
       items.map((item, i) => `${i + 1}. ${item}`).join('\n') +
       `\n\nPRO TIP: ${tip}\n\nBrowse the curriculum preview at: https://velarion-one.vercel.app/school-preview`;
 
@@ -74,7 +75,7 @@ export default function LessonCheatSheet({
             style={{ width: '30px', height: '30px', objectFit: 'contain' }}
           />
           <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
-            VELARION MARKETS
+            VELARION
           </span>
           <span style={{ height: '18px', width: '1px', background: 'var(--border-default)' }} />
           <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--accent-gold)', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
@@ -82,15 +83,25 @@ export default function LessonCheatSheet({
           </span>
         </div>
 
-        <button
-          onClick={handleCopy}
-          type="button"
-          className="btn btn-secondary"
-          style={{ fontSize: '11.5px', padding: '6px 14px', borderRadius: 'var(--radius-xs, 2px)' }}
-          aria-label="Copy key takeaways to clipboard"
-        >
-          {copied ? 'Summary Copied to Clipboard' : 'Copy Key Takeaways'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <VoiceReaderButton
+            id={`lesson-voice-${lessonNum}`}
+            audioSrc={`/audio/lessons/lesson-${lessonNum}.mp3`}
+            textToRead={`Lesson ${lessonNum}: ${title}. Key takeaways: ${items.join('. ')}. Pro tip: ${tip}`}
+            label="Listen to Lesson"
+            size="sm"
+          />
+
+          <button
+            onClick={handleCopy}
+            type="button"
+            className="btn btn-secondary"
+            style={{ fontSize: '11.5px', padding: '6px 14px', borderRadius: 'var(--radius-xs, 2px)' }}
+            aria-label="Copy key takeaways to clipboard"
+          >
+            {copied ? 'Summary Copied to Clipboard' : 'Copy Key Takeaways'}
+          </button>
+        </div>
       </div>
 
       {/* Lesson Title Banner */}
@@ -124,7 +135,7 @@ export default function LessonCheatSheet({
         marginBottom: '20px'
       }}>
         <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px' }}>
-          Institutional Pro Tip &bull; Spot Gold (BabyPips Standard)
+          Quantitative Pro Tip &bull; Spot Gold (Quantitative Standard)
         </div>
         <div style={{ fontSize: '12.5px', color: 'var(--text-primary)', lineHeight: 1.5 }}>
           {tip}

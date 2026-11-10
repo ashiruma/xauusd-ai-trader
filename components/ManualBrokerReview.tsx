@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 type ReviewItem = { id: string; stage: 'demo' | 'live'; brokerEmail: string; mt5Id: string; server: string; referralCode: string; status: string; revision: number; submittedAt: string; evidenceReference: string; latestNote?: string };
 type SelfResponse = { submissions: ReviewItem[]; eligibility: { demoVerified: boolean; liveVerified: boolean; checkpointSatisfied: boolean }; locked?: boolean };
@@ -33,7 +34,7 @@ export default function ManualBrokerReview() {
   };
   return <section aria-labelledby="broker-review-heading">
     <h2 id="broker-review-heading">Manual broker review</h2>
-    <p>Review submissions are separate from your Velarion password. Enter the MT5 trading account ID as a numeric string and the broker server exactly as shown by the broker. Never enter a broker password, PIN, one-time code, or upload a statement or screenshot.</p>
+    <p>Review submissions are separate from your Velarion password. Enter your numeric JustMarkets MT5 Account ID and the broker server exactly as shown by the broker. Never enter a broker password, PIN, one-time code, or upload a statement or screenshot.</p>
     <p>Evidence reference means an opaque internal case/ticket reference only—not a URL or document. Do not include account credentials or full documents.</p>
     {!available ? <p role="status">{error || 'Checking whether secure review is enabled…'} The form stays unavailable unless the authenticated review service confirms it is configured.</p> : <>
       <p>Eligibility: demo review {data?.eligibility.demoVerified ? 'verified' : 'not verified'}; live review {data?.eligibility.liveVerified ? 'verified' : 'not verified'}; five-lesson funding checkpoint {data?.eligibility.checkpointSatisfied ? 'satisfied' : 'not satisfied'}. This is not graduation or permission to trade.</p>
@@ -48,6 +49,6 @@ export default function ManualBrokerReview() {
       {error && <p role="alert">{error}</p>}
       <h3>Your review submissions</h3>{data?.submissions.length ? <ul>{data.submissions.map(item => <li key={item.id}>{item.stage} · MT5 ID {item.mt5Id} · {item.status} · revision {item.revision}{item.latestNote ? ` — ${item.latestNote}` : ''}</li>)}</ul> : <p>No submissions.</p>}
     </>}
-    <p>Registration must start at the existing <a href="https://one.justmarkets.link/a/tohstb0d83" target="_blank" rel="noopener noreferrer sponsored">JustMarkets partner link</a> (referral code <code>tohstb0d83</code>). This alphanumeric referral ID is distinct from your numeric MT5 account ID. ID/email alone do not prove ownership or attribution.</p>
+    <p>Registration must start at the existing <a href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">JustMarkets partner link</a> (referral code <code>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>). This alphanumeric referral ID is distinct from your numeric MT5 account ID. ID/email alone do not prove ownership or attribution.</p>
   </section>;
 }

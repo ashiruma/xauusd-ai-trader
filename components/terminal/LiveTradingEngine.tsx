@@ -295,7 +295,7 @@ export default function LiveTradingEngine() {
 
           <div style={{ background: 'var(--bg-surface-1)', padding: '14px 16px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-default)' }}>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Floating Unrealized PnL
+              Floating Unrealized P&amp;L
             </div>
             <div className="mono-nums" style={{ fontSize: '20px', fontWeight: 800, color: isPosProfit ? 'var(--accent-green)' : 'var(--accent-red)', marginTop: '4px' }}>
               {isConnected ? `${isPosProfit ? '+' : ''}${(acc?.openPnl || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
@@ -432,7 +432,7 @@ export default function LiveTradingEngine() {
                   <th style={{ padding: '8px 10px' }}>Side / Lots</th>
                   <th style={{ padding: '8px 10px' }}>Entry &rarr; Exit</th>
                   <th style={{ padding: '8px 10px' }}>Pips</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Net PnL (USD)</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Net P&amp;L (USD)</th>
                 </tr>
               </thead>
               <tbody>
@@ -640,7 +640,7 @@ export default function LiveTradingEngine() {
               <div style={{ background: 'var(--bg-surface-1)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                 <strong style={{ color: 'var(--text-primary)' }}>3. The Persistent Python Bridge Daemon:</strong>
                 <p style={{ margin: '4px 0 0' }}>
-                  Execution is handled by a persistent Python daemon (<code>api/app.py</code>) running alongside the MetaTrader 5 terminal on your local Windows PC or institutional VPS. It binds to port 8000, maintains a live heartbeat with JustMarkets, and validates risk rules before dispatching any order.
+                  Execution is handled by a persistent Python daemon (<code>api/app.py</code>) running alongside the MetaTrader 5 terminal on your local Windows PC or cloud execution VPS. It binds to port 8000, maintains a live heartbeat with JustMarkets, and validates risk rules before dispatching any order.
                 </p>
               </div>
 

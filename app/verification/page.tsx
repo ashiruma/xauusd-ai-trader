@@ -148,7 +148,7 @@ function VerificationContent() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
             <Link
               href="/"
-              aria-label="Velarion Markets Homepage"
+              aria-label="Velarion Homepage"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -157,7 +157,7 @@ function VerificationContent() {
             >
               <img
                 src="/velarion_brand_dark.png"
-                alt="VELARION MARKETS"
+                alt="VELARION"
                 width={145}
                 height={38}
                 style={{ height: '34px', width: 'auto', display: 'block' }}

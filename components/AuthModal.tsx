@@ -5,8 +5,8 @@ interface AuthModalProps { isOpen: boolean; onClose: () => void; onSuccess?: () 
 export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   if (!isOpen) return null;
   return <div className="modal-overlay"><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="connection-heading">
-    <h2 id="connection-heading">Staging sign-in</h2>
-    <p>Use your JustMarkets-associated email and a separate Velarion password. The MT5 trading account ID is mandatory for the planned verification step, but ID submission and verification are not enabled here. Sign-in establishes identity only; access remains pending. Never enter broker passwords.</p>
+    <h2 id="connection-heading">Account Sign-In</h2>
+    <p>Use your JustMarkets-associated email and your Velarion password to access your member dashboard and trading blotter. Non-custodial infrastructure: never enter broker passwords.</p>
     <Link href="/login">Sign-in options</Link> <button onClick={onClose}>Close</button>
   </section></div>;
 }

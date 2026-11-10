@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 interface SettingsClientPanelProps {
   accountId: string;
@@ -93,7 +94,7 @@ export default function SettingsClientPanel({
           <div>
             <span style={{ color: 'var(--text-muted)', fontSize: '11px', textTransform: 'uppercase' }}>Attribution Status</span>
             <div style={{ fontWeight: 700, color: isVerified ? 'var(--accent-green)' : 'var(--accent-gold)', marginTop: '2px' }}>
-              {isVerified ? 'Verified under tohstb0d83' : 'Pending Broker Sync'}
+              {isVerified ? `Verified under ${partnerCode || DEFAULT_PARTNER_CONFIG.primaryCode}` : 'Pending Broker Sync'}
             </div>
           </div>
         </div>

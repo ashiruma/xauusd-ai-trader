@@ -104,13 +104,15 @@ export default function Page() {
       <p className={styles.intro}>
         {mode === 'reset'
           ? 'Enter your registered email to receive a password reset link.'
-          : 'Your JustMarkets email. Your own Velarion password.'}
+          : mode === 'signup'
+          ? 'Create your free Velarion student account to track lesson progress.'
+          : 'Sign in to access your Velarion learning dashboard and course progress.'}
       </p>
       <form onSubmit={submit} className={styles.form} aria-busy={busy} aria-describedby="credential-help">
         <label className={styles.field} htmlFor="velarion-email">Email
           <input name="email" id="velarion-email" className={styles.input} type="email" required maxLength={254} autoComplete="email" aria-describedby="email-help" />
         </label>
-        <p id="email-help" className={styles.hint}>Use the email associated with JustMarkets.</p>
+        <p id="email-help" className={styles.hint}>Your personal email for learning access and certifications.</p>
         
         {mode !== 'reset' && (
           <div className={styles.field}>
@@ -144,7 +146,7 @@ export default function Page() {
                 </svg>
               </button>
             </div>
-            <p id="credential-help" className={styles.hint}>{mode === 'signup' && 'Use at least 8 characters. '}Never enter a JustMarkets or MT5 password.</p>
+            <p id="credential-help" className={styles.hint}>{mode === 'signup' && 'Use at least 8 characters. '}Never enter a broker master password.</p>
           </div>
         )}
 
@@ -154,7 +156,7 @@ export default function Page() {
             : mode === 'login'
             ? 'Sign in'
             : mode === 'signup'
-            ? 'Create account'
+            ? 'Create free learning account'
             : 'Send reset link'}
         </button>
       </form>
@@ -168,7 +170,7 @@ export default function Page() {
           setMessage('');
         }}
       >
-        {mode === 'login' ? 'Create account' : 'Return to sign in'}
+        {mode === 'login' ? 'Create free account' : 'Return to sign in'}
       </button>
 
       {message && <p role="status" aria-live="polite" aria-atomic="true" className={styles.message}>{message}</p>}
@@ -195,17 +197,18 @@ export default function Page() {
             {resending ? 'Resending Confirmation...' : 'Resend Confirmation Email'}
           </button>
           <p style={{ fontSize: '11.5px', color: 'var(--text-muted, #94a3b8)', marginTop: '6px', textAlign: 'center', lineHeight: 1.4 }}>
-            Tip: Emails from Supabase can take up to 2 minutes or arrive in your Spam/Junk folder.
+            Tip: Confirmation emails can take up to 2 minutes or arrive in your Spam/Junk folder.
           </p>
         </div>
       )}
       <div className={styles.referral}>
-        <a className={styles.partnerLink} href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">New here? Join JustMarkets <span aria-hidden="true">↗</span><span className={styles.srOnly}> (opens in a new tab)</span></a>
-        <p>Sign in to access the Forex School, sync your JustMarkets MT5 account, and launch the Live AI Trading Terminal.</p>
-        <Link className={styles.detailLink} href="/how-it-works">A demo MT5 trading account ID is mandatory — see steps</Link>
+        <p style={{ margin: '0 0 8px', fontSize: '13px', color: 'var(--text-primary)' }}>
+          <strong>Free Forex Academy Access:</strong> All 30 curriculum units are accessible for study. Creating an account allows you to save quiz progress and certification milestones.
+        </p>
+        <Link className={styles.detailLink} href="/academy">Explore the 30-Lesson Curriculum directly &rarr;</Link>
       </div>
       <div className={styles.preview}>
-        <p>Account review and the lesson 5 checkpoint await setup. ID submission and broker verification are not enabled. Lessons, automation and trading remain disabled.</p>
+        <p>Non-custodial platform. Velarion never holds deposits. Broker accounts are held directly with your regulated broker.</p>
       </div>
       <nav className={styles.details} aria-label="Registration details and disclosures">
         <Link href="/how-it-works">How it works</Link>

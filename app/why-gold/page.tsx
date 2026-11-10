@@ -4,10 +4,10 @@ import { Metadata } from 'next';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 export const metadata: Metadata = {
-  title: 'Why Spot Gold (XAUUSD) Only | Institutional Macro Advantage',
-  description: 'Discover why Velarion Markets trades Spot Gold exclusively: $130B+ daily liquidity, central bank sovereign accumulation, clean session expansions, and clear macro drivers.',
+  title: 'Why Spot Gold (XAUUSD) Only | Quantitative Macro Advantage',
+  description: 'Discover why Velarion trades Spot Gold exclusively: $130B+ daily liquidity, central bank sovereign accumulation, clean session expansions, and clear macro drivers.',
   openGraph: {
-    title: 'Why Spot Gold (XAUUSD) Only | Velarion Markets',
+    title: 'Why Spot Gold (XAUUSD) Only | Velarion',
     description: 'Detailed breakdown of the macroeconomic and mathematical advantages of trading Spot Gold over retail currency pairs.',
     url: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app'}/why-gold`
   }
@@ -26,7 +26,7 @@ export default function WhyGoldPage() {
             <span style={{ color: 'var(--hb-accent-citron)' }}>WHY SPOT GOLD</span>
           </div>
           <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--hb-accent-vermillion)' }}>
-            DOSSIER REF: XAU-848-INSTITUTIONAL
+            DOSSIER REF: XAU-848-QUANT
           </div>
         </div>
 
@@ -47,7 +47,7 @@ export default function WhyGoldPage() {
           </div>
 
           <p style={{ fontSize: '16px', lineHeight: 1.7, color: 'var(--text-secondary)', maxWidth: '820px', marginBottom: '36px' }}>
-            In retail Forex, traders routinely spread attention across 20+ currency crosses, falling victim to hidden correlated beta, central bank intervention surprises, and unpredictable bilateral geopolitics. Velarion Markets concentrates 100% of our algorithmic intelligence on a single sovereign asset: Spot Gold.
+            In retail Forex, traders routinely spread attention across 20+ currency crosses, falling victim to hidden correlated beta, central bank intervention surprises, and unpredictable bilateral geopolitics. Velarion concentrates 100% of our algorithmic intelligence on a single sovereign asset: Spot Gold.
           </p>
 
           <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -62,7 +62,7 @@ export default function WhyGoldPage() {
             <Link href="/tools/growth-calculator" className="herbaria-btn-secondary">
               Launch 200-Pip Growth Engine
             </Link>
-            <Link href="/academy" className="herbaria-btn-underline" style={{ marginLeft: '8px' }}>
+            <Link href="/school-preview" className="herbaria-btn-underline" style={{ marginLeft: '8px' }}>
               View School Preview &rarr;
             </Link>
           </div>
@@ -97,7 +97,7 @@ export default function WhyGoldPage() {
               </h2>
 
               <p style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text-secondary)', flex: 1 }}>
-                Spot Gold is one of the deepest financial instruments on earth. Deep institutional order books ensure immediate execution with zero dealer re-quotes and minimal slippage during high-impact US economic releases.
+                Spot Gold is one of the deepest financial instruments on earth. Deep market order books ensure immediate execution with zero dealer re-quotes and minimal slippage during high-impact US economic releases.
               </p>
 
               <table className="herbaria-dossier-table">
@@ -107,7 +107,7 @@ export default function WhyGoldPage() {
                     <td>&lt; 5ms Direct ECN</td>
                   </tr>
                   <tr>
-                    <td>Re-Quote Guarantee</td>
+                    <td>Re-Quote Protection</td>
                     <td>0.00% Zero Dealer Intercept</td>
                   </tr>
                   <tr>
@@ -142,7 +142,7 @@ export default function WhyGoldPage() {
               </h2>
 
               <p style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text-secondary)', flex: 1 }}>
-                Sovereign central banks are systematically reallocating reserves from fiat foreign treasuries into physical bullion, providing structural, non-cyclical institutional demand floor under every pull-back.
+                Sovereign central banks are systematically reallocating reserves from fiat foreign treasuries into physical bullion, providing structural, non-cyclical sovereign demand floor under every pull-back.
               </p>
 
               <table className="herbaria-dossier-table">
@@ -160,7 +160,7 @@ export default function WhyGoldPage() {
                     <td style={{ color: 'var(--accent-gold)' }}>100% Physical Sovereign</td>
                   </tr>
                   <tr>
-                    <td style={{ color: 'var(--text-muted)' }}>Institutional Buyer</td>
+                    <td style={{ color: 'var(--text-muted)' }}>Sovereign Buyer</td>
                     <td style={{ color: 'var(--accent-gold)' }}>Global Central Bank Treasuries</td>
                   </tr>
                 </tbody>
@@ -227,7 +227,7 @@ export default function WhyGoldPage() {
           </h2>
 
           <p style={{ fontSize: '14.5px', lineHeight: 1.7, color: 'var(--text-secondary)', maxWidth: '860px', marginBottom: '28px' }}>
-            When a retail trader holds positions across EURUSD, GBPUSD, AUDUSD, and USDJPY, they are not diversified. They are taking on quadruple-leveraged US Dollar beta. A single Federal Reserve rate surprise hits all four positions simultaneously. By focusing exclusively on Spot Gold, Velarion Markets isolates single-asset purity and eliminates multi-pair drawdown contagion.
+            When a retail trader holds positions across EURUSD, GBPUSD, AUDUSD, and USDJPY, they are not diversified. They are taking on quadruple-leveraged US Dollar beta. A single Federal Reserve rate surprise hits all four positions simultaneously. By focusing exclusively on Spot Gold, Velarion isolates single-asset purity and eliminates multi-pair drawdown contagion.
           </p>
 
           <div style={{ overflowX: 'auto' }}>

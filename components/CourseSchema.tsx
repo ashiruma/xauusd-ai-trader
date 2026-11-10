@@ -8,10 +8,10 @@ export default function CourseSchema() {
     '@context': 'https://schema.org',
     '@type': 'Course',
     name: 'Velarion Trading Education Preview',
-    description: 'Curriculum summaries about market mechanics, analysis, and trading risk. Complete 30-lesson institutional Smart Money Concepts curriculum with quizzes and live execution models.',
+    description: 'Curriculum summaries about market mechanics, analysis, and trading risk. Complete 30-lesson quantitative Smart Money Concepts curriculum with quizzes and live execution models.',
     provider: {
       '@type': 'Organization',
-      name: 'Velarion Markets',
+      name: 'Velarion',
       sameAs: 'https://one.justmarkets.link/a/tohstb0d83'
     },
     educationalLevel: 'Beginner to Advanced',
@@ -35,7 +35,7 @@ export default function CourseSchema() {
       },
       {
         '@type': 'Syllabus',
-        name: 'Tier 3: Institutional Risk & Psychology (Lessons 23-30)',
+        name: 'Tier 3: Quantitative Risk & Psychology (Lessons 23-30)',
         description: 'Position sizing, drawdowns, risk-reward ratios, journal tracking, and algorithmic execution guardrails.'
       }
     ],

@@ -155,6 +155,12 @@ class LiveTrader:
         if hasattr(coordinator.mt5_adapter, "refresh_runtime_caches"):
             coordinator.mt5_adapter.refresh_runtime_caches()
         coordinator.sync_broker_closed_deals(bootstrap=True)
+        # Ensure any positions opened during engine restart are audited immediately
+        if hasattr(coordinator, "watchdog") and coordinator.watchdog and coordinator.mt5_adapter:
+            try:
+                coordinator.watchdog.reconcile_open_positions(coordinator.mt5_adapter)
+            except Exception as wd_err:
+                logger.warning(f"[LIVE TRADER] Initial watchdog reconciliation note: {wd_err}")
         print(f"[LIVE TRADER] Connected to MT5 in LIVE mode. Active Symbol: '{self._symbol}'")
         self.check_algo_trading_status()
         self.warm_up_feed()
@@ -207,6 +213,7 @@ class LiveTrader:
         last_logged_time = 0.0
         last_heartbeat_time = time.time()
         last_cache_refresh_time = 0.0
+        last_watchdog_time = 0.0
         last_candle_sync_time = time.time()
         last_connect_attempt = 0.0
         session_bootstrapped = False
@@ -260,6 +267,15 @@ class LiveTrader:
                     if (now_sec - last_cache_refresh_time) >= 1.5 and hasattr(coordinator.mt5_adapter, "refresh_runtime_caches"):
                         coordinator.mt5_adapter.refresh_runtime_caches()
                         last_cache_refresh_time = now_sec
+
+                    # Audit open positions via 24/5 ProductionWatchdog (10s cadence)
+                    if (now_sec - last_watchdog_time) >= 10.0:
+                        last_watchdog_time = now_sec
+                        if hasattr(coordinator, "watchdog") and coordinator.watchdog and coordinator.mt5_adapter:
+                            try:
+                                coordinator.watchdog.reconcile_open_positions(coordinator.mt5_adapter)
+                            except Exception as wd_err:
+                                logger.warning(f"[LIVE TRADER] Watchdog reconciliation note: {wd_err}")
 
                     if now_sec - last_heartbeat_time >= 5.0:
                         self.check_algo_trading_status()

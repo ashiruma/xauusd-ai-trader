@@ -8,9 +8,11 @@ import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
 import { resolveMt5AccountDisplay } from '@/lib/account-utils';
 import TradingViewTerminal from '@/components/terminal/TradingViewTerminal';
 import { RELEASE_POLICY } from '@/lib/release-policy';
+import { isStaffAdmin } from '@/lib/admin';
+import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 export const metadata: Metadata = {
-  title: 'XAUUSD Trading Terminal | Velarion Markets & JustMarkets',
+  title: 'XAUUSD Trading Terminal | Velarion & JustMarkets',
   description: 'Full-scale TradingView real-time charting and JustMarkets ECN execution blotter.',
   robots: { index: false, follow: false },
 };
@@ -36,9 +38,7 @@ export default async function TerminalPage() {
         .eq('id', data.user.id)
         .maybeSingle();
 
-      const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
-      const isStaffEmail = data.user.email ? ADMIN_EMAILS.includes(data.user.email.toLowerCase()) : false;
-      isAdmin = Boolean(profile?.is_admin) || isStaffEmail;
+      isAdmin = Boolean(profile?.is_admin) || isStaffAdmin(data.user.email);
       isApproved = profile?.status === 'approved' || isAdmin;
       isFunded = Boolean(profile?.is_funded) || isAdmin;
       mt5AccountFromProfile = profile?.mt5_account_id || null;
@@ -109,51 +109,49 @@ export default async function TerminalPage() {
         >
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 12px', background: 'rgba(214, 180, 106, 0.10)', border: '1px solid rgba(214, 180, 106, 0.30)', borderRadius: '6px', marginBottom: '18px' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--accent-gold, #D6B46A)', letterSpacing: '0.04em', textTransform: 'uppercase', fontFamily: 'var(--font-sans)' }}>
-              Activation Required &bull; Live Trading Floor
+              Trading Technology &bull; Workspace Access
             </span>
           </div>
 
           <h1 style={{ fontSize: '26px', fontWeight: 600, color: 'var(--text-primary, #E7F0EB)', margin: '0 0 12px', letterSpacing: '-0.02em' }}>
-            Unlock Autonomous XAUUSD Live Terminal
+            XAUUSD Analytical Trading Terminal
           </h1>
 
           <p style={{ fontSize: '14px', color: 'var(--text-secondary, #A1B5AA)', lineHeight: 1.6, margin: '0 0 24px' }}>
-            To activate autonomous algorithmic signals, institutional order block overlays, and real-time execution blotters, open and fund your live JustMarkets MT5 account with at least <strong>USD 50</strong>.
+            Connect your MetaTrader 5 account ID to activate live charting overlays, market structure telemetry, and analytical tools for Spot Gold (XAUUSD).
           </p>
 
-          {/* 4 Compelling Value Drivers */}
+          {/* 4 Clear Capability Drivers */}
           <div style={{ background: 'var(--bg-surface-1, #0B1C16)', border: '1px solid var(--border-default, #203C30)', borderRadius: '8px', padding: '20px', textAlign: 'left', marginBottom: '28px', display: 'grid', gap: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
               <span style={{ color: 'var(--accent-gold, #D6B46A)', fontWeight: 700, flexShrink: 0 }}>[+]</span>
-              <span><strong>Autonomous AI Signals</strong>: Live London &amp; NY Overlap momentum triggers streamed directly onto your chart.</span>
+              <span><strong>Interactive TradingView Charting (Active)</strong>: Real-time price action charting configured for Spot Gold and major currency pairs.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
               <span style={{ color: 'var(--accent-gold, #D6B46A)', fontWeight: 700, flexShrink: 0 }}>[+]</span>
-              <span><strong>Institutional Order Flow Blotter</strong>: Real-time detection of Smart Money liquidity sweeps, traps, and imbalances.</span>
+              <span><strong>Market Structure &amp; Order Flow Telemetry (Active)</strong>: Real-time detection of session ranges, swing points, and volatility expansion.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
               <span style={{ color: 'var(--accent-gold, #D6B46A)', fontWeight: 700, flexShrink: 0 }}>[+]</span>
-              <span><strong>Unlocks Advanced Lessons 6 to 30</strong>: Full access to the institutional SMC curriculum and the 200-pip growth matrix.</span>
+              <span><strong>AI Research Assistance (Analytical)</strong>: AI functions as a market data summarizer, not a directional prediction engine.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13.5px' }}>
               <span style={{ color: '#00B981', fontWeight: 700, flexShrink: 0 }}>[+]</span>
-              <span><strong>100% Capital Custody</strong>: Zero platform subscription fees. Your funds stay in your own regulated broker account to trade or withdraw anytime.</span>
+              <span><strong>100% Non-Custodial &amp; Zero Fees</strong>: Velarion never holds deposits or asks for master broker passwords. Capital remains with your regulated broker.</span>
             </div>
           </div>
 
           {/* Action CTAs */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <a
-              href="https://one.justmarkets.link/a/tohstb0d83"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/accounts"
               className="btn btn-primary"
               style={{
                 width: '100%',
                 padding: '13px',
                 fontSize: '14.5px',
                 fontWeight: 600,
-                backgroundColor: '#00B981',
+                backgroundColor: 'var(--accent-gold, #C5A059)',
                 color: '#07130F',
                 borderRadius: '6px',
                 textDecoration: 'none',
@@ -161,29 +159,31 @@ export default async function TerminalPage() {
                 display: 'block',
               }}
             >
-              Open JustMarkets Account &rarr;
-            </a>
+              Link MT5 Account ID &rarr;
+            </Link>
 
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '6px', flexWrap: 'wrap' }}>
-              <Link
-                href="/accounts"
+              <a
+                href={DEFAULT_PARTNER_CONFIG.primaryLink}
+                target="_blank"
+                rel="noopener noreferrer sponsored"
                 className="btn btn-secondary"
                 style={{ padding: '8px 16px', fontSize: '13px', textDecoration: 'none' }}
               >
-                Link MT5 Account ID &rarr;
-              </Link>
+                Open Broker Account (Optional) &rarr;
+              </a>
               <Link
                 href="/academy"
                 className="btn btn-ghost"
                 style={{ padding: '8px 16px', fontSize: '13px', color: 'var(--text-secondary, #A1B5AA)', textDecoration: 'none' }}
               >
-                Explore Academy &rarr;
+                Explore Free Academy &rarr;
               </Link>
             </div>
           </div>
 
           <div style={{ marginTop: '22px', fontSize: '12px', color: 'var(--text-muted, #72877B)' }}>
-            Already deposited? Link your MT5 Account ID on the accounts desk for automated verification. <Link href="/legal/ib-disclosure">Read partner disclosure.</Link>
+            Educational lessons are always 100% free. Automated trading functions are experimental and off by default. <Link href="/legal/ib-disclosure">Read partner disclosure.</Link>
           </div>
         </div>
       </div>
@@ -191,7 +191,7 @@ export default async function TerminalPage() {
   }
 
   // =========================================================================
-  // UNLOCKED VIEW: FULL INSTITUTIONAL TRADING TERMINAL
+  // UNLOCKED VIEW: FULL QUANTITATIVE TRADING TERMINAL
   // =========================================================================
   return (
     <div
@@ -204,7 +204,7 @@ export default async function TerminalPage() {
       }}
     >
       <div style={{ maxWidth: '1720px', margin: '0 auto', width: '100%' }}>
-        {/* Institutional Terminal Header */}
+        {/* Quantitative Terminal Header */}
         <header
           style={{
             display: 'flex',
@@ -302,7 +302,7 @@ export default async function TerminalPage() {
                 transition: 'border-color 150ms ease, background-color 150ms ease',
               }}
             >
-              <span>Forex School (30 Lessons)</span>
+              <span>Forex Academy (30 Lessons)</span>
               <span aria-hidden="true" style={{ color: 'var(--text-muted, #72877B)' }}>&rarr;</span>
             </Link>
             {isOwner && (

@@ -42,11 +42,11 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
           <div>
             {isSignedIn ? (
               /* ============================================================== */
-              /* SIGNED-IN INSTITUTIONAL TRADER HERO                             */
+              /* SIGNED-IN QUANTITATIVE TRADER HERO                             */
               /* ============================================================== */
               <div>
                 <div className="section-eyebrow">
-                  <span>Velarion Markets / Institutional Command Desk</span>
+                  <span>Velarion / Quantitative Command Desk</span>
                 </div>
 
                 <h1 className="hero-heading" style={{ fontSize: '38px', lineHeight: 1.2 }}>
@@ -114,15 +114,15 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
               /* ============================================================== */
               <div>
                 <div className="section-eyebrow">
-                  <span>Velarion Markets / Institutional Gold Trading &amp; Forex Academy</span>
+                  <span>Velarion / Quantitative Gold Trading &amp; Forex Academy</span>
                 </div>
 
                 <h1 className="hero-heading" style={{ fontSize: '38px', lineHeight: 1.2 }}>
-                  Clarity Before Capital. Institutional Gold Execution.
+                  Clarity Before Capital. Systematic Gold Execution.
                 </h1>
 
                 <p className="hero-description">
-                  Master spot gold through our 30-lesson Smart Money Concepts curriculum and institutional AI trading technology. Enjoy 100% free platform access when you register and trade with official broker partner JustMarkets using partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>.
+                  Master spot gold through our 30-lesson Smart Money Concepts curriculum and quantitative AI trading technology. Enjoy 100% free platform access when you register and trade with official broker partner JustMarkets using partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>.
                 </p>
 
                 {/* CTAs */}
@@ -208,7 +208,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                       &#10003;
                     </div>
                     <div>
-                      <strong style={{ color: 'var(--text-primary)' }}>Institutional Risk Governor:</strong> Strict 0.01 micro-lot sizing, 200-pip daily target, and hard emergency stop protections.
+                      <strong style={{ color: 'var(--text-primary)' }}>Automated Risk Governor:</strong> Strict 0.01 micro-lot sizing, 200-pip daily target, and hard emergency stop protections.
                     </div>
                   </div>
 
@@ -238,7 +238,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
             )}
           </div>
 
-          {/* Right Column: Clean Institutional Market Information Panel */}
+          {/* Right Column: Clean Market Information Panel */}
           <div>
             <LiveSpotFeed initialQuote={initialQuote} />
           </div>

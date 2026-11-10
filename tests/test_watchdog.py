@@ -3,11 +3,13 @@ Unit tests for Phase 3: 24/5 Production Watchdog & Broker Deal Reconciliation.
 Verifies socket connection inspection, SL/TP orphan repair, and /api/watchdog/status.
 """
 
+from datetime import datetime, timezone
 import pytest
 from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
 
 from api.app import app
+from data.models import Position, OrderSide
 from execution.watchdog import ProductionWatchdog
 from service import coordinator
 
@@ -102,3 +104,38 @@ def test_watchdog_status_endpoint(test_client):
     assert "reconnect_attempts" in data
     assert "monitored_positions_count" in data
     assert "orphan_sltp_fixes" in data
+
+
+def test_watchdog_reconcile_orphan_stop_loss_with_position_object():
+    watchdog = ProductionWatchdog()
+    mock_adapter = MagicMock()
+    mock_adapter.is_connected.return_value = True
+
+    real_pos = Position(
+        ticket=991001,
+        symbol="XAUUSD",
+        side=OrderSide.BUY,
+        lots=0.01,
+        entry_price=2650.00,
+        current_price=2650.00,
+        stop_loss=0.0,
+        take_profit=0.0,
+        floating_pnl=0.0,
+        magic_number=1,
+        open_time=datetime.now(timezone.utc)
+    )
+    mock_adapter.get_open_positions.return_value = [real_pos]
+    mock_adapter.modify_position.return_value = True
+
+    repaired = watchdog.reconcile_open_positions(mock_adapter)
+    assert len(repaired) == 1
+    assert repaired[0]["ticket"] == 991001
+    assert repaired[0]["repaired_sl"] == 2645.00
+    assert repaired[0]["repaired_tp"] == 2660.00
+    assert watchdog.orphan_sltp_fixes == 1
+
+    mock_adapter.modify_position.assert_called_once_with(
+        ticket=991001,
+        stop_loss=2645.00,
+        take_profit=2660.00,
+    )

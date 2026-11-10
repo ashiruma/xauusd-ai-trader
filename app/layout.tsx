@@ -5,28 +5,29 @@ import Footer from '@/components/Footer';
 import CookieConsent from '@/components/CookieConsent';
 import FinancialProductSchema from '@/components/FinancialProductSchema';
 import AiAssistantWidget from '@/components/AiAssistantWidget';
+import { VoiceReaderProvider } from '@/components/providers/VoiceReaderProvider';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke'),
   title: {
-    default: 'Velarion Markets | XAUUSD Education & Affiliate Platform',
+    default: 'Velarion Markets | Forex Education & Trading Development Platform',
     template: '%s | Velarion Markets'
   },
-  description: 'Velarion Markets pairs institutional Smart Money Concepts (SMC) education with real-time algorithmic execution, order block blotters, and raw-spread broker connectivity on MetaTrader 5.',
+  description: 'Velarion Markets provides structured Forex education, risk management training, and systematic market analysis for beginners and developing traders.',
   keywords: [
-    'XAUUSD',
-    'Gold Trading',
+    'Forex Education',
+    'Learn Forex Trading',
+    'Forex for Beginners',
     'Forex Academy',
-    'JustMarkets',
-    'MT5',
-    'Quantitative Trading',
-    'Algorithmic Trading',
-    'SMC Liquidity Sweeps',
-    'Trend Pullback',
-    'Position Sizing Calculator',
-    '200 Pip Growth Engine'
+    'Smart Money Concepts',
+    'XAUUSD Gold Trading',
+    'Trading Risk Management',
+    'Trading Psychology',
+    'Trading Strategies',
+    'MetaTrader 5',
+    'JustMarkets'
   ],
-  authors: [{ name: 'Velarion Markets Quantitative Group' }],
+  authors: [{ name: 'Velarion Markets' }],
   creator: 'Velarion Markets',
   publisher: 'Velarion Markets',
   formatDetection: {
@@ -37,23 +38,23 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app',
+    url: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke',
     siteName: 'Velarion Markets',
-    title: 'Velarion Markets | XAUUSD Education & Affiliate Platform',
-    description: 'Master institutional Smart Money Concepts (SMC), sync your MT5 account, and deploy algorithmic trading execution with JustMarkets.',
+    title: 'Velarion Markets | Forex Education & Trading Development Platform',
+    description: 'Learn Forex trading from first principles. Master market structure, Smart Money Concepts, and disciplined risk management with Velarion Markets.',
     images: [
       {
         url: '/og-preview.png',
         width: 1200,
         height: 630,
-        alt: 'Velarion Markets XAUUSD Trading Architecture'
+        alt: 'Velarion Markets Forex Education Architecture'
       }
     ]
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Velarion Markets | XAUUSD Education Preview',
-    description: 'Velarion Forex School: Master institutional SMC, order blocks, and algorithmic trading execution on XAUUSD.',
+    title: 'Velarion Markets | Forex Education & Trading Development',
+    description: 'Learn Forex trading from first principles. Master market structure, Smart Money Concepts, and disciplined risk management.',
     images: ['/og-preview.png']
   },
   robots: {
@@ -99,12 +100,14 @@ export default function RootLayout({
         <FinancialProductSchema />
       </head>
       <body style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <Navbar />
-        <main style={{ flex: 1 }}>
-          {children}
-        </main>
-        <AiAssistantWidget />
-        <Footer />
+        <VoiceReaderProvider>
+          <Navbar />
+          <main style={{ flex: 1 }}>
+            {children}
+          </main>
+          <AiAssistantWidget />
+          <Footer />
+        </VoiceReaderProvider>
       </body>
     </html>
   );

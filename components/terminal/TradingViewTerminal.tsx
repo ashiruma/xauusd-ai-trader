@@ -2,6 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import styles from './TradingViewTerminal.module.css';
+import TradingViewChart from './TradingViewChart';
+import { voiceManager } from '@/lib/voice/voice-manager';
+import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 interface PositionItem {
   ticket: number;
@@ -162,6 +165,38 @@ export default function TradingViewTerminal({
   const consecutiveFailuresRef = useRef<number>(0);
   const hasLoadedLiveSnapshotRef = useRef<boolean>(false);
   const isSyncInFlightRef = useRef<boolean>(false);
+
+  // Live voice callouts state & diff tracking
+  const [voiceAlertsEnabled, setVoiceAlertsEnabled] = useState<boolean>(false);
+  const prevPositionsRef = useRef<Map<number, PositionItem>>(new Map());
+  const prevClosedTicketsRef = useRef<Set<number>>(new Set());
+  const hasInitializedVoiceRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('velarion_voice_alerts_enabled');
+      if (saved === 'true') {
+        setVoiceAlertsEnabled(true);
+      }
+    } catch {}
+  }, []);
+
+  const toggleVoiceAlerts = useCallback(() => {
+    setVoiceAlertsEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('velarion_voice_alerts_enabled', String(next));
+      } catch {}
+      if (next) {
+        voiceManager.speak({
+          id: 'alert-voice-toggle',
+          text: 'Voice alerts enabled',
+          priority: 'ALERT',
+        });
+      }
+      return next;
+    });
+  }, []);
 
   // Chart Container Ref
   const chartBoxRef = useRef<HTMLDivElement>(null);
@@ -375,7 +410,7 @@ export default function TradingViewTerminal({
               .filter((s: Record<string, unknown>) => (s.side === 'BUY' || s.side === 'SELL') && Number(s.entry || 0) > 0)
               .slice(0, 15)
               .map((s: Record<string, unknown>) => {
-                let parsedReason = 'Institutional confluence setup';
+                let parsedReason = 'Quantitative confluence setup';
                 if (Array.isArray(s.reasons) && s.reasons.length > 0) {
                   parsedReason = s.reasons.join(' ');
                 } else if (typeof s.reasons_json === 'string' && s.reasons_json.trim()) {
@@ -430,6 +465,36 @@ export default function TradingViewTerminal({
             openTime: String(p.openTime || ''),
           }));
           setPositions(mapped);
+
+          // Voice Callouts Diff Detection for Active Positions
+          if (hasInitializedVoiceRef.current && voiceAlertsEnabled) {
+            mapped.forEach((pos) => {
+              const prev = prevPositionsRef.current.get(pos.ticket);
+              if (!prev) {
+                voiceManager.speak({
+                  id: `order-fill-${pos.ticket}`,
+                  text: `Order filled: ${pos.side} ${pos.lots} lots XAUUSD at ${pos.openPrice.toFixed(2)}.`,
+                  priority: 'ALERT',
+                });
+              } else if (
+                pos.stopLoss &&
+                prev.stopLoss !== undefined &&
+                pos.stopLoss !== prev.stopLoss &&
+                ((pos.side === 'BUY' && pos.stopLoss >= pos.openPrice + 0.25) ||
+                  (pos.side === 'SELL' && pos.stopLoss <= pos.openPrice - 0.25))
+              ) {
+                voiceManager.speak({
+                  id: `order-be-${pos.ticket}`,
+                  text: `Break even locked on ticket ${pos.ticket} at plus 25 points.`,
+                  priority: 'ALERT',
+                });
+              }
+            });
+          }
+
+          const currentMap = new Map<number, PositionItem>();
+          mapped.forEach((p) => currentMap.set(p.ticket, p));
+          prevPositionsRef.current = currentMap;
         }
 
         if (Array.isArray(data.recentTrades) && data.recentTrades.length > 0) {
@@ -447,7 +512,32 @@ export default function TradingViewTerminal({
             exitReason: String(t.exitReason || 'TAKE_PROFIT'),
           }));
           setClosedTrades(mappedTrades);
+
+          // Voice Callouts Diff Detection for Closed Trades
+          if (hasInitializedVoiceRef.current && voiceAlertsEnabled) {
+            mappedTrades.forEach((t) => {
+              if (!prevClosedTicketsRef.current.has(t.ticket)) {
+                if (t.pnl >= 0) {
+                  voiceManager.speak({
+                    id: `trade-close-${t.ticket}`,
+                    text: `Trade closed: Profit ${Math.abs(t.pnl).toFixed(2)} dollars, ${t.pips} pips banked.`,
+                    priority: 'ALERT',
+                  });
+                } else {
+                  voiceManager.speak({
+                    id: `trade-close-${t.ticket}`,
+                    text: `Trade closed: Stop loss hit. Loss ${Math.abs(t.pnl).toFixed(2)} dollars.`,
+                    priority: 'ALERT',
+                  });
+                }
+              }
+            });
+          }
+
+          mappedTrades.forEach((t) => prevClosedTicketsRef.current.add(t.ticket));
         }
+
+        hasInitializedVoiceRef.current = true;
 
         if (connected) {
           setLastSyncTime(new Date().toISOString().slice(11, 19));
@@ -848,7 +938,7 @@ export default function TradingViewTerminal({
                 ? fusedSignal.strategy_id
                 : !isBridgeConnected
                 ? 'Paused — awaiting live MT5 connection'
-                : 'XAU Institutional Confluence (Awaiting Bar Close)'}
+                : 'XAU Quantitative Confluence (Awaiting Bar Close)'}
             </span>
           </div>
         </article>
@@ -1023,9 +1113,38 @@ export default function TradingViewTerminal({
               )}
             </button>
 
+            {/* Voice Alerts Toggle */}
+            <button
+              type="button"
+              onClick={toggleVoiceAlerts}
+              className={`${styles.toolbarActionBtn} ${voiceAlertsEnabled ? styles.toolbarActionPrimary : ''}`}
+              title={voiceAlertsEnabled ? 'Live voice callouts active (Click to mute)' : 'Live voice callouts muted (Click to enable)'}
+              aria-label={voiceAlertsEnabled ? 'Mute live voice callouts' : 'Enable live voice callouts'}
+            >
+              {voiceAlertsEnabled ? (
+                <>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </svg>
+                  <span>Voice Alerts: ON</span>
+                </>
+              ) : (
+                <>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <line x1="23" y1="9" x2="17" y2="15" />
+                    <line x1="17" y1="9" x2="23" y2="15" />
+                  </svg>
+                  <span>Voice Alerts: OFF</span>
+                </>
+              )}
+            </button>
+
             {/* External Destination: JustMarkets Partner Portal */}
             <a
-              href="https://one.justmarkets.link/a/tohstb0d83"
+              href={DEFAULT_PARTNER_CONFIG.primaryLink}
               target="_blank"
               rel="noopener noreferrer sponsored"
               className={`${styles.toolbarActionBtn} ${styles.toolbarActionPrimary}`}
@@ -1037,7 +1156,7 @@ export default function TradingViewTerminal({
           </div>
         </div>
 
-        {/* Protected TradingView Chart Container & Iframe — Unmodified */}
+        {/* Embedded Full-Featured TradingView Chart Engine */}
         <div
           style={{
             width: '100%',
@@ -1048,18 +1167,12 @@ export default function TradingViewTerminal({
             position: 'relative',
           }}
         >
-          <iframe
-            key={`${activeSymbol}-${activeInterval}-${theme}-${isFullscreen}`}
-            src={tvEmbedUrl}
-            style={{
-              width: '100%',
-              height: '100%',
-              minHeight: isFullscreen ? 'calc(100vh - 52px)' : '850px',
-              border: 'none',
-              display: 'block',
-            }}
-            allow="fullscreen"
-            title={`TradingView Advanced Chart - ${activeSymbol}`}
+          <TradingViewChart
+            symbol={activeSymbol}
+            interval={activeInterval}
+            theme={theme === 'light' ? 'light' : 'dark'}
+            height={isFullscreen ? 'calc(100vh - 52px)' : '850px'}
+            showToolbar={false}
           />
         </div>
       </div>

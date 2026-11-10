@@ -110,6 +110,9 @@ def test_tier4_scenario_1_complete_autonomous_lifecycle_50_dollar_account(fake_m
 
         # 6. Risk Engine Evaluation
         coordinator.risk_engine._recent_signals.clear()
+        coordinator.risk_engine._mitigated_zones.clear()
+        if coordinator.latest_market_state:
+            coordinator.latest_market_state.session = SessionName.NEW_YORK
         risk_decision = coordinator.risk_engine.evaluate(
             signal=fused,
             market_state=coordinator.latest_market_state,

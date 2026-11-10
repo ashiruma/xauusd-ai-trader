@@ -73,29 +73,44 @@ class ProductionWatchdog:
             positions = adapter.get_open_positions()
             self.monitored_positions_count = len(positions)
             for pos in positions:
-                ticket = pos.get("ticket")
-                sl = float(pos.get("stop_loss") or 0.0)
-                tp = float(pos.get("take_profit") or 0.0)
-                pos_type = str(pos.get("type") or pos.get("side") or "").upper()
-                price_open = float(pos.get("price_open") or pos.get("entry_price") or 0.0)
-
-                # Check if SL is missing
-                if sl <= 0.0 and price_open > 0.0 and ticket:
-                    # 50 pips = $5.00 on XAUUSD
-                    safe_sl_distance = 5.0
-                    safe_tp_distance = 10.0  # 100 pips
-                    if "BUY" in pos_type or pos_type == "0":
-                        new_sl = round(price_open - safe_sl_distance, 2)
-                        new_tp = tp if tp > 0.0 else round(price_open + safe_tp_distance, 2)
+                try:
+                    if isinstance(pos, dict):
+                        ticket = pos.get("ticket")
+                        sl = float(pos.get("stop_loss") or pos.get("sl") or 0.0)
+                        tp = float(pos.get("take_profit") or pos.get("tp") or 0.0)
+                        raw_type = pos.get("type") or pos.get("side") or ""
+                        pos_type = str(getattr(raw_type, "value", raw_type) or "").upper()
+                        price_open = float(pos.get("price_open") or pos.get("entry_price") or 0.0)
                     else:
-                        new_sl = round(price_open + safe_sl_distance, 2)
-                        new_tp = tp if tp > 0.0 else round(price_open - safe_tp_distance, 2)
+                        ticket = getattr(pos, "ticket", None)
+                        sl = float(getattr(pos, "stop_loss", None) or getattr(pos, "sl", None) or 0.0)
+                        tp = float(getattr(pos, "take_profit", None) or getattr(pos, "tp", None) or 0.0)
+                        side_val = getattr(pos, "side", getattr(pos, "type", ""))
+                        pos_type = str(getattr(side_val, "value", side_val) or "").upper()
+                        price_open = float(getattr(pos, "entry_price", None) or getattr(pos, "price_open", None) or 0.0)
 
-                    logger.warning(f"[WATCHDOG] Orphan position detected without SL: Ticket #{ticket}. Applying default protective SL {new_sl}")
-                    modified = adapter.modify_position(ticket=ticket, stop_loss=new_sl, take_profit=new_tp)
-                    if modified:
-                        self.orphan_sltp_fixes += 1
-                        repaired.append({"ticket": ticket, "repaired_sl": new_sl, "repaired_tp": new_tp})
+                    # Check if SL is missing
+                    if sl <= 0.0 and price_open > 0.0 and ticket:
+                        # 50 pips = $5.00 on XAUUSD
+                        safe_sl_distance = 5.0
+                        safe_tp_distance = 10.0  # 100 pips
+                        if "BUY" in pos_type or pos_type == "0":
+                            new_sl = round(price_open - safe_sl_distance, 2)
+                            new_tp = tp if tp > 0.0 else round(price_open + safe_tp_distance, 2)
+                        else:
+                            new_sl = round(price_open + safe_sl_distance, 2)
+                            new_tp = tp if tp > 0.0 else round(price_open - safe_tp_distance, 2)
+
+                        logger.warning(
+                            f"[WATCHDOG] Orphan position detected without SL: Ticket #{ticket}. "
+                            f"Applying default protective SL {new_sl}"
+                        )
+                        modified = adapter.modify_position(ticket=ticket, stop_loss=new_sl, take_profit=new_tp)
+                        if modified:
+                            self.orphan_sltp_fixes += 1
+                            repaired.append({"ticket": ticket, "repaired_sl": new_sl, "repaired_tp": new_tp})
+                except Exception as pos_err:
+                    logger.error(f"[WATCHDOG] Error processing position {pos}: {pos_err}")
         except Exception as e:
             logger.error(f"[WATCHDOG] Exception during open position reconciliation: {e}")
 

@@ -161,7 +161,7 @@ export default function TerminalPositions() {
         {state === 'offline' && (
           <div className="terminal-empty-state terminal-empty-warning">
             <strong>Position feed unavailable.</strong>
-            <span>Confirm the trading API is running on port 8000, or set <code>NEXT_PUBLIC_TRADING_API_URL</code> to its base URL.</span>
+            <span>Trading engine offline. Attempting to establish bridge connection with MT5 gateway...</span>
           </div>
         )}
         {state === 'connected' && positions.length === 0 && (

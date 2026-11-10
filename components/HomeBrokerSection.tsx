@@ -35,7 +35,7 @@ export default function HomeBrokerSection({ initialSignedIn }: HomeBrokerSection
               OFFICIAL BROKER PARTNERSHIP
             </span>
             <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '12px', letterSpacing: '-0.3px' }}>
-              Trade Spot Gold with Institutional Execution
+              Trade Spot Gold with Raw Broker Execution
             </h2>
             <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '20px' }}>
               Velarion members benefit from raw spreads, fast ECN execution, and MetaTrader 5 support through official broker partner JustMarkets. Register with partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code> to unlock full platform features with zero subscription fees.

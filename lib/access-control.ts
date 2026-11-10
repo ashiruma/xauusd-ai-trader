@@ -65,7 +65,7 @@ export async function evaluateAccessJourney(): Promise<AccessStatusResponse> {
       },
       marginDisclaimer: 'No broker ownership or execution permission is inferred from a deposit or account ID.',
     },
-    supportContact: { email: '', instructions: 'Production connection is pending owner-approved provisioning.' },
+    supportContact: { email: 'support@velarion.co.ke', instructions: 'For technical inquiries, curriculum assistance, or partnership questions, contact our platform team.' },
     serverTimestamp: new Date().toISOString(),
   };
 }
