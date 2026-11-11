@@ -76,6 +76,9 @@ export const metadata: Metadata = {
     ],
     shortcut: '/favicon.ico',
     apple: '/velarion_emblem_dark.png'
+  },
+  other: {
+    'google-adsense-account': 'ca-pub-4910005578172716'
   }
 };
 
@@ -96,6 +99,12 @@ export default function RootLayout({
         <link
           href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:ital,wght@0,400;0,600;0,700;1,400&family=Azeret+Mono:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Gilda+Display&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
           rel="stylesheet"
+        />
+        <meta name="google-adsense-account" content="ca-pub-4910005578172716" />
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4910005578172716"
+          crossOrigin="anonymous"
         />
         <FinancialProductSchema />
       </head>
