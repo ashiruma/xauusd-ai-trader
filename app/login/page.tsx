@@ -231,16 +231,12 @@ export default function Page() {
           <div>
             <div className={styles.leftBrand}>
               <img
-                src="/velarion_emblem_dark.png"
-                alt=""
-                width={22}
-                height={22}
-                aria-hidden="true"
+                src="/velarion_brand_dark.png"
+                alt="Velarion"
+                width={144}
+                height={36}
+                style={{ height: '32px', width: 'auto', display: 'block' }}
               />
-              <div className={styles.leftBrandText}>
-                <span className={styles.leftBrandName}>VELARION</span>
-                <span className={styles.leftBrandSub}>MARKETS</span>
-              </div>
             </div>
 
             <div className={styles.leftEyebrow}>STUDENT ACCESS</div>

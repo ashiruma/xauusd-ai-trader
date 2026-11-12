@@ -26,20 +26,21 @@ export default function Footer() {
         <div className="rd-footer-top">
           {/* Brand Column */}
           <div>
-            <Link href="/" className="rd-footer-brand-row">
-              <span className="rd-brand-mark" aria-hidden="true">
+            <Link href="/" className="rd-footer-brand-row" style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+              <picture>
+                <source srcSet="/velarion_brand_dark.webp" type="image/webp" />
                 <img
-                  src="/velarion_emblem_dark.png"
-                  alt=""
-                  width={18}
-                  height={18}
+                  src="/velarion_brand_dark.png"
+                  alt="Velarion Markets"
+                  width={152}
+                  height={40}
+                  style={{ height: '36px', width: 'auto', display: 'block', objectFit: 'contain' }}
                 />
-              </span>
-              <span>
-                <span className="rd-footer-brand-title">Velarion Markets</span>
-                <span className="rd-footer-brand-sub">Forex Education &amp; Trading Development</span>
-              </span>
+              </picture>
             </Link>
+            <div style={{ marginTop: '-6px', marginBottom: '12px' }}>
+              <span className="rd-footer-brand-sub">Forex Education &amp; Trading Development</span>
+            </div>
 
             <p className="rd-footer-desc">
               A structured Forex education and trading development platform helping individuals understand financial markets, develop analytical skills, and approach trading with discipline.

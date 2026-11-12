@@ -147,16 +147,35 @@ export default function Navbar() {
             href="/"
             className="brand-group"
             aria-label="Velarion Markets Homepage"
+            style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }}
           >
-            <span className="rd-brand-mark" aria-hidden="true">
-              <img
-                src="/velarion_emblem_dark.png"
-                alt=""
-                width={18}
-                height={18}
-              />
-            </span>
-            <span className="rd-brand-name">Velarion Markets</span>
+            <picture>
+              {theme === 'dark' ? (
+                <>
+                  <source srcSet="/velarion_brand_dark.webp" type="image/webp" />
+                  <img
+                    src="/velarion_brand_dark.png"
+                    alt="VELARION"
+                    width={148}
+                    height={38}
+                    style={{ height: isTerminalPage ? '30px' : '34px', width: 'auto', display: 'block' }}
+                    fetchPriority="high"
+                  />
+                </>
+              ) : (
+                <>
+                  <source srcSet="/velarion_brand_navy.webp" type="image/webp" />
+                  <img
+                    src="/velarion_brand_navy.png"
+                    alt="VELARION"
+                    width={148}
+                    height={38}
+                    style={{ height: isTerminalPage ? '30px' : '34px', width: 'auto', display: 'block' }}
+                    fetchPriority="high"
+                  />
+                </>
+              )}
+            </picture>
             {isTerminalPage && (
               <span
                 style={{
