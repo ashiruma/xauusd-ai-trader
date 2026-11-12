@@ -203,7 +203,6 @@ export default function Page() {
   // Compute progress metrics across the 5 stages / 40 lessons
   const completedSet = new Set(completedLessons);
   const completedCount = completedSet.size;
-  let stagesStarted = 0;
   let stagesCompleted = 0;
   for (const stage of STAGE_RANGES) {
     let doneInStage = 0;
@@ -211,7 +210,6 @@ export default function Page() {
     for (let l = stage.start; l <= stage.end; l++) {
       if (completedSet.has(l)) doneInStage++;
     }
-    if (doneInStage > 0) stagesStarted++;
     if (doneInStage === totalInStage) stagesCompleted++;
   }
 
@@ -231,96 +229,86 @@ export default function Page() {
         {/* Left Dark Editorial Panel */}
         <aside className={styles.leftPanel} aria-label="Learning Account Benefits">
           <div>
-            <div className={styles.leftEyebrow}>
-              <span className={styles.leftEyebrowRule} aria-hidden="true" />
-              <span>VELARION MARKETS | STUDENT ACCESS</span>
+            <div className={styles.leftBrand}>
+              <img
+                src="/velarion_emblem_dark.png"
+                alt=""
+                width={22}
+                height={22}
+                aria-hidden="true"
+              />
+              <div className={styles.leftBrandText}>
+                <span className={styles.leftBrandName}>VELARION</span>
+                <span className={styles.leftBrandSub}>MARKETS</span>
+              </div>
             </div>
+
+            <div className={styles.leftEyebrow}>STUDENT ACCESS</div>
 
             <h2 className={styles.leftTitle}>Your Learning Account</h2>
 
             <p className={styles.leftDescription}>
-              Sign in or create your free learning account to save progress across all 40
-              structured lessons, track comprehension quiz results, and sync your study plan.
+              A free Velarion account tracks your progress through the 40-lesson curriculum. No
+              broker account or deposit is required to study.
             </p>
-
-            <ul className={styles.featureList}>
-              <li className={styles.featureItem}>
-                <span className={styles.featureIcon} aria-hidden="true">
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </span>
-                <div>
-                  <h3 className={styles.featureHeading}>Progress across five stages</h3>
-                  <p className={styles.featureCopy}>
-                    Track completed units from Forex Fundamentals through Risk Architecture and
-                    System Evaluation.
-                  </p>
-                </div>
-              </li>
-
-              <li className={styles.featureItem}>
-                <span className={styles.featureIcon} aria-hidden="true">
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </span>
-                <div>
-                  <h3 className={styles.featureHeading}>Comprehension checks per lesson</h3>
-                  <p className={styles.featureCopy}>
-                    Verify your understanding of pip math, swap costs, and market structure before
-                    advancing.
-                  </p>
-                </div>
-              </li>
-
-              <li className={styles.featureItem}>
-                <span className={styles.featureIcon} aria-hidden="true">
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </span>
-                <div>
-                  <h3 className={styles.featureHeading}>No deposit required, ever</h3>
-                  <p className={styles.featureCopy}>
-                    Educational access is 100% free. You never need a broker account or deposit to
-                    study the curriculum.
-                  </p>
-                </div>
-              </li>
-            </ul>
           </div>
 
-          <div className={styles.leftFooter}>
-            Education first. Your capital stays safely with your regulated broker (Partner Code:{' '}
-            <strong>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong>).
+          <div className={styles.leftBottom}>
+            <ul className={styles.featureList}>
+              <li className={styles.featureItem}>
+                <span className={styles.featureCheck} aria-hidden="true">
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+                <span>Progress across five stages</span>
+              </li>
+
+              <li className={styles.featureItem}>
+                <span className={styles.featureCheck} aria-hidden="true">
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+                <span>Comprehension checks per lesson</span>
+              </li>
+
+              <li className={styles.featureItem}>
+                <span className={styles.featureCheck} aria-hidden="true">
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+                <span>No deposit required, ever</span>
+              </li>
+            </ul>
           </div>
         </aside>
 
@@ -328,13 +316,6 @@ export default function Page() {
         <div className={styles.card}>
           <div className={styles.cardHeaderRow}>
             <div>
-              <span className={styles.eyebrow}>
-                {mode === 'login'
-                  ? 'STUDENT SIGN IN'
-                  : mode === 'signup'
-                  ? 'STUDENT REGISTRATION'
-                  : 'PASSWORD RECOVERY'}
-              </span>
               <h1 id="login-title" className={styles.title}>
                 {mode === 'login'
                   ? 'Sign in to continue'
@@ -346,8 +327,8 @@ export default function Page() {
                 {mode === 'reset'
                   ? 'Enter your registered email to receive a password reset link.'
                   : mode === 'signup'
-                  ? 'Create your free Velarion student account to track progress across all 40 lessons.'
-                  : 'Access your Velarion study desk and synchronised 40-lesson progress.'}
+                  ? 'Create your free Velarion learning account to track progress across all 40 lessons.'
+                  : 'Use the email address associated with your Velarion learning account.'}
               </p>
             </div>
 
@@ -371,8 +352,10 @@ export default function Page() {
             aria-busy={busy}
             aria-describedby="credential-help"
           >
-            <label className={styles.field} htmlFor="velarion-email">
-              Email address
+            <div className={styles.fieldGroup}>
+              <label className={styles.fieldLabel} htmlFor="velarion-email">
+                EMAIL ADDRESS
+              </label>
               <input
                 name="email"
                 id="velarion-email"
@@ -384,14 +367,31 @@ export default function Page() {
                 placeholder="you@example.com"
                 aria-describedby="email-help"
               />
-            </label>
-            <p id="email-help" className={styles.hint}>
-              Your personal email for learning access and course progress.
-            </p>
+              <p id="email-help" className={styles.srHint}>
+                Your personal email for learning access and course progress.
+              </p>
+            </div>
 
             {mode !== 'reset' && (
-              <div className={styles.field}>
-                <label htmlFor="velarion-password">Password</label>
+              <div className={styles.fieldGroup}>
+                <div className={styles.fieldLabelRow}>
+                  <label className={styles.fieldLabel} htmlFor="velarion-password">
+                    PASSWORD
+                  </label>
+                  {mode === 'login' && (
+                    <button
+                      type="button"
+                      aria-controls="velarion-email"
+                      onClick={() => {
+                        setMode('reset');
+                        setMessage('');
+                      }}
+                      className={styles.forgotBtn}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <div className={styles.passwordField}>
                   <input
                     name="password"
@@ -401,6 +401,7 @@ export default function Page() {
                     required
                     minLength={mode === 'signup' ? 12 : 1}
                     maxLength={1024}
+                    placeholder="Enter your password"
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                     aria-describedby="credential-help"
                   />
@@ -413,8 +414,8 @@ export default function Page() {
                     onClick={() => setShowPassword((visible) => !visible)}
                   >
                     <svg
-                      width="20"
-                      height="20"
+                      width="18"
+                      height="18"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -431,8 +432,9 @@ export default function Page() {
                   </button>
                 </div>
                 <p id="credential-help" className={styles.hint}>
-                  {mode === 'signup' && 'Use at least 12 characters. '}Never enter a broker master
-                  password.
+                  {mode === 'signup'
+                    ? 'Use at least 12 characters. Never enter a broker master password.'
+                    : 'Never enter a broker master password.'}
                 </p>
 
                 <div className={styles.optionsRow}>
@@ -467,20 +469,6 @@ export default function Page() {
                     </span>
                     <span>Keep me signed in</span>
                   </button>
-
-                  {mode === 'login' && (
-                    <button
-                      type="button"
-                      aria-controls="velarion-email"
-                      onClick={() => {
-                        setMode('reset');
-                        setMessage('');
-                      }}
-                      className={styles.forgotBtn}
-                    >
-                      Forgot password?
-                    </button>
-                  )}
                 </div>
               </div>
             )}
@@ -490,12 +478,11 @@ export default function Page() {
                 {busy
                   ? 'Please wait...'
                   : mode === 'login'
-                  ? 'Sign In'
+                  ? 'Sign in'
                   : mode === 'signup'
-                  ? 'Create Free Learning Account'
-                  : 'Send Reset Link'}
+                  ? 'Create free account'
+                  : 'Send reset link'}
               </span>
-              {!busy && <span aria-hidden="true">&rarr;</span>}
             </button>
           </form>
 
@@ -519,67 +506,90 @@ export default function Page() {
             </div>
           )}
 
-          <div className={styles.browseImmediate}>
-            Want to start immediately?{' '}
-            <Link href="/academy">Browse the 40-lesson curriculum without an account &rarr;</Link>
-          </div>
-
           {/* My Progress Summary Panel */}
           <section className={styles.progressPanel} aria-label="My Progress Summary">
             <div className={styles.progressHeader}>
-              <span className={styles.progressLabel}>MY PROGRESS</span>
+              <span className={styles.progressLabel}>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <line x1="18" y1="20" x2="18" y2="10" />
+                  <line x1="12" y1="20" x2="12" y2="4" />
+                  <line x1="6" y1="20" x2="6" y2="14" />
+                </svg>
+                <span>MY PROGRESS</span>
+              </span>
               <span className={styles.progressBadge}>
-                {progressSynced ? 'Synced with account' : 'Saved on this device'}
+                {progressSynced ? 'SYNCED' : 'ON THIS DEVICE'}
               </span>
             </div>
 
+            <p className={styles.progressSubtext}>
+              {completedCount === 0
+                ? 'No lessons ticked yet — your saved work appears here as you study.'
+                : `${completedCount} of 40 lessons completed across your learning account.`}
+            </p>
+
             <div className={styles.progressGrid}>
-              <div className={styles.progressStat}>
-                <span className={styles.progressStatKey}>Stages started</span>
-                <span className={styles.progressStatVal}>{stagesStarted}/5</span>
+              <div className={styles.progressStatRow}>
+                <span className={styles.progressStatKey}>Saved stages</span>
+                <span className={styles.progressStatVal}>{savedStagesCount} / 5</span>
               </div>
-              <div className={styles.progressStat}>
-                <span className={styles.progressStatKey}>Lessons completed</span>
-                <span className={styles.progressStatVal}>{completedCount}/40</span>
+              <div className={styles.progressStatRow}>
+                <span className={styles.progressStatKey}>Lessons ticked</span>
+                <span className={styles.progressStatVal}>{completedCount} / 40</span>
               </div>
-              <div className={styles.progressStat}>
+              <div className={styles.progressStatRow}>
                 <span className={styles.progressStatKey}>Stages complete</span>
-                <span className={styles.progressStatVal}>{stagesCompleted}/5</span>
+                <span className={styles.progressStatVal}>{stagesCompleted} / 5</span>
               </div>
-              <div className={styles.progressStat}>
+              <div className={styles.progressStatRow}>
                 <span className={styles.progressStatKey}>Study plan</span>
                 <span className={styles.progressStatVal}>
-                  {savedStagesCount > 0
-                    ? `${savedStagesCount} saved (${studyPace})`
-                    : `${studyPace} pace`}
+                  {savedStagesCount > 0 ? `${studyPace} pace` : 'Not built yet'}
                 </span>
               </div>
             </div>
 
-            <div className={styles.progressNextRow}>
-              <span>
-                <strong>Next lesson:</strong> L{String(nextLessonId).padStart(2, '0')} &mdash;{' '}
-                {nextLessonTitle}
-              </span>
+            <div className={styles.progressInnerBox}>
+              <div className={styles.progressInnerTop}>
+                <span className={styles.progressInnerLabel}>NEXT LESSON</span>
+                <span className={styles.progressInnerVal}>
+                  L{String(nextLessonId).padStart(2, '0')} &mdash; {nextLessonTitle}
+                </span>
+              </div>
+              <p className={styles.progressInnerDesc}>
+                {savedStagesCount > 0
+                  ? `Active ${studyPace.toLowerCase()}-pace study plan with ${savedStagesCount} saved stage${
+                      savedStagesCount === 1 ? '' : 's'
+                    }.`
+                  : 'Save a stage on the Academy page to build a weekly study plan.'}
+              </p>
             </div>
 
             <div className={styles.progressLinks}>
-              <Link href="/academy/syllabus">
+              <Link href="/academy/syllabus" className={styles.progressPrimaryLink}>
                 <span>Open the syllabus sheet</span>
                 <span aria-hidden="true">&rarr;</span>
               </Link>
-              <Link href={`/academy/lesson-${nextLessonId}`}>
+              <Link href={`/academy/lesson-${nextLessonId}`} className={styles.progressSecondaryLink}>
                 <span>Continue studying</span>
-                <span aria-hidden="true">&rarr;</span>
               </Link>
             </div>
           </section>
 
-          <nav className={styles.details} aria-label="Registration details and disclosures">
-            <Link href="/how-it-works">How it works</Link>
-            <Link href="/legal/ib-disclosure">Partner disclosure</Link>
-            <Link href="/legal/risk-disclosure">Trading risks</Link>
-          </nav>
+          <div className={styles.browseImmediate}>
+            Prefer to start immediately?{' '}
+            <Link href="/academy">Browse the curriculum without an account.</Link>
+          </div>
         </div>
       </div>
     </main>

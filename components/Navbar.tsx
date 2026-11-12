@@ -279,7 +279,8 @@ export default function Navbar() {
                   className="rd-nav-btn-gold"
                   aria-label="Start Learning Free on Forex Academy"
                 >
-                  Start Learning Free
+                  <span>Start Learning Free</span>
+                  <span aria-hidden="true">&rarr;</span>
                 </Link>
               </div>
             )}
