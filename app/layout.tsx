@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     default: 'Velarion Markets | Forex Education & Trading Development Platform',
     template: '%s | Velarion Markets'
   },
-  description: 'Velarion Markets provides structured Forex education, risk management training, and systematic market analysis for beginners and developing traders.',
+  description: 'Velarion Markets provides a structured 40-lesson Forex Academy across 5 progressive stages, documented analytical methodologies, and risk management education.',
   keywords: [
     'Forex Education',
     'Learn Forex Trading',
@@ -97,7 +97,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:ital,wght@0,400;0,600;0,700;1,400&family=Azeret+Mono:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Gilda+Display&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Grotesk:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
         <meta name="google-adsense-account" content="ca-pub-4910005578172716" />

@@ -1,50 +1,41 @@
 import React from 'react';
 import { getAllLessons } from '@/lib/curriculum';
+import { CURRICULUM_STAGES, CURRICULUM_TOTAL_LESSONS } from '@/lib/site-data';
 
 export default function CourseSchema() {
   const lessons = getAllLessons();
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke';
 
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Course',
-    name: 'Velarion Trading Education Preview',
-    description: 'Curriculum summaries about market mechanics, analysis, and trading risk. Complete 30-lesson quantitative Smart Money Concepts curriculum with quizzes and live execution models.',
+    name: 'Velarion Markets Forex Academy (40-Lesson Curriculum)',
+    description:
+      'Structured 40-lesson Forex education curriculum organized into five progressive stages covering market fundamentals, technical analysis, Smart Money Concepts, trading strategies, and risk psychology.',
     provider: {
       '@type': 'Organization',
-      name: 'Velarion',
-      sameAs: 'https://one.justmarkets.link/a/tohstb0d83'
+      name: 'Velarion Markets',
+      sameAs: 'https://one.justmarkets.link/a/tohstb0d83',
     },
     educationalLevel: 'Beginner to Advanced',
     isAccessibleForFree: true,
     hasCourseInstance: {
       '@type': 'CourseInstance',
       courseMode: 'Online',
-      courseWorkload: 'PT20H'
+      courseWorkload: 'PT26H',
     },
-    numberOfCredits: 30,
-    syllabusSections: [
-      {
-        '@type': 'Syllabus',
-        name: 'Tier 1: Forex Foundations (Lessons 1-12)',
-        description: 'Currency pairs, bid/ask spreads, pips, lots, leverage, order types, and MT5 mechanics.'
-      },
-      {
-        '@type': 'Syllabus',
-        name: 'Tier 2: Technical & Market Dynamics (Lessons 13-22)',
-        description: 'Market structure, support/resistance, candlestick anatomy, sessions, and economic indicators.'
-      },
-      {
-        '@type': 'Syllabus',
-        name: 'Tier 3: Quantitative Risk & Psychology (Lessons 23-30)',
-        description: 'Position sizing, drawdowns, risk-reward ratios, journal tracking, and algorithmic execution guardrails.'
-      }
-    ],
+    numberOfCredits: CURRICULUM_TOTAL_LESSONS,
+    syllabusSections: CURRICULUM_STAGES.map((stage) => ({
+      '@type': 'Syllabus',
+      name: `${stage.stageLabel}: ${stage.title} (Lessons ${stage.lessonStart}-${stage.lessonEnd})`,
+      description: `${stage.understanding} Expected outcome: ${stage.expectedOutcome}`,
+    })),
     hasPart: lessons.map((lesson) => ({
       '@type': 'Course',
       name: `Lesson ${lesson.globalNum}: ${lesson.title}`,
       description: lesson.summary,
-      url: `https://xauusd-ai-trader.vercel.app/academy/lesson-${lesson.globalNum}`
-    }))
+      url: `${baseUrl}/academy/lesson-${lesson.globalNum}`,
+    })),
   };
 
   return (

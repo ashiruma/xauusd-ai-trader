@@ -1,8 +1,8 @@
 // lib/curriculum-firewall.ts
 /**
  * Server-authoritative Educational Access and Sequential Progression Policy.
- * Provides free, non-custodial access to all 30 Forex School lessons:
- * - All 30 lessons are educational and free for study.
+ * Provides free, non-custodial access to all 40 Forex Academy lessons:
+ * - All 40 lessons are educational and free for study.
  * - Sequential progression encourages mastering prerequisite concepts before attempting subsequent unit quizzes.
  * - Broker account creation and live deposits are strictly NEVER a prerequisite for accessing educational lessons.
  * Strictly adheres to Universal System Rules: Zero emojis, Data Leak Prevention.
@@ -35,12 +35,12 @@ export interface FirewallResult {
  */
 export function getNextSequentialLesson(completedLessons: number[]): number {
   const completedSet = new Set(completedLessons);
-  for (let i = 1; i <= 30; i++) {
+  for (let i = 1; i <= 40; i++) {
     if (!completedSet.has(i)) {
       return i;
     }
   }
-  return 31; // Curriculum complete
+  return 41; // Curriculum complete
 }
 
 /**

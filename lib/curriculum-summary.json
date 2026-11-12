@@ -64,11 +64,29 @@
       "summary": "Learn standard, mini, micro, and nano lot sizing conventions and how volume dictates pip values."
     },
     {
-      "id": "b8",
+      "id": "d1",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
       "lessonNum": 8,
       "globalNum": 8,
+      "title": "Broker Types & Regulation",
+      "summary": "Understand dealing-desk vs. agency/ECN broker execution models, regulatory oversight, client fund segregation, and how to judge whether a broker is properly regulated."
+    },
+    {
+      "id": "d2",
+      "level": "beginner",
+      "levelTitle": "Beginner: Forex Foundations",
+      "lessonNum": 9,
+      "globalNum": 9,
+      "title": "Swaps, Commission & Holding Costs",
+      "summary": "Compute total transaction cost across bid/ask spread, per-lot commission, and overnight rollover swap rates (including triple-swap Wednesday)."
+    },
+    {
+      "id": "b8",
+      "level": "beginner",
+      "levelTitle": "Beginner: Forex Foundations",
+      "lessonNum": 1,
+      "globalNum": 10,
       "title": "Leverage and Margin Explained",
       "summary": "Understand how leverage multiplies purchasing power, how margin collateral works, and the danger of over-leveraging."
     },
@@ -76,8 +94,8 @@
       "id": "b9",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
-      "lessonNum": 9,
-      "globalNum": 9,
+      "lessonNum": 2,
+      "globalNum": 11,
       "title": "Understanding Buy and Sell Orders",
       "summary": "Learn how traders profit in both rising and falling markets, and master Market versus Pending orders."
     },
@@ -85,8 +103,8 @@
       "id": "b10",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
-      "lessonNum": 10,
-      "globalNum": 10,
+      "lessonNum": 3,
+      "globalNum": 12,
       "title": "Introduction to MetaTrader 5",
       "summary": "Navigate the MT5 terminal interface, charts, Market Watch, Navigator, and Toolbox windows."
     },
@@ -94,8 +112,8 @@
       "id": "b11",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
-      "lessonNum": 11,
-      "globalNum": 11,
+      "lessonNum": 4,
+      "globalNum": 13,
       "title": "Stop-Loss and Take-Profit",
       "summary": "Master the twin pillars of trade risk management: defining your invalidation point and locking in profit targets."
     },
@@ -103,8 +121,8 @@
       "id": "b12",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
-      "lessonNum": 12,
-      "globalNum": 12,
+      "lessonNum": 5,
+      "globalNum": 14,
       "title": "Your First Demo Trade",
       "summary": "Walk through executing, monitoring, and closing your first practice trade with zero financial risk."
     },
@@ -112,8 +130,8 @@
       "id": "i1",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 1,
-      "globalNum": 13,
+      "lessonNum": 6,
+      "globalNum": 15,
       "title": "Candlestick Charts",
       "summary": "Read candlestick anatomy, interpret wicks and bodies, and identify key reversal patterns like Pin Bars and Engulfing candles."
     },
@@ -121,17 +139,35 @@
       "id": "i2",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 2,
-      "globalNum": 14,
+      "lessonNum": 7,
+      "globalNum": 16,
       "title": "Support and Resistance",
       "summary": "Identify key horizontal price zones where supply and demand historically concentrate, and master role reversal."
+    },
+    {
+      "id": "d3",
+      "level": "intermediate",
+      "levelTitle": "Intermediate: Analysis and Strategy",
+      "lessonNum": 8,
+      "globalNum": 17,
+      "title": "Trendlines, Channels & Chart Structures",
+      "summary": "Construct objective trendlines and parallel channels, distinguish valid structural touches from forced lines, and spot momentum deceleration."
+    },
+    {
+      "id": "d4",
+      "level": "intermediate",
+      "levelTitle": "Intermediate: Analysis and Strategy",
+      "lessonNum": 9,
+      "globalNum": 18,
+      "title": "Chart Timeframes & Execution Alignment",
+      "summary": "Coordinate higher-timeframe directional bias with lower-timeframe order execution, and manage order book slippage during volatile candles."
     },
     {
       "id": "i3",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 3,
-      "globalNum": 15,
+      "lessonNum": 1,
+      "globalNum": 19,
       "title": "Market Structure and Trends",
       "summary": "Analyze trend direction using Higher Highs and Higher Lows, identify ranges, and spot Breaks of Structure (BOS)."
     },
@@ -139,8 +175,8 @@
       "id": "i4",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 4,
-      "globalNum": 16,
+      "lessonNum": 2,
+      "globalNum": 20,
       "title": "Multiple Timeframe Analysis",
       "summary": "Align macro trend direction with micro entry execution using a structured top-down analysis framework."
     },
@@ -148,8 +184,8 @@
       "id": "i5",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 5,
-      "globalNum": 17,
+      "lessonNum": 3,
+      "globalNum": 21,
       "title": "Technical Indicators",
       "summary": "Understand moving averages, RSI, and ATR. Learn how to use indicators as secondary confirmation rather than primary entry signals."
     },
@@ -157,8 +193,8 @@
       "id": "i6",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 6,
-      "globalNum": 18,
+      "lessonNum": 4,
+      "globalNum": 22,
       "title": "Fundamental Analysis",
       "summary": "Understand macro drivers of currency valuation: interest rate differentials, central bank policies, and macroeconomic health."
     },
@@ -166,8 +202,8 @@
       "id": "i7",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 7,
-      "globalNum": 19,
+      "lessonNum": 5,
+      "globalNum": 23,
       "title": "Economic Calendar and News",
       "summary": "Navigate high-impact news releases, manage volatility spikes, and protect trades during major economic events."
     },
@@ -175,17 +211,35 @@
       "id": "i8",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 8,
-      "globalNum": 20,
+      "lessonNum": 6,
+      "globalNum": 24,
       "title": "Liquidity and Market Sessions",
       "summary": "Master the 4 global sessions, London/NY overlap volume, Asian range sweeps, and the rollover danger hour."
+    },
+    {
+      "id": "d5",
+      "level": "intermediate",
+      "levelTitle": "Intermediate: Analysis and Strategy",
+      "lessonNum": 7,
+      "globalNum": 25,
+      "title": "Order Blocks & Institutional Displacement",
+      "summary": "Identify institutional order blocks formed prior to impulsive displacement moves, and evaluate mitigation zones with clear invalidation rules."
+    },
+    {
+      "id": "d6",
+      "level": "intermediate",
+      "levelTitle": "Intermediate: Analysis and Strategy",
+      "lessonNum": 8,
+      "globalNum": 26,
+      "title": "Fair Value Gaps & Liquidity Pools",
+      "summary": "Map three-candle Fair Value Gaps (FVG) and external/internal liquidity pools where resting stop orders and institutional limit orders concentrate."
     },
     {
       "id": "i9",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 9,
-      "globalNum": 21,
+      "lessonNum": 1,
+      "globalNum": 27,
       "title": "Risk-to-Reward Ratio",
       "summary": "Master mathematical expectancy. Learn why a favorable risk-to-reward ratio allows you to be profitable even with a 40% win rate."
     },
@@ -193,8 +247,8 @@
       "id": "i10",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 10,
-      "globalNum": 22,
+      "lessonNum": 2,
+      "globalNum": 28,
       "title": "Trading Plans and Journals",
       "summary": "Build a written rulebook: entry checklists, invalidation criteria, trade logging, and weekly performance reviews."
     },
@@ -202,8 +256,8 @@
       "id": "a1",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 1,
-      "globalNum": 23,
+      "lessonNum": 3,
+      "globalNum": 29,
       "title": "Position Sizing",
       "summary": "Master fixed fractional position sizing formulas. Never choose an arbitrary lot size again."
     },
@@ -211,8 +265,8 @@
       "id": "a2",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 2,
-      "globalNum": 24,
+      "lessonNum": 4,
+      "globalNum": 30,
       "title": "Advanced Risk Management",
       "summary": "Manage currency correlation, portfolio heat, daily loss limits, and automated circuit breakers."
     },
@@ -220,17 +274,35 @@
       "id": "a3",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 3,
-      "globalNum": 25,
+      "lessonNum": 5,
+      "globalNum": 31,
       "title": "Drawdown and Capital Preservation",
       "summary": "Understand the non-linear physics of asymmetric drawdown and why capital preservation is mathematically mandatory."
+    },
+    {
+      "id": "d7",
+      "level": "advanced",
+      "levelTitle": "Advanced: Risk and Execution",
+      "lessonNum": 6,
+      "globalNum": 32,
+      "title": "Trend Pullback & Session Breakout Models",
+      "summary": "Document the complete rulebook, market conditions, entry triggers, and failure modes for the Trend Pullback (Model 01) and Session Breakout (Model 02) methodologies."
+    },
+    {
+      "id": "d8",
+      "level": "advanced",
+      "levelTitle": "Advanced: Risk and Execution",
+      "lessonNum": 7,
+      "globalNum": 33,
+      "title": "Liquidity Sweep & Mean Reversion Models",
+      "summary": "Document the complete rulebook, market conditions, entry triggers, and failure modes for the Liquidity Sweep (Model 03) and Mean Reversion (Model 04) methodologies."
     },
     {
       "id": "a4",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 4,
-      "globalNum": 26,
+      "lessonNum": 1,
+      "globalNum": 34,
       "title": "Trading Psychology",
       "summary": "Overcome cognitive biases: revenge trading, loss aversion, FOMO, and the illusion of control."
     },
@@ -238,8 +310,8 @@
       "id": "a5",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 5,
-      "globalNum": 27,
+      "lessonNum": 2,
+      "globalNum": 35,
       "title": "Strategy Backtesting",
       "summary": "Validate trading edges using rigorous historical backtesting, walk-forward testing, and overfitting prevention."
     },
@@ -247,8 +319,8 @@
       "id": "a6",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 6,
-      "globalNum": 28,
+      "lessonNum": 3,
+      "globalNum": 36,
       "title": "Advanced Market Structure",
       "summary": "Master Fair Value Gaps (FVG), order blocks, internal versus external liquidity, and institutional order flow."
     },
@@ -256,8 +328,8 @@
       "id": "a7",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 7,
-      "globalNum": 29,
+      "lessonNum": 4,
+      "globalNum": 37,
       "title": "XAUUSD Trading Mechanics",
       "summary": "Master spot gold volatility, tick sizes, London physical fixing auctions, real interest rate correlations, and DXY dynamics."
     },
@@ -265,10 +337,28 @@
       "id": "a8",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 8,
-      "globalNum": 30,
+      "lessonNum": 5,
+      "globalNum": 38,
       "title": "Trading System Evaluation",
       "summary": "Evaluate quantitative trading models using Sharpe Ratio, Profit Factor, Max Drawdown, and return stability."
+    },
+    {
+      "id": "d9",
+      "level": "advanced",
+      "levelTitle": "Advanced: Risk and Execution",
+      "lessonNum": 6,
+      "globalNum": 39,
+      "title": "Cognitive Biases & Pre-Trade Checklists",
+      "summary": "Build mechanical pre-trade checklists to neutralize recency bias, loss aversion, overconfidence, and impulsive revenge trading."
+    },
+    {
+      "id": "d10",
+      "level": "advanced",
+      "levelTitle": "Advanced: Risk and Execution",
+      "lessonNum": 7,
+      "globalNum": 40,
+      "title": "Post-Trade Auditing & Long-Term Expectancy Review",
+      "summary": "Conduct structured weekly and monthly trade audits, separate execution errors from normal variance, and evaluate system health over 50+ trade samples."
     }
   ],
   "glossary": []

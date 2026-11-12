@@ -14,7 +14,7 @@ export async function GET() {
     try {
       const parsed = JSON.parse(existingCookie);
       if (Array.isArray(parsed)) {
-        completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 30);
+        completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 40);
       }
     } catch {
       // ignore
@@ -49,8 +49,8 @@ export async function GET() {
     isAdmin,
     completedLessons,
     sequentialCount: completedLessons.length,
-    isComplete: completedLessons.length >= 30,
-    nextRequiredLesson: completedLessons.length < 30 ? (completedLessons[completedLessons.length - 1] || 0) + 1 : null,
+    isComplete: completedLessons.length >= 40,
+    nextRequiredLesson: completedLessons.length < 40 ? (completedLessons[completedLessons.length - 1] || 0) + 1 : null,
   });
 }
 

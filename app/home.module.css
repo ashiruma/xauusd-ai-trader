@@ -1,900 +1,659 @@
 .page {
-  --ink: #102a1e;
-  --muted: #4e6356;
-  --paper: #fbfbf6;
-  --paper-card: #ffffff;
-  --paper-subtle: #f3f5ee;
-  --gold: #c5a059;
-  --gold-dark: #8c6d2d;
-  --gold-subtle: rgba(197, 160, 89, 0.12);
-  --border: #dbe3dc;
-  --border-strong: #bac7bc;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
-}
-
-.page a:focus-visible,
-.page button:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 4px;
-}
-
-.container {
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 0 32px;
+  background: var(--rd-bg);
+  color: var(--rd-text);
+  font-family: var(--font-sans);
 }
 
 /* =========================================================================
-   Section 2: Hero
+   1. Dark Hero (Screenshot 1)
    ========================================================================= */
 .hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  color: #f7f9f7;
-  background: #082319;
-  border-bottom: 1px solid rgba(219, 227, 220, 0.15);
+  background: var(--rd-dark);
+  color: var(--rd-text-on-dark);
+  padding: 44px 0 36px;
+  border-bottom: 1px solid var(--rd-border-dark);
 }
 
-.heroInner {
-  position: relative;
-  z-index: 2;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 56px 32px 64px;
-}
-
-.heroTopline {
+.heroTopBar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  font-size: 11px;
-  font-family: var(--font-mono, monospace);
-  letter-spacing: 0.16em;
-  color: #b7d0bf;
-  text-transform: uppercase;
-  margin-bottom: 36px;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  margin-bottom: 44px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  padding-bottom: 12px;
+}
+
+.heroTopLeft {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rd-gold);
+}
+
+.heroTopRight {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.heroMainGrid {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 56px;
+  align-items: end;
 }
 
 .heroCopy {
-  max-width: 820px;
+  max-width: 580px;
 }
 
-.eyebrow {
-  font-size: 11px;
-  font-family: var(--font-mono, monospace);
+.heroEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
+  color: var(--rd-text-on-dark);
   margin-bottom: 18px;
-  color: var(--gold);
+}
+
+.heroEyebrowRule {
+  width: 20px;
+  height: 1.5px;
+  background: var(--rd-gold);
   display: inline-block;
 }
 
-.hero h1 {
-  font-size: clamp(38px, 5.2vw, 68px);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.04em;
-  margin-bottom: 22px;
-  color: #ffffff;
+.heroHeading {
+  font-family: var(--font-serif);
+  font-size: clamp(38px, 4.6vw, 56px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: #F7F5EE;
+  margin: 0 0 22px;
 }
 
-.hero h1 span {
-  color: var(--gold);
+.headlineGold {
+  color: var(--rd-gold);
+  display: block;
 }
 
 .heroDescription {
-  font-size: 17px;
+  font-size: 13.5px;
   line-height: 1.7;
-  max-width: 700px;
-  color: #d1e2d6;
-  margin-bottom: 36px;
+  color: var(--rd-text-on-dark-muted);
+  max-width: 500px;
+  margin: 0 0 28px;
 }
 
-.actions {
+.heroActions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
-}
-
-.primaryButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 28px;
-  background: var(--gold);
-  color: #082319;
-  font-size: 13.5px;
-  font-weight: 700;
-  border-radius: 6px;
-  text-decoration: none;
-  transition: transform 0.15s ease, background-color 0.15s ease;
-  border: 1px solid var(--gold);
-}
-
-.primaryButton:hover {
-  background: #d8b86c;
-  transform: translateY(-1px);
-}
-
-.secondaryButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 24px;
-  background: transparent;
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 600;
-  border-radius: 6px;
-  text-decoration: none;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.secondaryButton:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.45);
-}
-
-.heroBottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  margin-top: 56px;
-  padding-top: 24px;
-  font-size: 12.5px;
-  color: #cbdad0;
-}
-
-.heroBottom p {
-  margin: 0;
-}
-
-.heroBottom span {
-  color: #a4beae;
-}
-
-/* Architecture Graphic */
-.architecture {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  z-index: 0;
-  background: radial-gradient(ellipse at 85% 45%, #225a3f 0%, #103a27 35%, #082319 70%);
-}
-
-.heroShade {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(90deg, rgba(8, 35, 25, 0.96) 0%, rgba(8, 35, 25, 0.88) 45%, rgba(8, 35, 25, 0.4) 80%, transparent 100%);
-}
-
-/* Risk Strip Banner */
-.riskStrip {
-  background: #eef3ec;
-  border-bottom: 1px solid #d4ded4;
-  padding: 16px 0;
-}
-
-.riskStrip .container {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.riskStrip strong {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #8c6d2d;
-  white-space: nowrap;
-}
-
-.riskStrip p {
-  flex: 1;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: #3b5042;
-  margin: 0;
-}
-
-.riskStrip a {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* Common Section */
-.section {
-  padding: 88px 0;
-  scroll-margin-top: 80px;
-}
-
-.sectionHeading {
-  margin-bottom: 48px;
-}
-
-.sectionHeadingCenter {
-  text-align: center;
-  max-width: 760px;
-  margin: 0 auto 52px;
-}
-
-.page h2 {
-  font-size: clamp(28px, 3.2vw, 42px);
-  line-height: 1.2;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  margin: 0 0 14px;
-}
-
-.intro {
-  font-size: 15.5px;
-  line-height: 1.7;
-  color: var(--muted);
-  max-width: 740px;
-  margin: 0;
-}
-
-/* =========================================================================
-   Section 3: What Velarion Offers
-   ========================================================================= */
-.offeringsGrid {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr 1fr;
-  gap: 24px;
-}
-
-.offeringCard {
-  background: var(--paper-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 36px 30px;
-  display: flex;
-  flex-direction: column;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.offeringCard:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.05);
-}
-
-.offeringFeatured {
-  background: linear-gradient(180deg, #ffffff 0%, #f7f9f5 100%);
-  border: 2px solid var(--gold);
-  position: relative;
-}
-
-.featuredBadge {
-  position: absolute;
-  top: -12px;
-  right: 24px;
-  background: var(--gold);
-  color: #082319;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  padding: 4px 10px;
-  border-radius: 4px;
-}
-
-.offeringTag {
-  font-family: var(--font-mono, monospace);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--gold);
-  margin-bottom: 20px;
-}
-
-.offeringCard h3 {
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.25;
-  margin: 0 0 12px;
-  color: var(--ink);
-}
-
-.offeringCard p {
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--muted);
-  margin: 0 0 28px;
-  flex: 1;
-}
-
-.offeringCta {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-}
-
-.offeringCta:hover {
-  color: var(--gold-dark);
-}
-
-/* =========================================================================
-   Section 4: Why Learn With Velarion
-   ========================================================================= */
-.whySection {
-  background: var(--paper-subtle);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-
-.valueGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-}
-
-.valueCard {
-  background: var(--paper-card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 28px 24px;
-}
-
-.valueNum {
-  font-family: var(--font-mono, monospace);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--gold);
-  margin-bottom: 12px;
-}
-
-.valueCard h3 {
-  font-size: 18px;
-  font-weight: 700;
-  margin: 0 0 10px;
-  color: var(--ink);
-}
-
-.valueCard p {
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: var(--muted);
-  margin: 0;
-}
-
-/* =========================================================================
-   Section 5: The Learning Programme (30 Lessons)
-   ========================================================================= */
-.curriculumList {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.categoryCard {
-  background: var(--paper-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 30px;
-  display: grid;
-  grid-template-columns: 280px 1fr auto;
-  gap: 32px;
-  align-items: center;
-}
-
-.catMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.catStage {
-  font-family: var(--font-mono, monospace);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--gold);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.catMeta h3 {
-  font-size: 20px;
-  font-weight: 800;
-  margin: 0;
-  color: var(--ink);
-}
-
-.catCount {
-  font-size: 12px;
-  color: var(--muted);
-  font-family: var(--font-mono, monospace);
-}
-
-.catDetails h4 {
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink);
-  margin: 0 0 6px;
-}
-
-.catDetails p {
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--muted);
-  margin: 0 0 10px;
-}
-
-.catTopics {
-  font-size: 12.5px;
-  color: var(--ink);
-  line-height: 1.5;
-}
-
-.catAction {
-  white-space: nowrap;
-}
-
-/* =========================================================================
-   Section 6: How Velarion Works
-   ========================================================================= */
-.journeySection {
-  background: var(--paper-subtle);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-
-.stepsGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-  margin-bottom: 40px;
-}
-
-.stepCard {
-  background: var(--paper-card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 28px 24px;
-  position: relative;
-}
-
-.stepBadge {
-  font-family: var(--font-mono, monospace);
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--gold);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  margin-bottom: 12px;
-}
-
-.stepCard h3 {
-  font-size: 18px;
-  font-weight: 700;
-  margin: 0 0 10px;
-  color: var(--ink);
-}
-
-.stepCard p {
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: var(--muted);
-  margin: 0;
-}
-
-.partnerBanner {
-  background: var(--paper-card);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--gold);
-  border-radius: 8px;
-  padding: 24px 28px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-}
-
-.partnerBannerText h4 {
-  font-size: 15px;
-  font-weight: 700;
-  margin: 0 0 4px;
-}
-
-.partnerBannerText p {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 0;
-  line-height: 1.5;
-}
-
-/* =========================================================================
-   Section 7: Trading Strategies
-   ========================================================================= */
-.strategiesGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
-}
-
-.strategyCard {
-  background: var(--paper-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 32px 28px;
-  display: flex;
-  flex-direction: column;
-}
-
-.strategyTop {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 14px;
-}
-
-.strategyTag {
-  font-family: var(--font-mono, monospace);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--gold);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-
-.strategyBadge {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--gold-subtle);
-  color: var(--gold-dark);
-}
-
-.strategyCard h3 {
-  font-size: 21px;
-  font-weight: 800;
-  margin: 0 0 10px;
-  color: var(--ink);
-}
-
-.strategyCard p {
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--muted);
-  margin: 0 0 20px;
-}
-
-.strategySpec {
-  background: var(--paper-subtle);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 12.5px;
-  margin-top: auto;
-}
-
-.strategyRow {
-  display: flex;
-  justify-content: space-between;
   gap: 12px;
 }
 
-.specLabel {
-  color: var(--muted);
-  font-weight: 600;
+/* Right Side Stat Column */
+.heroStatsCol {
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  padding-left: 32px;
+  display: flex;
+  flex-direction: column;
 }
 
-.specVal {
-  color: var(--ink);
-  font-weight: 600;
-  text-align: right;
+.heroStatRow {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* =========================================================================
-   Section 8: Technology
-   ========================================================================= */
-.techSection {
-  background: #09251b;
-  color: #f7faf8;
+.heroStatRow:first-child {
+  padding-top: 4px;
 }
 
-.techSection .eyebrow {
-  color: var(--gold);
+.heroStatNum {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--rd-gold);
+  min-width: 44px;
 }
 
-.techSection h2 {
-  color: #ffffff;
-}
-
-.techSection .intro {
-  color: #c7d8ce;
-}
-
-.techGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-  margin-top: 48px;
-}
-
-.techCard {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  padding: 28px 24px;
-}
-
-.techBadge {
-  font-family: var(--font-mono, monospace);
-  font-size: 10.5px;
+.heroStatLabel {
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--gold);
-  margin-bottom: 12px;
+  color: var(--rd-text-on-dark-muted);
 }
 
-.techCard h3 {
-  font-size: 18px;
-  font-weight: 700;
-  margin: 0 0 10px;
-  color: #ffffff;
-}
-
-.techCard p {
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: #c7d8ce;
-  margin: 0;
-}
-
-/* =========================================================================
-   Section 9: Trust and Transparency
-   ========================================================================= */
-.trustGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 36px;
-}
-
-.trustBox {
-  background: var(--paper-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 32px 28px;
-}
-
-.trustTag {
-  font-family: var(--font-mono, monospace);
+.heroStatFootnote {
+  padding-top: 14px;
   font-size: 11px;
-  font-weight: 700;
-  color: var(--gold);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  margin-bottom: 10px;
-}
-
-.trustBox h3 {
-  font-size: 20px;
-  font-weight: 700;
-  margin: 0 0 12px;
-  color: var(--ink);
-}
-
-.trustBox p {
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.55);
   margin: 0;
 }
 
-/* =========================================================================
-   Section 10: Frequently Asked Questions
-   ========================================================================= */
-.faqSection {
-  background: var(--paper-subtle);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-
-.faqGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
-}
-
-.faqItem {
-  background: var(--paper-card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 24px;
-}
-
-.faqItem h3 {
-  font-size: 16px;
-  font-weight: 700;
-  margin: 0 0 8px;
-  color: var(--ink);
-  line-height: 1.35;
-}
-
-.faqItem p {
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: var(--muted);
-  margin: 0;
-}
-
-/* =========================================================================
-   Section 11: Final Closing CTA
-   ========================================================================= */
-.closing {
-  background: #082319;
-  color: #f7faf8;
-  padding: 72px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.closingInner {
+.heroBottomBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 36px;
+  gap: 16px;
+  margin-top: 48px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.6);
 }
 
-.closingCopy h2 {
-  font-size: 34px;
-  font-weight: 800;
-  margin: 0 0 12px;
-  color: #ffffff;
+.heroBottomRight {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rd-gold);
 }
 
-.closingCopy p {
-  font-size: 16px;
-  color: #d1e2d6;
-  margin: 0;
-  max-width: 580px;
-  line-height: 1.6;
+/* =========================================================================
+   2. Section 01: Platform Overview (3 Cards)
+   ========================================================================= */
+.offeringsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
 }
 
-.closingActions {
+.offeringCard {
+  background: var(--rd-bg-card);
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-radius);
+  padding: 28px 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+.offeringDarkCard {
+  background: var(--rd-dark);
+  border: 1px solid rgba(212, 160, 60, 0.35);
+  color: var(--rd-text-on-dark);
+}
+
+.offeringTopRow {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.primaryProductTag {
+  background: var(--rd-gold);
+  color: #0A1410;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 3px;
+}
+
+.offeringEyebrow {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rd-gold-text);
+}
+
+.offeringDarkCard .offeringEyebrow {
+  color: var(--rd-gold);
+  margin-bottom: 8px;
+}
+
+.offeringIconCircle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--rd-border);
+  background: var(--rd-bg);
+  color: var(--rd-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.offeringDarkCard .offeringIconCircle {
+  border-color: rgba(212, 160, 60, 0.35);
+  background: rgba(212, 160, 60, 0.1);
+  color: var(--rd-gold);
+}
+
+.offeringTitle {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+  color: var(--rd-text);
+  margin: 0 0 8px;
+  line-height: 1.2;
+}
+
+.offeringDarkCard .offeringTitle {
+  color: var(--rd-text-on-dark);
+}
+
+.offeringSubtitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--rd-text);
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+
+.offeringDarkCard .offeringSubtitle {
+  color: #E7E4DC;
+}
+
+.offeringDesc {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--rd-text-secondary);
+  margin: 0 0 24px;
+  flex: 1;
+}
+
+.offeringDarkCard .offeringDesc {
+  color: var(--rd-text-on-dark-muted);
+}
+
+.offeringTextLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--rd-text);
+  text-decoration: none;
+  margin-top: auto;
+}
+
+.offeringTextLink:hover {
+  color: var(--rd-gold-text);
+}
+
+/* =========================================================================
+   3. Section 02: Why Learn With Velarion? (Bordered 3x2 Grid)
+   ========================================================================= */
+.philosophyGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-radius);
+  background: var(--rd-bg-card);
+  overflow: hidden;
+}
+
+.philosophyCell {
+  padding: 28px 26px;
+  border-right: 1px solid var(--rd-border);
+  border-bottom: 1px solid var(--rd-border);
+  display: flex;
+  flex-direction: column;
+}
+
+.philosophyCell:nth-child(3n) {
+  border-right: none;
+}
+
+.philosophyCell:nth-child(n + 4) {
+  border-bottom: none;
+}
+
+.philosophyCellHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.philosophyTag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rd-gold-text);
+}
+
+.philosophyNum {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  color: var(--rd-border-strong);
+  font-weight: 500;
+}
+
+.philosophyCell h3 {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--rd-text);
+  margin: 0 0 8px;
+}
+
+.philosophyCell p {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--rd-text-secondary);
+  margin: 0 0 18px;
+  flex: 1;
+}
+
+.philosophyRule {
+  width: 22px;
+  height: 1.5px;
+  background: var(--rd-gold);
+}
+
+/* =========================================================================
+   4. Section 03: Syllabus Footer Row
+   ========================================================================= */
+.syllabusFooterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 16px;
+  margin-top: 22px;
   flex-wrap: wrap;
 }
 
-/* =========================================================================
-   Dark Theme Overrides
-   ========================================================================= */
-:global([data-theme='dark']) .page {
-  --paper: #081711;
-  --paper-card: #0d2119;
-  --paper-subtle: #0a1c14;
-  --ink: #eaf1ec;
-  --muted: #a6bcb0;
-  --border: #1a382b;
-  --border-strong: #254a3a;
-}
-
-:global([data-theme='dark']) .riskStrip {
-  background: #0a1f16;
-  border-color: #1a382b;
-}
-
-:global([data-theme='dark']) .riskStrip p {
-  color: #c0d4c6;
-}
-
-:global([data-theme='dark']) .offeringFeatured {
-  background: linear-gradient(180deg, #10291e 0%, #0d2119 100%);
-  border-color: var(--gold);
-}
-
-:global([data-theme='dark']) .strategySpec {
-  background: #081711;
-  border-color: #1a382b;
-}
-
-:global([data-theme='dark']) .specLabel {
-  color: #8da497;
-}
-
-:global([data-theme='dark']) .specVal {
-  color: #eaf1ec;
+.syllabusFooterNote {
+  font-size: 11.5px;
+  color: var(--rd-text-muted);
+  margin: 0;
 }
 
 /* =========================================================================
-   Responsive Media Queries
+   5. Section 04: The Learner Journey (6 Step Cards + Partner Banner)
    ========================================================================= */
-@media (max-width: 1050px) {
-  .offeringsGrid {
+.stepsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.stepCard {
+  background: var(--rd-bg-card);
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-radius);
+  padding: 24px 22px;
+}
+
+.stepHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stepCircle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--rd-gold);
+  color: var(--rd-gold-text);
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stepCode {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rd-text-muted);
+}
+
+.stepCard h3 {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--rd-text);
+  margin: 0 0 8px;
+}
+
+.stepCard p {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--rd-text-secondary);
+  margin: 0;
+}
+
+.partnerCallout {
+  background: var(--rd-bg-card);
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-radius);
+  padding: 22px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  position: relative;
+}
+
+.partnerCalloutInner {
+  border-left: 2px solid var(--rd-gold);
+  padding-left: 18px;
+  max-width: 680px;
+}
+
+.partnerCalloutInner h4 {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--rd-text);
+  margin: 0 0 6px;
+}
+
+.partnerCalloutInner p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--rd-text-secondary);
+  margin: 0;
+}
+
+.partnerCodeChip {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--rd-border);
+  border-radius: 3px;
+  background: var(--rd-bg-alt);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--rd-text);
+}
+
+/* =========================================================================
+   6. Section 05: Methodology Grid (2x2)
+   ========================================================================= */
+.modelsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+/* =========================================================================
+   7. Section 06: Trading Technology (Dark Section)
+   ========================================================================= */
+.techGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.techCard {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--rd-radius);
+  padding: 26px 24px;
+}
+
+.techBadge {
+  display: inline-block;
+  padding: 4px 9px;
+  border: 1px solid rgba(212, 160, 60, 0.45);
+  border-radius: 3px;
+  background: rgba(212, 160, 60, 0.08);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rd-gold);
+  margin-bottom: 16px;
+}
+
+.techCard h3 {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 500;
+  color: #F7F5EE;
+  margin: 0 0 10px;
+}
+
+.techCard p {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--rd-text-on-dark-muted);
+  margin: 0;
+}
+
+/* =========================================================================
+   8. Section 07: Trust & Transparency (2x2 Grid)
+   ========================================================================= */
+.trustGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.trustCard {
+  background: var(--rd-bg-card);
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-radius);
+  padding: 26px 24px;
+}
+
+.trustHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.trustTag {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rd-gold-text);
+}
+
+.trustIconBox {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(20, 84, 55, 0.08);
+  color: #145437;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trustCard h3 {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--rd-text);
+  margin: 0 0 10px;
+}
+
+.trustCard p {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--rd-text-secondary);
+  margin: 0;
+}
+
+/* =========================================================================
+   Responsive Breakpoints
+   ========================================================================= */
+@media (max-width: 960px) {
+  .heroMainGrid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .heroStatsCol {
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    padding-left: 0;
+    padding-top: 20px;
+  }
+  .offeringsGrid,
+  .techGrid {
     grid-template-columns: 1fr;
   }
-  .valueGrid,
-  .stepsGrid,
-  .techGrid {
+  .philosophyGrid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .categoryCard {
-    grid-template-columns: 1fr;
-    gap: 16px;
+  .philosophyCell:nth-child(3n) {
+    border-right: 1px solid var(--rd-border);
   }
-  .strategiesGrid,
-  .trustGrid,
-  .faqGrid {
-    grid-template-columns: 1fr;
+  .philosophyCell:nth-child(2n) {
+    border-right: none;
   }
-  .closingInner {
-    flex-direction: column;
-    align-items: flex-start;
+  .philosophyCell:nth-child(4) {
+    border-bottom: 1px solid var(--rd-border);
+  }
+  .stepsGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .modelsGrid,
+  .trustGrid {
+    grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 700px) {
-  .container {
-    padding: 0 20px;
-  }
-  .heroInner {
-    padding: 36px 20px 48px;
-  }
-  .heroTopline {
-    font-size: 9.5px;
-    margin-bottom: 24px;
-  }
-  .heroDescription {
-    font-size: 15px;
-  }
-  .actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .primaryButton,
-  .secondaryButton {
-    justify-content: center;
-  }
-  .heroBottom {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  .valueGrid,
-  .stepsGrid,
-  .techGrid {
+@media (max-width: 640px) {
+  .philosophyGrid,
+  .stepsGrid {
     grid-template-columns: 1fr;
   }
-  .partnerBanner {
+  .philosophyCell {
+    border-right: none !important;
+    border-bottom: 1px solid var(--rd-border) !important;
+  }
+  .philosophyCell:last-child {
+    border-bottom: none !important;
+  }
+  .partnerCallout {
     flex-direction: column;
     align-items: flex-start;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page *,
-  .page *::before,
-  .page *::after {
-    transition: none;
-    scroll-behavior: auto;
+  .heroBottomBar,
+  .heroTopBar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
   }
 }

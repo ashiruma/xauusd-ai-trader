@@ -26,7 +26,11 @@
         ],
         "correct": 1,
         "explanation": "The Forex market is decentralized (Over-the-Counter) and operates across consecutive global time zones. As Asian markets wind down, European markets open, followed by North American markets."
-      }
+      },
+      "legacyLessonNum": 1,
+      "isDraft": false,
+      "stageNum": 1,
+      "stageTitle": "Forex Fundamentals"
     },
     {
       "id": "b2",
@@ -54,7 +58,11 @@
         ],
         "correct": 1,
         "explanation": "Tier-1 commercial banks form the interbank network, providing massive pools of liquidity and quoting competitive bid/ask prices to institutional and broker participants."
-      }
+      },
+      "legacyLessonNum": 2,
+      "isDraft": false,
+      "stageNum": 1,
+      "stageTitle": "Forex Fundamentals"
     },
     {
       "id": "b3",
@@ -82,7 +90,11 @@
         ],
         "correct": 1,
         "explanation": "The first currency (GBP) is the Base Currency. The price tells you how much of the second currency (USD) is required to purchase 1 unit of the base currency: 1 GBP = $1.28 USD."
-      }
+      },
+      "legacyLessonNum": 3,
+      "isDraft": false,
+      "stageNum": 1,
+      "stageTitle": "Forex Fundamentals"
     },
     {
       "id": "b4",
@@ -110,7 +122,11 @@
         ],
         "correct": 1,
         "explanation": "Buyers always pay the Ask price, while sellers receive the Bid price. The difference between the two is the spread."
-      }
+      },
+      "legacyLessonNum": 4,
+      "isDraft": false,
+      "stageNum": 1,
+      "stageTitle": "Forex Fundamentals"
     },
     {
       "id": "b5",
@@ -138,7 +154,11 @@
         ],
         "correct": 1,
         "explanation": "During periods of high uncertainty or low liquidity (such as rollover hours or major news), liquidity providers widen their quotes to compensate for inventory risk."
-      }
+      },
+      "legacyLessonNum": 5,
+      "isDraft": false,
+      "stageNum": 1,
+      "stageTitle": "Forex Fundamentals"
     },
     {
       "id": "b6",
@@ -166,7 +186,11 @@
         ],
         "correct": 1,
         "explanation": "1.0835 - 1.0810 = 0.0025, which corresponds to 25 pips (since 1 pip = 0.0001)."
-      }
+      },
+      "legacyLessonNum": 6,
+      "isDraft": false,
+      "stageNum": 1,
+      "stageTitle": "Forex Fundamentals"
     },
     {
       "id": "b7",
@@ -194,14 +218,80 @@
         ],
         "correct": 2,
         "explanation": "A micro-lot (0.01) represents 1,000 units. 1,000 * 0.0001 = $0.10 USD per pip."
+      },
+      "legacyLessonNum": 7,
+      "isDraft": false,
+      "stageNum": 1,
+      "stageTitle": "Forex Fundamentals"
+    },
+    {
+      "id": "d1",
+      "level": "beginner",
+      "levelTitle": "Beginner: Forex Foundations",
+      "lessonNum": 8,
+      "globalNum": 8,
+      "stageNum": 1,
+      "stageTitle": "Forex Fundamentals",
+      "isDraft": true,
+      "title": "Broker Types & Regulation",
+      "summary": "Understand dealing-desk vs. agency/ECN broker execution models, regulatory oversight, client fund segregation, and how to judge whether a broker is properly regulated.",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Broker Types & Regulation.",
+        "[Draft Placeholder] Apply Broker Types & Regulation within Stage 01 (Forex Fundamentals).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 08: Broker Types & Regulation) is part of Stage 01 — Forex Fundamentals in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: Market maker vs. STP/ECN execution, regulatory authorities, segregated client accounts, negative balance protection, and counterparty due diligence.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Broker Types & Regulation</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 8 (Broker Types & Regulation)?",
+        "options": [
+          "Understand dealing-desk vs. agency/ECN broker execution models, regulatory oversight, client fund segregation, and how to judge whether a broker is properly regulated.",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 8 focuses on: Understand dealing-desk vs. agency/ECN broker execution models, regulatory oversight, client fund segregation, and how to judge whether a broker is properly regulated."
+      }
+    },
+    {
+      "id": "d2",
+      "level": "beginner",
+      "levelTitle": "Beginner: Forex Foundations",
+      "lessonNum": 9,
+      "globalNum": 9,
+      "stageNum": 1,
+      "stageTitle": "Forex Fundamentals",
+      "isDraft": true,
+      "title": "Swaps, Commission & Holding Costs",
+      "summary": "Compute total transaction cost across bid/ask spread, per-lot commission, and overnight rollover swap rates (including triple-swap Wednesday).",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Swaps, Commission & Holding Costs.",
+        "[Draft Placeholder] Apply Swaps, Commission & Holding Costs within Stage 01 (Forex Fundamentals).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 09: Swaps, Commission & Holding Costs) is part of Stage 01 — Forex Fundamentals in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: All-in transaction cost formula (spread + commission + swap), interest rate differentials, overnight rollover mechanics, and holding cost impact on net expectancy.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Swaps, Commission & Holding Costs</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 9 (Swaps, Commission & Holding Costs)?",
+        "options": [
+          "Compute total transaction cost across bid/ask spread, per-lot commission, and overnight rollover swap rates (including triple-swap Wednesday).",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 9 focuses on: Compute total transaction cost across bid/ask spread, per-lot commission, and overnight rollover swap rates (including triple-swap Wednesday)."
       }
     },
     {
       "id": "b8",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
-      "lessonNum": 8,
-      "globalNum": 8,
+      "lessonNum": 1,
+      "globalNum": 10,
       "title": "Leverage and Margin Explained",
       "summary": "Understand how leverage multiplies purchasing power, how margin collateral works, and the danger of over-leveraging.",
       "objectives": [
@@ -222,14 +312,18 @@
         ],
         "correct": 1,
         "explanation": "A Stop-Out is an automated risk safety measure where the broker closes active positions at current market prices when equity cannot support required margin."
-      }
+      },
+      "legacyLessonNum": 8,
+      "isDraft": false,
+      "stageNum": 2,
+      "stageTitle": "Technical Analysis & Execution"
     },
     {
       "id": "b9",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
-      "lessonNum": 9,
-      "globalNum": 9,
+      "lessonNum": 2,
+      "globalNum": 11,
       "title": "Understanding Buy and Sell Orders",
       "summary": "Learn how traders profit in both rising and falling markets, and master Market versus Pending orders.",
       "objectives": [
@@ -250,14 +344,18 @@
         ],
         "correct": 2,
         "explanation": "A Buy Limit is placed below the current market price when you expect price to drop to a discount level and then reverse upward."
-      }
+      },
+      "legacyLessonNum": 9,
+      "isDraft": false,
+      "stageNum": 2,
+      "stageTitle": "Technical Analysis & Execution"
     },
     {
       "id": "b10",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
-      "lessonNum": 10,
-      "globalNum": 10,
+      "lessonNum": 3,
+      "globalNum": 12,
       "title": "Introduction to MetaTrader 5",
       "summary": "Navigate the MT5 terminal interface, charts, Market Watch, Navigator, and Toolbox windows.",
       "objectives": [
@@ -278,14 +376,18 @@
         ],
         "correct": 1,
         "explanation": "Pressing F9 in MT5 opens the New Order ticket dialog directly."
-      }
+      },
+      "legacyLessonNum": 10,
+      "isDraft": false,
+      "stageNum": 2,
+      "stageTitle": "Technical Analysis & Execution"
     },
     {
       "id": "b11",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
-      "lessonNum": 11,
-      "globalNum": 11,
+      "lessonNum": 4,
+      "globalNum": 13,
       "title": "Stop-Loss and Take-Profit",
       "summary": "Master the twin pillars of trade risk management: defining your invalidation point and locking in profit targets.",
       "objectives": [
@@ -306,14 +408,18 @@
         ],
         "correct": 1,
         "explanation": "Moving your stop-loss during a losing trade violates your initial risk plan and exposes your account to catastrophic loss."
-      }
+      },
+      "legacyLessonNum": 11,
+      "isDraft": false,
+      "stageNum": 2,
+      "stageTitle": "Technical Analysis & Execution"
     },
     {
       "id": "b12",
       "level": "beginner",
       "levelTitle": "Beginner: Forex Foundations",
-      "lessonNum": 12,
-      "globalNum": 12,
+      "lessonNum": 5,
+      "globalNum": 14,
       "title": "Your First Demo Trade",
       "summary": "Walk through executing, monitoring, and closing your first practice trade with zero financial risk.",
       "objectives": [
@@ -334,14 +440,18 @@
         ],
         "correct": 1,
         "explanation": "Demo accounts allow traders to master the terminal, test strategy rules, and verify disciplined execution without financial risk."
-      }
+      },
+      "legacyLessonNum": 12,
+      "isDraft": false,
+      "stageNum": 2,
+      "stageTitle": "Technical Analysis & Execution"
     },
     {
       "id": "i1",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 1,
-      "globalNum": 13,
+      "lessonNum": 6,
+      "globalNum": 15,
       "title": "Candlestick Charts",
       "summary": "Read candlestick anatomy, interpret wicks and bodies, and identify key reversal patterns like Pin Bars and Engulfing candles.",
       "objectives": [
@@ -362,14 +472,18 @@
         ],
         "correct": 1,
         "explanation": "A long lower wick reveals that price visited lower levels, but buyers entered aggressively and pushed the close higher, signaling rejection."
-      }
+      },
+      "legacyLessonNum": 13,
+      "isDraft": false,
+      "stageNum": 2,
+      "stageTitle": "Technical Analysis & Execution"
     },
     {
       "id": "i2",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 2,
-      "globalNum": 14,
+      "lessonNum": 7,
+      "globalNum": 16,
       "title": "Support and Resistance",
       "summary": "Identify key horizontal price zones where supply and demand historically concentrate, and master role reversal.",
       "objectives": [
@@ -390,14 +504,80 @@
         ],
         "correct": 1,
         "explanation": "Role reversal is a core market mechanic: once buyers fail to defend support and price breaks through, that level becomes a barrier of supply (resistance) on future retests."
+      },
+      "legacyLessonNum": 14,
+      "isDraft": false,
+      "stageNum": 2,
+      "stageTitle": "Technical Analysis & Execution"
+    },
+    {
+      "id": "d3",
+      "level": "intermediate",
+      "levelTitle": "Intermediate: Analysis and Strategy",
+      "lessonNum": 8,
+      "globalNum": 17,
+      "stageNum": 2,
+      "stageTitle": "Technical Analysis & Execution",
+      "isDraft": true,
+      "title": "Trendlines, Channels & Chart Structures",
+      "summary": "Construct objective trendlines and parallel channels, distinguish valid structural touches from forced lines, and spot momentum deceleration.",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Trendlines, Channels & Chart Structures.",
+        "[Draft Placeholder] Apply Trendlines, Channels & Chart Structures within Stage 02 (Technical Analysis & Execution).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 17: Trendlines, Channels & Chart Structures) is part of Stage 02 — Technical Analysis & Execution in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: Drawing objective trendlines, ascending/descending channels, three-touch validation rules, and structural channel breaks.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Trendlines, Channels & Chart Structures</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 17 (Trendlines, Channels & Chart Structures)?",
+        "options": [
+          "Construct objective trendlines and parallel channels, distinguish valid structural touches from forced lines, and spot momentum deceleration.",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 17 focuses on: Construct objective trendlines and parallel channels, distinguish valid structural touches from forced lines, and spot momentum deceleration."
+      }
+    },
+    {
+      "id": "d4",
+      "level": "intermediate",
+      "levelTitle": "Intermediate: Analysis and Strategy",
+      "lessonNum": 9,
+      "globalNum": 18,
+      "stageNum": 2,
+      "stageTitle": "Technical Analysis & Execution",
+      "isDraft": true,
+      "title": "Chart Timeframes & Execution Alignment",
+      "summary": "Coordinate higher-timeframe directional bias with lower-timeframe order execution, and manage order book slippage during volatile candles.",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Chart Timeframes & Execution Alignment.",
+        "[Draft Placeholder] Apply Chart Timeframes & Execution Alignment within Stage 02 (Technical Analysis & Execution).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 18: Chart Timeframes & Execution Alignment) is part of Stage 02 — Technical Analysis & Execution in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: Timeframe fractal hierarchy, candle close confirmation vs. intrabar noise, pending limit vs. stop execution trade-offs, and slippage checks.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Chart Timeframes & Execution Alignment</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 18 (Chart Timeframes & Execution Alignment)?",
+        "options": [
+          "Coordinate higher-timeframe directional bias with lower-timeframe order execution, and manage order book slippage during volatile candles.",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 18 focuses on: Coordinate higher-timeframe directional bias with lower-timeframe order execution, and manage order book slippage during volatile candles."
       }
     },
     {
       "id": "i3",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 3,
-      "globalNum": 15,
+      "lessonNum": 1,
+      "globalNum": 19,
       "title": "Market Structure and Trends",
       "summary": "Analyze trend direction using Higher Highs and Higher Lows, identify ranges, and spot Breaks of Structure (BOS).",
       "objectives": [
@@ -418,14 +598,18 @@
         ],
         "correct": 1,
         "explanation": "A bullish trend requires successive Higher Highs and Higher Lows, indicating ongoing dominance by buyers on both expansion and pullback phases."
-      }
+      },
+      "legacyLessonNum": 15,
+      "isDraft": false,
+      "stageNum": 3,
+      "stageTitle": "Market Structure & Smart Money Concepts"
     },
     {
       "id": "i4",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 4,
-      "globalNum": 16,
+      "lessonNum": 2,
+      "globalNum": 20,
       "title": "Multiple Timeframe Analysis",
       "summary": "Align macro trend direction with micro entry execution using a structured top-down analysis framework.",
       "objectives": [
@@ -446,14 +630,18 @@
         ],
         "correct": 1,
         "explanation": "Lower timeframe price action is subordinate to higher timeframe flows. Trading M5 in isolation blinds you to major daily and 4-hour support/resistance barriers."
-      }
+      },
+      "legacyLessonNum": 16,
+      "isDraft": false,
+      "stageNum": 3,
+      "stageTitle": "Market Structure & Smart Money Concepts"
     },
     {
       "id": "i5",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 5,
-      "globalNum": 17,
+      "lessonNum": 3,
+      "globalNum": 21,
       "title": "Technical Indicators",
       "summary": "Understand moving averages, RSI, and ATR. Learn how to use indicators as secondary confirmation rather than primary entry signals.",
       "objectives": [
@@ -474,14 +662,18 @@
         ],
         "correct": 1,
         "explanation": "ATR measures how much an asset moves on average per candle, making it an invaluable tool for volatility-adjusted position sizing and stop placement."
-      }
+      },
+      "legacyLessonNum": 17,
+      "isDraft": false,
+      "stageNum": 3,
+      "stageTitle": "Market Structure & Smart Money Concepts"
     },
     {
       "id": "i6",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 6,
-      "globalNum": 18,
+      "lessonNum": 4,
+      "globalNum": 22,
       "title": "Fundamental Analysis",
       "summary": "Understand macro drivers of currency valuation: interest rate differentials, central bank policies, and macroeconomic health.",
       "objectives": [
@@ -502,14 +694,18 @@
         ],
         "correct": 0,
         "explanation": "Higher interest rates attract foreign capital seeking higher returns on sovereign debt and bank deposits, increasing demand for that currency."
-      }
+      },
+      "legacyLessonNum": 18,
+      "isDraft": false,
+      "stageNum": 3,
+      "stageTitle": "Market Structure & Smart Money Concepts"
     },
     {
       "id": "i7",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 7,
-      "globalNum": 19,
+      "lessonNum": 5,
+      "globalNum": 23,
       "title": "Economic Calendar and News",
       "summary": "Navigate high-impact news releases, manage volatility spikes, and protect trades during major economic events.",
       "objectives": [
@@ -530,14 +726,18 @@
         ],
         "correct": 1,
         "explanation": "During high-impact releases, liquidity briefly dries up, causing spreads to expand dramatically and exposing market orders to severe slippage."
-      }
+      },
+      "legacyLessonNum": 19,
+      "isDraft": false,
+      "stageNum": 3,
+      "stageTitle": "Market Structure & Smart Money Concepts"
     },
     {
       "id": "i8",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 8,
-      "globalNum": 20,
+      "lessonNum": 6,
+      "globalNum": 24,
       "title": "Liquidity and Market Sessions",
       "summary": "Master the 4 global sessions, London/NY overlap volume, Asian range sweeps, and the rollover danger hour.",
       "objectives": [
@@ -558,14 +758,80 @@
         ],
         "correct": 1,
         "explanation": "When both the London and New York banking centers are operating simultaneously, market depth is at its peak and spreads are tightest."
+      },
+      "legacyLessonNum": 20,
+      "isDraft": false,
+      "stageNum": 3,
+      "stageTitle": "Market Structure & Smart Money Concepts"
+    },
+    {
+      "id": "d5",
+      "level": "intermediate",
+      "levelTitle": "Intermediate: Analysis and Strategy",
+      "lessonNum": 7,
+      "globalNum": 25,
+      "stageNum": 3,
+      "stageTitle": "Market Structure & Smart Money Concepts",
+      "isDraft": true,
+      "title": "Order Blocks & Institutional Displacement",
+      "summary": "Identify institutional order blocks formed prior to impulsive displacement moves, and evaluate mitigation zones with clear invalidation rules.",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Order Blocks & Institutional Displacement.",
+        "[Draft Placeholder] Apply Order Blocks & Institutional Displacement within Stage 03 (Market Structure & Smart Money Concepts).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 25: Order Blocks & Institutional Displacement) is part of Stage 03 — Market Structure & Smart Money Concepts in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: Bullish and bearish order blocks, energetic displacement criteria, volume imbalance validation, and structural invalidation.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Order Blocks & Institutional Displacement</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 25 (Order Blocks & Institutional Displacement)?",
+        "options": [
+          "Identify institutional order blocks formed prior to impulsive displacement moves, and evaluate mitigation zones with clear invalidation rules.",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 25 focuses on: Identify institutional order blocks formed prior to impulsive displacement moves, and evaluate mitigation zones with clear invalidation rules."
+      }
+    },
+    {
+      "id": "d6",
+      "level": "intermediate",
+      "levelTitle": "Intermediate: Analysis and Strategy",
+      "lessonNum": 8,
+      "globalNum": 26,
+      "stageNum": 3,
+      "stageTitle": "Market Structure & Smart Money Concepts",
+      "isDraft": true,
+      "title": "Fair Value Gaps & Liquidity Pools",
+      "summary": "Map three-candle Fair Value Gaps (FVG) and external/internal liquidity pools where resting stop orders and institutional limit orders concentrate.",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Fair Value Gaps & Liquidity Pools.",
+        "[Draft Placeholder] Apply Fair Value Gaps & Liquidity Pools within Stage 03 (Market Structure & Smart Money Concepts).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 26: Fair Value Gaps & Liquidity Pools) is part of Stage 03 — Market Structure & Smart Money Concepts in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: Buy-side and sell-side liquidity (BSL/SSL), three-candle inefficiency (FVG) mechanics, 50% equilibrium, and sweep-to-rebalance sequences.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Fair Value Gaps & Liquidity Pools</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 26 (Fair Value Gaps & Liquidity Pools)?",
+        "options": [
+          "Map three-candle Fair Value Gaps (FVG) and external/internal liquidity pools where resting stop orders and institutional limit orders concentrate.",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 26 focuses on: Map three-candle Fair Value Gaps (FVG) and external/internal liquidity pools where resting stop orders and institutional limit orders concentrate."
       }
     },
     {
       "id": "i9",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 9,
-      "globalNum": 21,
+      "lessonNum": 1,
+      "globalNum": 27,
       "title": "Risk-to-Reward Ratio",
       "summary": "Master mathematical expectancy. Learn why a favorable risk-to-reward ratio allows you to be profitable even with a 40% win rate.",
       "objectives": [
@@ -586,14 +852,18 @@
         ],
         "correct": 2,
         "explanation": "At 1:2 R:R, winning 1 out of 3 trades (33.3%) breaks even: 1 win * $20 = $20, 2 losses * $10 = $20. Any win rate above 33.3% produces net profit."
-      }
+      },
+      "legacyLessonNum": 21,
+      "isDraft": false,
+      "stageNum": 4,
+      "stageTitle": "Trading Strategies & Risk Architecture"
     },
     {
       "id": "i10",
       "level": "intermediate",
       "levelTitle": "Intermediate: Analysis and Strategy",
-      "lessonNum": 10,
-      "globalNum": 22,
+      "lessonNum": 2,
+      "globalNum": 28,
       "title": "Trading Plans and Journals",
       "summary": "Build a written rulebook: entry checklists, invalidation criteria, trade logging, and weekly performance reviews.",
       "objectives": [
@@ -614,14 +884,18 @@
         ],
         "correct": 1,
         "explanation": "A trade journal transforms subjective opinions into objective data, exposing whether losses are due to random market variance or undisciplined rule-breaking."
-      }
+      },
+      "legacyLessonNum": 22,
+      "isDraft": false,
+      "stageNum": 4,
+      "stageTitle": "Trading Strategies & Risk Architecture"
     },
     {
       "id": "a1",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 1,
-      "globalNum": 23,
+      "lessonNum": 3,
+      "globalNum": 29,
       "title": "Position Sizing",
       "summary": "Master fixed fractional position sizing formulas. Never choose an arbitrary lot size again.",
       "objectives": [
@@ -642,14 +916,18 @@
         ],
         "correct": 1,
         "explanation": "20 pips on 0.01 micro-lot = 20 * $0.10 = $2.00. That matches your exact 1% ($2.00) risk allowance."
-      }
+      },
+      "legacyLessonNum": 23,
+      "isDraft": false,
+      "stageNum": 4,
+      "stageTitle": "Trading Strategies & Risk Architecture"
     },
     {
       "id": "a2",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 2,
-      "globalNum": 24,
+      "lessonNum": 4,
+      "globalNum": 30,
       "title": "Advanced Risk Management",
       "summary": "Manage currency correlation, portfolio heat, daily loss limits, and automated circuit breakers.",
       "objectives": [
@@ -670,14 +948,18 @@
         ],
         "correct": 0,
         "explanation": "EUR/USD and GBP/USD have high positive correlation. Going long on both effectively doubles your directional risk on the US Dollar."
-      }
+      },
+      "legacyLessonNum": 24,
+      "isDraft": false,
+      "stageNum": 4,
+      "stageTitle": "Trading Strategies & Risk Architecture"
     },
     {
       "id": "a3",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 3,
-      "globalNum": 25,
+      "lessonNum": 5,
+      "globalNum": 31,
       "title": "Drawdown and Capital Preservation",
       "summary": "Understand the non-linear physics of asymmetric drawdown and why capital preservation is mathematically mandatory.",
       "objectives": [
@@ -698,14 +980,80 @@
         ],
         "correct": 2,
         "explanation": "If a $100 account drops to $50 (50% loss), you must generate $50 on your remaining $50 to break even, which is an exact +100% gain."
+      },
+      "legacyLessonNum": 25,
+      "isDraft": false,
+      "stageNum": 4,
+      "stageTitle": "Trading Strategies & Risk Architecture"
+    },
+    {
+      "id": "d7",
+      "level": "advanced",
+      "levelTitle": "Advanced: Risk and Execution",
+      "lessonNum": 6,
+      "globalNum": 32,
+      "stageNum": 4,
+      "stageTitle": "Trading Strategies & Risk Architecture",
+      "isDraft": true,
+      "title": "Trend Pullback & Session Breakout Models",
+      "summary": "Document the complete rulebook, market conditions, entry triggers, and failure modes for the Trend Pullback (Model 01) and Session Breakout (Model 02) methodologies.",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Trend Pullback & Session Breakout Models.",
+        "[Draft Placeholder] Apply Trend Pullback & Session Breakout Models within Stage 04 (Trading Strategies & Risk Architecture).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 32: Trend Pullback & Session Breakout Models) is part of Stage 04 — Trading Strategies & Risk Architecture in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: Model 01 (Trend Pullback) conditions and invalidation; Model 02 (Session Breakout) Asian range definition, London/NY open timing, and false-breakout filters.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Trend Pullback & Session Breakout Models</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 32 (Trend Pullback & Session Breakout Models)?",
+        "options": [
+          "Document the complete rulebook, market conditions, entry triggers, and failure modes for the Trend Pullback (Model 01) and Session Breakout (Model 02) methodologies.",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 32 focuses on: Document the complete rulebook, market conditions, entry triggers, and failure modes for the Trend Pullback (Model 01) and Session Breakout (Model 02) methodologies."
+      }
+    },
+    {
+      "id": "d8",
+      "level": "advanced",
+      "levelTitle": "Advanced: Risk and Execution",
+      "lessonNum": 7,
+      "globalNum": 33,
+      "stageNum": 4,
+      "stageTitle": "Trading Strategies & Risk Architecture",
+      "isDraft": true,
+      "title": "Liquidity Sweep & Mean Reversion Models",
+      "summary": "Document the complete rulebook, market conditions, entry triggers, and failure modes for the Liquidity Sweep (Model 03) and Mean Reversion (Model 04) methodologies.",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Liquidity Sweep & Mean Reversion Models.",
+        "[Draft Placeholder] Apply Liquidity Sweep & Mean Reversion Models within Stage 04 (Trading Strategies & Risk Architecture).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 33: Liquidity Sweep & Mean Reversion Models) is part of Stage 04 — Trading Strategies & Risk Architecture in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: Model 03 (Liquidity Sweep) stop-run + Market Structure Shift sequence; Model 04 (Mean Reversion) Bollinger Band / ATR statistical stretch and trend-runaway risk.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Liquidity Sweep & Mean Reversion Models</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 33 (Liquidity Sweep & Mean Reversion Models)?",
+        "options": [
+          "Document the complete rulebook, market conditions, entry triggers, and failure modes for the Liquidity Sweep (Model 03) and Mean Reversion (Model 04) methodologies.",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 33 focuses on: Document the complete rulebook, market conditions, entry triggers, and failure modes for the Liquidity Sweep (Model 03) and Mean Reversion (Model 04) methodologies."
       }
     },
     {
       "id": "a4",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 4,
-      "globalNum": 26,
+      "lessonNum": 1,
+      "globalNum": 34,
       "title": "Trading Psychology",
       "summary": "Overcome cognitive biases: revenge trading, loss aversion, FOMO, and the illusion of control.",
       "objectives": [
@@ -726,14 +1074,18 @@
         ],
         "correct": 1,
         "explanation": "Loss aversion causes traders to avoid realizing paper losses, leading them to widen stops or hold losing trades while prematurely taking tiny profits on winning trades."
-      }
+      },
+      "legacyLessonNum": 26,
+      "isDraft": false,
+      "stageNum": 5,
+      "stageTitle": "Psychology & System Evaluation"
     },
     {
       "id": "a5",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 5,
-      "globalNum": 27,
+      "lessonNum": 2,
+      "globalNum": 35,
       "title": "Strategy Backtesting",
       "summary": "Validate trading edges using rigorous historical backtesting, walk-forward testing, and overfitting prevention.",
       "objectives": [
@@ -754,14 +1106,18 @@
         ],
         "correct": 1,
         "explanation": "Transaction friction (spreads and commissions) is unavoidable in live trading; failing to model it creates wildly unrealistic expectations."
-      }
+      },
+      "legacyLessonNum": 27,
+      "isDraft": false,
+      "stageNum": 5,
+      "stageTitle": "Psychology & System Evaluation"
     },
     {
       "id": "a6",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 6,
-      "globalNum": 28,
+      "lessonNum": 3,
+      "globalNum": 36,
       "title": "Advanced Market Structure",
       "summary": "Master Fair Value Gaps (FVG), order blocks, internal versus external liquidity, and institutional order flow.",
       "objectives": [
@@ -782,14 +1138,18 @@
         ],
         "correct": 1,
         "explanation": "An FVG represents price inefficiency caused by one-sided institutional buying or selling, leaving a price pocket that the market frequently revisits to rebalance."
-      }
+      },
+      "legacyLessonNum": 28,
+      "isDraft": false,
+      "stageNum": 5,
+      "stageTitle": "Psychology & System Evaluation"
     },
     {
       "id": "a7",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 7,
-      "globalNum": 29,
+      "lessonNum": 4,
+      "globalNum": 37,
       "title": "XAUUSD Trading Mechanics",
       "summary": "Master spot gold volatility, tick sizes, London physical fixing auctions, real interest rate correlations, and DXY dynamics.",
       "objectives": [
@@ -810,14 +1170,18 @@
         ],
         "correct": 1,
         "explanation": "On a 0.01 micro-lot of gold (1 oz), a $1.00 move equals $1.00 USD. A $5.00 price move equals exactly $5.00 profit."
-      }
+      },
+      "legacyLessonNum": 29,
+      "isDraft": false,
+      "stageNum": 5,
+      "stageTitle": "Psychology & System Evaluation"
     },
     {
       "id": "a8",
       "level": "advanced",
       "levelTitle": "Advanced: Risk and Execution",
-      "lessonNum": 8,
-      "globalNum": 30,
+      "lessonNum": 5,
+      "globalNum": 38,
       "title": "Trading System Evaluation",
       "summary": "Evaluate quantitative trading models using Sharpe Ratio, Profit Factor, Max Drawdown, and return stability.",
       "objectives": [
@@ -838,6 +1202,72 @@
         ],
         "correct": 1,
         "explanation": "Profit Factor = Gross Profits / Gross Losses = $6,000 / $2,500 = 2.40. A Profit Factor of 2.40 indicates high positive expectancy."
+      },
+      "legacyLessonNum": 30,
+      "isDraft": false,
+      "stageNum": 5,
+      "stageTitle": "Psychology & System Evaluation"
+    },
+    {
+      "id": "d9",
+      "level": "advanced",
+      "levelTitle": "Advanced: Risk and Execution",
+      "lessonNum": 6,
+      "globalNum": 39,
+      "stageNum": 5,
+      "stageTitle": "Psychology & System Evaluation",
+      "isDraft": true,
+      "title": "Cognitive Biases & Pre-Trade Checklists",
+      "summary": "Build mechanical pre-trade checklists to neutralize recency bias, loss aversion, overconfidence, and impulsive revenge trading.",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Cognitive Biases & Pre-Trade Checklists.",
+        "[Draft Placeholder] Apply Cognitive Biases & Pre-Trade Checklists within Stage 05 (Psychology & System Evaluation).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 39: Cognitive Biases & Pre-Trade Checklists) is part of Stage 05 — Psychology & System Evaluation in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: Recency bias, sunk-cost fallacy, tilt detection protocols, mandatory cooling-off rules after consecutive losses, and pre-flight execution checklists.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Cognitive Biases & Pre-Trade Checklists</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 39 (Cognitive Biases & Pre-Trade Checklists)?",
+        "options": [
+          "Build mechanical pre-trade checklists to neutralize recency bias, loss aversion, overconfidence, and impulsive revenge trading.",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 39 focuses on: Build mechanical pre-trade checklists to neutralize recency bias, loss aversion, overconfidence, and impulsive revenge trading."
+      }
+    },
+    {
+      "id": "d10",
+      "level": "advanced",
+      "levelTitle": "Advanced: Risk and Execution",
+      "lessonNum": 7,
+      "globalNum": 40,
+      "stageNum": 5,
+      "stageTitle": "Psychology & System Evaluation",
+      "isDraft": true,
+      "title": "Post-Trade Auditing & Long-Term Expectancy Review",
+      "summary": "Conduct structured weekly and monthly trade audits, separate execution errors from normal variance, and evaluate system health over 50+ trade samples.",
+      "objectives": [
+        "[Draft Placeholder] Define the core concepts and mechanics of Post-Trade Auditing & Long-Term Expectancy Review.",
+        "[Draft Placeholder] Apply Post-Trade Auditing & Long-Term Expectancy Review within Stage 05 (Psychology & System Evaluation).",
+        "[Draft Placeholder] Identify transaction costs, invalidation rules, and risk boundaries before live application."
+      ],
+      "content": "[DRAFT PLACEHOLDER — AWAITING FINAL LESSON COPY]\n\nThis unit (Lesson 40: Post-Trade Auditing & Long-Term Expectancy Review) is part of Stage 05 — Psychology & System Evaluation in the 40-lesson Velarion Markets curriculum.\n\nPlanned topic coverage: Process vs. outcome grading matrix, R-multiple distribution tracking, maximum adverse/favorable excursion, and regime adaptation.\n\nFinal instructor-reviewed lesson text, worked formulas, and market examples will be published here once supplied.",
+      "example": "<strong>Draft Placeholder Notice:</strong> Worked XAUUSD and major currency pair examples for <em>Post-Trade Auditing & Long-Term Expectancy Review</em> are reserved for final editorial sign-off.",
+      "diagram": "",
+      "quiz": {
+        "question": "[Draft Check] What is the primary learning focus of Lesson 40 (Post-Trade Auditing & Long-Term Expectancy Review)?",
+        "options": [
+          "Conduct structured weekly and monthly trade audits, separate execution errors from normal variance, and evaluate system health over 50+ trade samples.",
+          "Executing trades without calculating transaction costs or risk limits.",
+          "Relying on unverified social media signals instead of structured rules.",
+          "Depositing capital before completing foundational education."
+        ],
+        "correct": 0,
+        "explanation": "Lesson 40 focuses on: Conduct structured weekly and monthly trade audits, separate execution errors from normal variance, and evaluate system health over 50+ trade samples."
       }
     }
   ],
@@ -965,6 +1395,69 @@
     {
       "term": "XAUUSD",
       "def": "The financial ticker symbol for Spot Gold quoted in US Dollars (1 Standard Lot = 100 Troy Ounces)."
+    },
+    {
+      "term": "Confluence",
+      "category": "Technical Analysis",
+      "definition": "An area on a price chart where two or more independent analytical factors (such as a horizontal support level, Fibonacci retracement, and moving average) align at the same price zone.",
+      "example": "Waiting for a pullback into a 61.8% Fibonacci level that also aligns with a prior structural swing high.",
+      "relatedLessonId": "lesson-16"
+    },
+    {
+      "term": "Moving Average",
+      "category": "Technical Analysis",
+      "definition": "A trend-following calculation that smooths out price data by creating a constantly updated average price over a specific number of periods (such as 20, 50, or 200 candles).",
+      "example": "Price remaining consistently above the 50-period EMA during an established London session uptrend.",
+      "relatedLessonId": "lesson-21"
+    },
+    {
+      "term": "Trend",
+      "category": "Market Structure",
+      "definition": "The sustained directional movement of price over time, defined structurally by a sequence of Higher Highs and Higher Lows (uptrend) or Lower Highs and Lower Lows (downtrend).",
+      "example": "XAUUSD printing three consecutive Higher Highs and Higher Lows on the 4-hour chart.",
+      "relatedLessonId": "lesson-19"
+    },
+    {
+      "term": "Market Structure",
+      "category": "Market Structure",
+      "definition": "The sequence of swing highs, swing lows, consolidations, and structural breaks that reveals whether a market is trending bullishly, trending bearishly, or ranging.",
+      "example": "A decisive candle close above a prior swing high confirming a Break of Structure (BOS).",
+      "relatedLessonId": "lesson-19"
+    },
+    {
+      "term": "Session",
+      "category": "Market Mechanics",
+      "definition": "One of the major global banking windows — Sydney, Tokyo (Asian), London (European), and New York (North American) — each with distinct volume and volatility characteristics.",
+      "example": "Peak XAUUSD volume occurring during the London and New York session overlap (12:00 to 16:00 UTC).",
+      "relatedLessonId": "lesson-24"
+    },
+    {
+      "term": "Volatility",
+      "category": "Risk & Statistics",
+      "definition": "The rate and magnitude of price fluctuations over a given period, often measured in pips or via the Average True Range (ATR).",
+      "example": "Volatility expanding sharply from a 30-pip Asian range to a 180-pip move at the New York open.",
+      "relatedLessonId": "lesson-21"
+    },
+    {
+      "term": "Breakout",
+      "category": "Execution",
+      "definition": "When price moves decisively outside a defined support/resistance boundary or consolidation range accompanied by expanding volume.",
+      "example": "A 15-minute candle closing cleanly above the Asian session high at the 07:00 UTC London open.",
+      "relatedLessonId": "lesson-16"
+    },
+    {
+      "term": "Smart Money Concepts (SMC)",
+      "category": "Market Structure",
+      "definition": "An analytical framework that studies how institutional participants (banks, funds, liquidity providers) interact with resting order flow, focusing on liquidity sweeps, order blocks, and Fair Value Gaps.",
+      "example": "Identifying a Sell-Side Liquidity sweep below equal lows followed by a bullish Market Structure Shift.",
+      "relatedLessonId": "lesson-25"
+    },
+    {
+      "term": "Bollinger Bands",
+      "category": "Technical Analysis",
+      "definition": "A statistical chart overlay consisting of a 20-period simple moving average and two outer bands plotted at plus and minus two standard deviations from the mean.",
+      "example": "Price touching the upper 2-standard-deviation band during a range-bound market session.",
+      "relatedLessonId": "lesson-21"
     }
   ]
 }

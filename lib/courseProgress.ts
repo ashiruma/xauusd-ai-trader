@@ -1,6 +1,8 @@
 export const COURSE_PROGRESS_STORAGE_KEY = 'velarion_completed_lessons';
 export const COURSE_PROGRESS_CHANGED_EVENT = 'velarion:course-progress-changed';
-export const COURSE_LESSON_COUNT = 30;
+export const SAVED_STAGES_STORAGE_KEY = 'velarion_saved_stages';
+export const SAVED_STAGES_CHANGED_EVENT = 'velarion:saved-stages-changed';
+export const COURSE_LESSON_COUNT = 40;
 
 function toLessonNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isInteger(value)) return value;
@@ -40,6 +42,32 @@ export function saveCourseProgress(completed: readonly number[], lessonCount = C
     try {
       localStorage.setItem(COURSE_PROGRESS_STORAGE_KEY, JSON.stringify(normalized));
       window.dispatchEvent(new CustomEvent(COURSE_PROGRESS_CHANGED_EVENT, { detail: normalized }));
+    } catch {
+      // ignore
+    }
+  }
+  return normalized;
+}
+
+export function parseSavedStages(raw: string | null): number[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return [...new Set(parsed.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 5))].sort((a, b) => a - b);
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export function saveBookmarkedStages(stages: readonly number[]): number[] {
+  const normalized = [...new Set(stages.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 5))].sort((a, b) => a - b);
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(SAVED_STAGES_STORAGE_KEY, JSON.stringify(normalized));
+      window.dispatchEvent(new CustomEvent(SAVED_STAGES_CHANGED_EVENT, { detail: normalized }));
     } catch {
       // ignore
     }

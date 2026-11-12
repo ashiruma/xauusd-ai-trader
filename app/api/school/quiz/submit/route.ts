@@ -46,7 +46,7 @@ export async function POST(request: Request) {
       try {
         const parsed = JSON.parse(existingCookie);
         if (Array.isArray(parsed)) {
-          completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 30);
+          completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 40);
         }
       } catch {
         // ignore

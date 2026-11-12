@@ -145,61 +145,37 @@ export default function Navbar() {
   return (
     <>
       <header
-        className={`header-wrapper ${isTerminalPage ? 'header-terminal' : ''} header-home`}
+        className={`header-wrapper rd-navbar ${isTerminalPage ? 'header-terminal' : ''}`}
         role="banner"
-        style={{
-          backgroundColor: 'var(--bg-base)',
-          borderBottom: '1px solid var(--border-default)',
-          color: 'var(--text-primary)',
-        }}
       >
         <div className="header-container" style={isTerminalPage ? { maxWidth: '1720px' } : undefined}>
           {/* Brand Identity on the Left */}
           <Link
             href="/"
             className="brand-group"
-            aria-label="Velarion Homepage"
-            style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }}
+            aria-label="Velarion Markets Homepage"
           >
-            <picture>
-              {theme === 'dark' ? (
-                <>
-                  <source srcSet="/velarion_brand_dark.webp" type="image/webp" />
-                  <img
-                    src="/velarion_brand_dark.png"
-                    alt="VELARION"
-                    width={140}
-                    height={36}
-                    style={{ height: isTerminalPage ? '30px' : '32px', width: 'auto', display: 'block' }}
-                    fetchPriority="high"
-                  />
-                </>
-              ) : (
-                <>
-                  <source srcSet="/velarion_brand_navy.webp" type="image/webp" />
-                  <img
-                    src="/velarion_brand_navy.png"
-                    alt="VELARION"
-                    width={140}
-                    height={36}
-                    style={{ height: isTerminalPage ? '30px' : '32px', width: 'auto', display: 'block' }}
-                    fetchPriority="high"
-                  />
-                </>
-              )}
-            </picture>
+            <span className="rd-brand-mark" aria-hidden="true">
+              <img
+                src="/velarion_emblem_dark.png"
+                alt=""
+                width={18}
+                height={18}
+              />
+            </span>
+            <span className="rd-brand-name">Velarion Markets</span>
             {isTerminalPage && (
               <span
                 style={{
-                  fontSize: '11.5px',
-                  fontWeight: 600,
+                  fontSize: '10.5px',
+                  fontWeight: 700,
                   fontFamily: 'var(--font-sans)',
-                  color: 'var(--accent-gold)',
-                  background: 'var(--accent-gold-subtle)',
-                  border: '1px solid var(--border-accent)',
-                  padding: '2px 8px',
-                  borderRadius: '5px',
-                  lineHeight: 1.3,
+                  color: 'var(--rd-gold-text)',
+                  background: 'var(--rd-gold-subtle)',
+                  border: '1px solid rgba(212, 160, 60, 0.4)',
+                  padding: '2px 7px',
+                  borderRadius: '4px',
+                  lineHeight: 1.2,
                 }}
               >
                 Terminal
@@ -207,10 +183,13 @@ export default function Navbar() {
             )}
           </Link>
 
-          {/* Desktop Navigation */}
+          {/* Desktop Navigation - Slim Centred Links */}
           <nav className="nav-desktop" aria-label="Main Navigation">
             {navLinks.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive =
+                item.href === '/'
+                  ? pathname === '/'
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
@@ -229,34 +208,19 @@ export default function Navbar() {
             {/* Eye-Comfort Light / Dark Mode Toggle */}
             <button
               onClick={toggleTheme}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                height: '34px',
-                padding: '0 12px',
-                fontSize: '12.5px',
-                fontWeight: 500,
-                fontFamily: 'var(--font-sans)',
-                cursor: 'pointer',
-                borderRadius: '6px',
-                backgroundColor: 'var(--bg-surface-2)',
-                color: 'var(--text-secondary)',
-                border: '1px solid var(--border-default)',
-                transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
-              }}
+              className="rd-nav-btn-ghost"
               title="Toggle Light / Dark Theme"
               aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               type="button"
+              style={{ gap: '5px', padding: '0 10px' }}
             >
               {theme === 'dark' ? (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <circle cx="12" cy="12" r="5" />
                   <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
                 </svg>
               ) : (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
                 </svg>
               )}
@@ -269,44 +233,23 @@ export default function Navbar() {
 
                 {mt5Info.isLinked ? (
                   <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      height: '34px',
-                      padding: '0 11px',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-default)',
-                      background: 'var(--bg-surface-1)',
-                      fontSize: '12px',
-                      color: 'var(--text-secondary)',
-                      fontWeight: 500,
-                      whiteSpace: 'nowrap',
-                    }}
+                    className="rd-nav-btn-ghost"
+                    style={{ cursor: 'default', gap: '5px' }}
                     title="Linked JustMarkets MT5 Account"
                   >
-                    <span style={{ color: 'var(--text-muted)' }}>MT5</span>
-                    <span style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    <span style={{ color: 'var(--rd-text-muted)' }}>MT5</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                       {mt5Info.display}
                     </span>
                   </span>
                 ) : (
                   <Link
                     href="/accounts"
+                    className="rd-nav-btn-ghost"
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      height: '34px',
-                      fontSize: '12px',
-                      fontFamily: 'var(--font-sans)',
-                      color: 'var(--accent-gold, #D6B46A)',
-                      padding: '0 11px',
-                      borderRadius: '6px',
-                      border: '1px solid rgba(214, 180, 106, 0.35)',
-                      background: 'rgba(214, 180, 106, 0.08)',
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                      whiteSpace: 'nowrap',
+                      color: 'var(--rd-gold-text)',
+                      borderColor: 'rgba(212, 160, 60, 0.45)',
+                      background: 'var(--rd-gold-subtle)',
                     }}
                     title="Click to link your JustMarkets MT5 Account"
                   >
@@ -314,108 +257,33 @@ export default function Navbar() {
                   </Link>
                 )}
 
-                <Link
-                  href="/overview"
-                  className="btn btn-secondary"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    height: '34px',
-                    padding: '0 12px',
-                    fontSize: '12.5px',
-                    fontWeight: 600,
-                    borderRadius: '6px',
-                    background: 'var(--bg-surface-2)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--border-default)',
-                    textDecoration: 'none',
-                  }}
-                >
+                <Link href="/overview" className="rd-nav-btn-ghost">
                   Dashboard
                 </Link>
 
                 {!isTerminalPage && (
-                  <Link
-                    href="/terminal"
-                    className="btn btn-secondary"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      height: '34px',
-                      padding: '0 14px',
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                      borderRadius: '6px',
-                      background: 'var(--text-primary)',
-                      color: 'var(--bg-base)',
-                      border: 'none',
-                    }}
-                  >
+                  <Link href="/terminal" className="rd-nav-btn-gold">
                     Open Terminal &rarr;
                   </Link>
                 )}
 
                 <button
                   onClick={handleLogout}
-                  className="btn btn-ghost"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    height: '34px',
-                    padding: '0 12px',
-                    fontSize: '12.5px',
-                    fontWeight: 500,
-                    fontFamily: 'var(--font-sans)',
-                    color: 'var(--text-secondary)',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                    background: 'transparent',
-                    transition: 'background-color 150ms ease, color 150ms ease',
-                  }}
+                  className="rd-nav-btn-ghost"
                   aria-label="Logout from MT5 Session"
+                  type="button"
                 >
                   Logout
                 </button>
               </div>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Link
-                  href="/login"
-                  className="btn btn-ghost"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    height: '34px',
-                    padding: '0 14px',
-                    fontSize: '12.5px',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '6px',
-                    textDecoration: 'none',
-                    fontWeight: 600,
-                    background: 'var(--bg-card)',
-                  }}
-                >
+                <Link href="/login" className="rd-nav-btn-ghost">
                   Login
                 </Link>
                 <Link
                   href="/academy"
-                  className="btn btn-primary"
-                  style={{
-                    height: '34px',
-                    padding: '0 16px',
-                    fontSize: '12.5px',
-                    backgroundColor: 'var(--accent-gold)',
-                    color: '#07130F',
-                    borderRadius: '6px',
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    border: 'none',
-                  }}
+                  className="rd-nav-btn-gold"
                   aria-label="Start Learning Free on Forex Academy"
                 >
                   Start Learning Free
@@ -550,7 +418,7 @@ export default function Navbar() {
                         style={{
                           fontFamily: 'monospace',
                           fontSize: '12px',
-                          color: 'var(--accent-gold, #C5A059)',
+                          color: 'var(--accent-gold, #D4AD58)',
                         }}
                       >
                         MT5: {mt5Info.display}
@@ -562,7 +430,7 @@ export default function Navbar() {
                         style={{
                           fontFamily: 'monospace',
                           fontSize: '12px',
-                          color: 'var(--accent-gold, #C5A059)',
+                          color: 'var(--accent-gold, #D4AD58)',
                           textDecoration: 'none',
                         }}
                       >

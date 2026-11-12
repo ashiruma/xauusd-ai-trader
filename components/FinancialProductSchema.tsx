@@ -1,19 +1,21 @@
 import React from 'react';
+import { CURRICULUM_TOTAL_LESSONS, DOCUMENTED_MODELS_COUNT } from '@/lib/site-data';
 
 export default function FinancialProductSchema() {
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'Velarion',
-    url: process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion-one.vercel.app',
+    name: 'Velarion Markets',
+    url: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke',
     applicationCategory: 'FinanceApplication',
     operatingSystem: 'Web',
-    description: 'Independent trading education and affiliate platform. Quantitative SMC education, real-time algorithmic execution blotter, and broker connectivity. Velarion may receive compensation under the applicable JustMarkets partner agreement.',
+    description:
+      'Independent Forex education and trading development platform providing a structured 40-lesson curriculum across 5 stages, 4 documented analytical methodologies, and market analysis tools. Non-custodial platform with disclosed JustMarkets affiliate partnership (Code: tohstb0d83).',
     featureList: [
-      'Comprehensive 30-lesson SMC curriculum and algorithmic execution',
-      'Rule-based XAUUSD strategy research',
-      'Broker account linking and automated trading are unavailable',
-      'Trading risk and affiliate relationship disclosures',
+      `Comprehensive ${CURRICULUM_TOTAL_LESSONS}-lesson Forex Academy across 5 progressive stages`,
+      `${DOCUMENTED_MODELS_COUNT} documented analytical strategy models (Trend Pullback, Session Breakout, Liquidity Sweep, Mean Reversion)`,
+      'Interactive charting workspace and AI-assisted market research',
+      'Transparent risk and affiliate relationship disclosures',
     ],
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />;

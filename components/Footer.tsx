@@ -7,7 +7,6 @@ import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
 export default function Footer() {
   const pathname = usePathname();
-  // Do not render on member-only portal dashboards
   const isMemberApp =
     pathname.startsWith('/overview') ||
     pathname.startsWith('/accounts') ||
@@ -19,160 +18,149 @@ export default function Footer() {
   if (isMemberApp) return null;
 
   const partnerLink = DEFAULT_PARTNER_CONFIG.primaryLink;
+  const partnerCode = DEFAULT_PARTNER_CONFIG.primaryCode;
 
   return (
-    <footer
-      className="footer"
-      style={{
-        background: 'var(--bg-surface-1)',
-        borderTop: '1px solid var(--border-default)',
-        padding: '56px 24px 40px',
-        marginTop: 'auto',
-      }}
-    >
-      <div className="footer-container" style={{ maxWidth: '1240px', margin: '0 auto' }}>
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '36px',
-          marginBottom: '44px'
-        }}>
+    <footer className="footer rd-footer" role="contentinfo">
+      <div className="rd-container">
+        <div className="rd-footer-top">
           {/* Brand Column */}
           <div>
-            <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', marginBottom: '14px', textDecoration: 'none' }}>
-              <picture>
-                <source srcSet="/velarion_emblem_dark.webp" type="image/webp" />
+            <Link href="/" className="rd-footer-brand-row">
+              <span className="rd-brand-mark" aria-hidden="true">
                 <img
                   src="/velarion_emblem_dark.png"
-                  alt="Velarion Emblem"
-                  width={34}
-                  height={34}
-                  style={{ width: '34px', height: '34px', objectFit: 'contain', marginRight: '10px' }}
+                  alt=""
+                  width={18}
+                  height={18}
                 />
-              </picture>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '0.8px' }}>
-                  VELARION MARKETS
-                </span>
-                <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.5px' }}>
-                  FOREX EDUCATION &amp; TRADING DEVELOPMENT
-                </span>
-              </div>
+              </span>
+              <span>
+                <span className="rd-footer-brand-title">Velarion Markets</span>
+                <span className="rd-footer-brand-sub">Forex Education &amp; Trading Development</span>
+              </span>
             </Link>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.65, maxWidth: '340px' }}>
+
+            <p className="rd-footer-desc">
               A structured Forex education and trading development platform helping individuals understand financial markets, develop analytical skills, and approach trading with discipline.
             </p>
-            <div style={{ marginTop: '16px' }}>
-              <span className="status-badge status-neutral" style={{ fontSize: '10.5px' }}>
-                FUNDS REMAIN WITH REGULATED BROKER &bull; NON-CUSTODIAL
-              </span>
-            </div>
-          </div>
 
-          {/* Forex Academy Column */}
-          <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
-              Forex Academy
+            <div>
+              <div className="rd-footer-custody-badge">
+                <span className="rd-footer-custody-dot" aria-hidden="true" />
+                <span>Funds remain with regulated broker &bull; Non-custodial</span>
+              </div>
             </div>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
-              <li>
-                <Link href="/academy" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>30-Lesson Curriculum</Link>
-              </li>
-              <li>
-                <Link href="/academy/lesson-1" style={{ color: 'var(--text-secondary)' }}>01. Forex Fundamentals</Link>
-              </li>
-              <li>
-                <Link href="/academy/lesson-8" style={{ color: 'var(--text-secondary)' }}>02. Technical Analysis</Link>
-              </li>
-              <li>
-                <Link href="/academy/lesson-15" style={{ color: 'var(--text-secondary)' }}>03. Smart Money Concepts</Link>
-              </li>
-              <li>
-                <Link href="/academy/lesson-21" style={{ color: 'var(--text-secondary)' }}>04. Trading Strategies</Link>
-              </li>
-              <li>
-                <Link href="/academy/lesson-26" style={{ color: 'var(--text-secondary)' }}>05. Risk &amp; Psychology</Link>
-              </li>
-            </ul>
-          </div>
 
-          {/* Platform & Methodology */}
-          <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
-              Platform &amp; Tools
-            </div>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
-              <li>
-                <Link href="/strategies" style={{ color: 'var(--text-secondary)' }}>Trading Strategies</Link>
-              </li>
-              <li>
-                <Link href="/terminal" style={{ color: 'var(--text-secondary)' }}>Trading Technology</Link>
-              </li>
-              <li>
-                <Link href="/how-it-works" style={{ color: 'var(--text-secondary)' }}>How Velarion Works</Link>
-              </li>
-              <li>
-                <Link href="/about" style={{ color: 'var(--text-secondary)' }}>About Velarion</Link>
-              </li>
-              <li>
-                <Link href="/risk-and-performance" style={{ color: 'var(--text-secondary)' }}>Risk &amp; Performance Audit</Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Legal & Compliance Disclosures */}
-          <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '14px' }}>
-              Transparency &amp; Legal
-            </div>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
-              <li>
-                <Link href="/legal/terms" style={{ color: 'var(--text-secondary)' }}>Terms of Service</Link>
-              </li>
-              <li>
-                <Link href="/legal/privacy" style={{ color: 'var(--text-secondary)' }}>Privacy Policy</Link>
-              </li>
-              <li>
-                <Link href="/legal/risk-disclosure" style={{ color: 'var(--text-secondary)' }}>Risk Disclosure</Link>
-              </li>
-              <li>
-                <Link href="/legal/ib-disclosure" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Affiliate Disclosure</Link>
-              </li>
-              <li>
-                <Link href="/legal/complaints" style={{ color: 'var(--text-secondary)' }}>Support &amp; Inquiries</Link>
-              </li>
-            </ul>
-            <div style={{ marginTop: '16px' }}>
+            <div>
               <a
                 href={partnerLink}
                 target="_blank"
                 rel="noopener noreferrer sponsored"
-                className="btn btn-secondary"
-                style={{ fontSize: '11.5px', padding: '6px 12px', display: 'inline-block' }}
+                className="rd-footer-partner-btn"
               >
-                Broker Partner Details &rarr;
+                <span>Broker Partner Details</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
               </a>
             </div>
           </div>
+
+          {/* Column 1: Forex Academy */}
+          <div>
+            <h3 className="rd-footer-col-title">Forex Academy</h3>
+            <ul className="rd-footer-links">
+              <li>
+                <Link href="/academy">40-Lesson Curriculum</Link>
+              </li>
+              <li>
+                <Link href="/academy/syllabus">Syllabus at a Glance</Link>
+              </li>
+              <li>
+                <Link href="/academy/glossary">Trading Glossary</Link>
+              </li>
+              <li>
+                <Link href="/academy/lesson-1">01. Forex Fundamentals</Link>
+              </li>
+              <li>
+                <Link href="/academy/lesson-10">02. Technical Analysis</Link>
+              </li>
+              <li>
+                <Link href="/academy/lesson-19">03. Smart Money Concepts</Link>
+              </li>
+              <li>
+                <Link href="/academy/lesson-27">04. Trading Strategies</Link>
+              </li>
+              <li>
+                <Link href="/academy/lesson-34">05. Risk &amp; Psychology</Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Column 2: Platform & Tools */}
+          <div>
+            <h3 className="rd-footer-col-title">Platform &amp; Tools</h3>
+            <ul className="rd-footer-links">
+              <li>
+                <Link href="/strategies">Trading Strategies</Link>
+              </li>
+              <li>
+                <Link href="/terminal">Trading Technology</Link>
+              </li>
+              <li>
+                <Link href="/how-it-works">How Velarion Works</Link>
+              </li>
+              <li>
+                <Link href="/about">About Velarion</Link>
+              </li>
+              <li>
+                <Link href="/risk-and-performance">Risk &amp; Performance Audit</Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Column 3: Transparency & Legal */}
+          <div>
+            <h3 className="rd-footer-col-title">Transparency &amp; Legal</h3>
+            <ul className="rd-footer-links">
+              <li>
+                <Link href="/legal/terms">Terms of Service</Link>
+              </li>
+              <li>
+                <Link href="/legal/privacy">Privacy Policy</Link>
+              </li>
+              <li>
+                <Link href="/legal/risk-disclosure">Risk Disclosure</Link>
+              </li>
+              <li>
+                <Link href="/legal/ib-disclosure">Affiliate Disclosure</Link>
+              </li>
+              <li>
+                <Link href="/legal/complaints">Support &amp; Inquiries</Link>
+              </li>
+            </ul>
+          </div>
         </div>
 
-        {/* Streamlined Regulatory & Affiliate Transparency */}
-        <div style={{
-          borderTop: '1px solid var(--border-default)',
-          paddingTop: '18px',
-          fontSize: '11px',
-          color: 'var(--text-muted)',
-          lineHeight: 1.55
-        }}>
-          <p style={{ marginBottom: '8px' }}>
+        {/* Two-column Risk Warning + Broker Disclosure */}
+        <div className="rd-footer-disclosures">
+          <p style={{ margin: 0 }}>
             <strong>Risk Warning:</strong> Leveraged Forex and CFD trading carries high risk of capital loss. Educational materials and analytical tools are provided strictly for training purposes and do not constitute financial advice.
           </p>
-          <p style={{ marginBottom: '12px' }}>
-            <strong>Broker Disclosure:</strong> Velarion is an independent educational platform, not a broker or financial custodian. We maintain an affiliate referral relationship with JustMarkets (Partner Code: <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>) and may receive compensation from qualifying account activity. All broker accounts, deposits, and orders are managed directly by JustMarkets.
+          <p style={{ margin: 0 }}>
+            <strong>Broker Disclosure:</strong> Velarion is an independent educational platform, not a broker or financial custodian. We maintain an affiliate referral relationship with JustMarkets (Partner Code: <code className="mono-nums" style={{ color: 'var(--rd-gold)', fontWeight: 700 }}>{partnerCode}</code>) and may receive compensation from qualifying account activity. All broker accounts, deposits, and orders are managed directly by JustMarkets.
           </p>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '11px' }}>
-            <span>&copy; {new Date().getFullYear()} Velarion Markets. All rights reserved.</span>
-            <span className="mono-nums">Affiliate Code: {DEFAULT_PARTNER_CONFIG.primaryCode}</span>
+        </div>
+
+        {/* Bottom Copyright & Links */}
+        <div className="rd-footer-bottom">
+          <span>&copy; {new Date().getFullYear()} Velarion Markets. All rights reserved.</span>
+          <div className="rd-footer-bottom-links">
+            <Link href="/legal/risk-disclosure">Risk Disclosure</Link>
+            <Link href="/legal/ib-disclosure">Affiliate Disclosure</Link>
+            <span className="mono-nums">Affiliate Code: {partnerCode}</span>
           </div>
         </div>
       </div>

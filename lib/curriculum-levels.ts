@@ -17,82 +17,82 @@ export const CURRICULUM_LEVELS: Record<string, LevelDefinition> = {
   foundation: {
     key: 'foundation',
     title: 'Foundation Risk & Execution Track',
-    badgeKicker: 'LEVEL 1 CERTIFIED / FOUNDATION TIER',
-    certificateTitle: 'Foundation Risk & Execution Certification',
-    lessonRange: [1, 5],
-    totalLessons: 5,
-    capstoneLesson: 5,
-    description: 'You have mastered currency structure, bid/ask spread costs, contract sizing, margin calls, and affirmative demo-first automation governance.',
+    badgeKicker: 'STAGE 1 CERTIFIED / FOUNDATION TIER',
+    certificateTitle: 'Foundation Currency Mechanics & Cost Certification',
+    lessonRange: [1, 9],
+    totalLessons: 9,
+    capstoneLesson: 9,
+    description: 'You have mastered currency structure, bid/ask spread costs, contract sizing, broker regulation models, and overnight holding cost calculations.',
     verifiedSkills: [
       'Currency Mechanics & Spread Cost Asymmetry',
-      'Cent vs Standard Contract Specification Calculations',
-      'Leverage Multipliers & Margin Stop-Out Dynamics',
-      'Algorithmic Risk Governance & Affirmative Automation Consent'
+      'Standard, Mini & Micro Contract Specification Calculations',
+      'Broker Regulation & Execution Model Evaluation',
+      'All-In Transaction Cost (Spread, Commission & Overnight Swap)'
     ],
-    nextActionText: 'Activate Live Trading Floor →',
-    nextActionHref: '/overview',
-    depositPrompt: true,
+    nextActionText: 'Advance to Stage 02 (Lesson 10) ->',
+    nextActionHref: '/academy/lesson-10',
+    depositPrompt: false,
   },
   beginner: {
     key: 'beginner',
-    title: 'Beginner Quantitative Foundations',
-    badgeKicker: 'LEVEL 2 CERTIFIED / BEGINNER FOLIO',
-    certificateTitle: 'Quantitative Market Mechanics Certification',
-    lessonRange: [1, 12],
-    totalLessons: 12,
-    capstoneLesson: 12,
-    description: 'You have successfully completed all 12 Beginner units, proving proficiency in technical indicators, session liquidity profiles, and order placement discipline.',
+    title: 'Technical Analysis & Execution Foundations',
+    badgeKicker: 'STAGE 2 CERTIFIED / TECHNICAL FOLIO',
+    certificateTitle: 'Technical Analysis & Execution Certification',
+    lessonRange: [1, 18],
+    totalLessons: 18,
+    capstoneLesson: 18,
+    description: 'You have completed Stages 01 and 02, proving proficiency in margin mechanics, MT5 order types, candlestick anatomy, and support/resistance structure.',
     verifiedSkills: [
-      'Multi-Session Liquidity Clocks (London & New York Overlap)',
-      'Trend Continuation & Fibonacci Confluence Zones',
-      'Order Types, Slippage Mitigation & Stop Placement',
-      'Volatility Sizing (ATR) & Execution Asymmetry'
+      'Leverage Multipliers & Margin Collateral Mechanics',
+      'Order Types, Slippage Mitigation & Stop-Loss Placement',
+      'Candlestick Anatomy & Horizontal Support/Resistance',
+      'Objective Trendlines, Channels & Timeframe Alignment'
     ],
-    nextActionText: 'Advance to Intermediate Tier (Lesson 13) →',
-    nextActionHref: '/academy/lesson-13',
+    nextActionText: 'Advance to Stage 03 (Lesson 19) ->',
+    nextActionHref: '/academy/lesson-19',
   },
   intermediate: {
     key: 'intermediate',
-    title: 'Intermediate Technical & Risk Architecture',
-    badgeKicker: 'LEVEL 3 CERTIFIED / INTERMEDIATE TIER',
-    certificateTitle: 'Institutional Order Flow & Risk Certification',
-    lessonRange: [13, 22],
-    totalLessons: 10,
-    capstoneLesson: 22,
-    description: 'You have conquered intermediate algorithmic concepts including Fair Value Gaps, Smart Money sweeps, and portfolio variance protection.',
+    title: 'Market Structure & Risk Architecture',
+    badgeKicker: 'STAGE 4 CERTIFIED / INTERMEDIATE TIER',
+    certificateTitle: 'Institutional Structure & Risk Architecture Certification',
+    lessonRange: [19, 33],
+    totalLessons: 15,
+    capstoneLesson: 33,
+    description: 'You have mastered Market Structure, Smart Money Concepts, and the four documented analytical methodologies alongside mathematical risk governors.',
     verifiedSkills: [
-      'Institutional Liquidity Sweeps & FVG Invalidation',
-      'Order Block Identification & Breaker Blocks',
-      'Statistical Win/Loss Expectancy Modeling',
-      'Maximum Drawdown Control & Position Scaling Governors'
+      'Institutional Liquidity Sweeps, Order Blocks & Fair Value Gaps',
+      'Multi-Session Liquidity Clocks (London & New York Overlap)',
+      'Fixed Fractional Position Sizing & Drawdown Preservation',
+      'Four Documented Analytical Models & Failure Mode Analysis'
     ],
-    nextActionText: 'Advance to Advanced Tier (Lesson 23) →',
-    nextActionHref: '/academy/lesson-23',
+    nextActionText: 'Advance to Stage 05 (Lesson 34) ->',
+    nextActionHref: '/academy/lesson-34',
   },
   advanced: {
     key: 'advanced',
-    title: 'Advanced Institutional Strategies & Quantitative Mastery',
-    badgeKicker: 'LEVEL 4 CERTIFIED / MASTER TIER',
-    certificateTitle: 'Master Quantitative Trader Certification',
-    lessonRange: [23, 30],
-    totalLessons: 8,
-    capstoneLesson: 30,
-    description: 'You have achieved complete mastery across all 30 syllabus units. You are accredited in multi-agent fusion, macro catalysts, and algorithmic risk engineering.',
+    title: 'Psychology, System Evaluation & Complete Curriculum',
+    badgeKicker: 'STAGE 5 CERTIFIED / COMPLETE CURRICULUM',
+    certificateTitle: 'Velarion 40-Lesson Curriculum Completion Certificate',
+    lessonRange: [34, 40],
+    totalLessons: 7,
+    capstoneLesson: 40,
+    description: 'You have completed all 40 syllabus lessons across five stages, covering market mechanics, technical structure, analytical strategies, risk math, and system evaluation.',
     verifiedSkills: [
-      'Autonomous Multi-Agent Confluence Protocols',
-      'High-Impact Macro Event Execution Filtering',
-      'Monte Carlo Backtest Verification & Out-of-Sample Testing',
-      'Capital Preservation Governors & Prop Firm Discipline'
+      'Cognitive Bias Mitigation & Pre-Trade Execution Checklists',
+      'Historical Backtesting & Out-of-Sample Validation',
+      'XAUUSD Spot Gold Microstructure & Macro Drivers',
+      'Statistical Expectancy & Post-Trade Auditing'
     ],
-    nextActionText: 'Launch Autonomous Live Trading Desk →',
-    nextActionHref: '/overview',
+    nextActionText: 'Review Full Syllabus ->',
+    nextActionHref: '/academy/syllabus',
   },
 };
 
 export function getLevelForLesson(lessonNum: number): LevelDefinition {
-  if (lessonNum <= 5) return CURRICULUM_LEVELS.foundation;
-  if (lessonNum <= 12) return CURRICULUM_LEVELS.beginner;
-  if (lessonNum <= 22) return CURRICULUM_LEVELS.intermediate;
+  if (lessonNum <= 9) return CURRICULUM_LEVELS.foundation;
+  if (lessonNum <= 18) return CURRICULUM_LEVELS.beginner;
+  if (lessonNum <= 33) return CURRICULUM_LEVELS.intermediate;
   return CURRICULUM_LEVELS.advanced;
 }
 
@@ -103,24 +103,23 @@ export function evaluateLevelCompletion(
   const completedSet = new Set(completedLessons);
   completedSet.add(newlyPassedLesson);
 
-  // Check from highest level to lowest or specific capstone lesson
-  if (newlyPassedLesson === 30) {
-    const all30 = Array.from({ length: 30 }, (_, i) => i + 1).every((n) => completedSet.has(n));
-    if (all30) return CURRICULUM_LEVELS.advanced;
+  if (newlyPassedLesson === 40) {
+    const all40 = Array.from({ length: 40 }, (_, i) => i + 1).every((n) => completedSet.has(n));
+    if (all40) return CURRICULUM_LEVELS.advanced;
   }
 
-  if (newlyPassedLesson === 22) {
-    const allInt = Array.from({ length: 10 }, (_, i) => i + 13).every((n) => completedSet.has(n));
+  if (newlyPassedLesson === 33) {
+    const allInt = Array.from({ length: 15 }, (_, i) => i + 19).every((n) => completedSet.has(n));
     if (allInt) return CURRICULUM_LEVELS.intermediate;
   }
 
-  if (newlyPassedLesson === 12) {
-    const allBeg = Array.from({ length: 12 }, (_, i) => i + 1).every((n) => completedSet.has(n));
+  if (newlyPassedLesson === 18) {
+    const allBeg = Array.from({ length: 18 }, (_, i) => i + 1).every((n) => completedSet.has(n));
     if (allBeg) return CURRICULUM_LEVELS.beginner;
   }
 
-  if (newlyPassedLesson === 5) {
-    const allFound = [1, 2, 3, 4, 5].every((n) => completedSet.has(n));
+  if (newlyPassedLesson === 9) {
+    const allFound = Array.from({ length: 9 }, (_, i) => i + 1).every((n) => completedSet.has(n));
     if (allFound) return CURRICULUM_LEVELS.foundation;
   }
 
