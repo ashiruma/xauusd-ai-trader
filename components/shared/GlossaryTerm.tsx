@@ -12,7 +12,7 @@ export default function GlossaryTerm({ termKey, children }: GlossaryTermProps) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const tooltipId = useId();
-  const definition =
+  const entry =
     INLINE_GLOSSARY_DEFINITIONS[termKey.toLowerCase()] ||
     INLINE_GLOSSARY_DEFINITIONS[termKey];
 
@@ -36,9 +36,12 @@ export default function GlossaryTerm({ termKey, children }: GlossaryTermProps) {
     };
   }, [open]);
 
-  if (!definition) {
+  if (!entry) {
     return <>{children}</>;
   }
+
+  const label = typeof entry === 'string' ? termKey : entry.term;
+  const definitionText = typeof entry === 'string' ? entry : entry.definition;
 
   return (
     <span
@@ -60,8 +63,8 @@ export default function GlossaryTerm({ termKey, children }: GlossaryTermProps) {
       </button>
       {open && (
         <span id={tooltipId} role="tooltip" className="rd-glossary-popover">
-          <strong>{termKey}</strong>
-          <span>{definition}</span>
+          <strong>{label}</strong>
+          <span>{definitionText}</span>
         </span>
       )}
     </span>

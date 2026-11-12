@@ -47,7 +47,7 @@ export const KNOWLEDGE_TOPICS = [
 
 1. Step 1: Register with JustMarkets using the official Velarion partner referral link (partner code: tohstb0d83). This establishes your broker account and subsidizes full platform access so you pay no platform subscription fees.
 2. Step 2: Open your trading account and fund the initial deposit directly with JustMarkets. We recommend the $10 Standard Cent account for new traders (1 lot = 1 oz gold) or the Pro account ($200) for institutional spreads.
-3. Step 3: Complete the Velarion Forex School sequentially. You must pass all 30 lessons and 6 essential risk checkpoints (leverage, margin, spread costs, loss asymmetry, stop loss sizing, and automation consent) to graduate.
+3. Step 3: Complete the Velarion Forex School sequentially. You must pass all 40 lessons and 6 essential risk checkpoints (leverage, margin, spread costs, loss asymmetry, stop loss sizing, and automation consent) to graduate.
 4. Step 4: Securely link your trading account using least-privilege investor (read-only) credentials. Velarion never asks for or accepts master trading passwords; funds cannot be withdrawn or traded arbitrarily by external software.
 5. Step 5: Separately and explicitly opt into automated trading. For this release, automation is restricted to verified DEMO trading using Candidate Strategy v2 rules, equipped with instant Pause and Emergency Stop controls.
 
@@ -166,7 +166,7 @@ Because only read-only access is established, neither Velarion nor any third par
       'What are the 6 essential checkpoints?',
       'How to get started?'
     ],
-    generateAnswer: () => `The Velarion Forex School contains 30 sequential lessons structured across 6 core pillars:
+    generateAnswer: () => `The Velarion Forex School contains 40 sequential lessons structured across 5 progressive stages and 6 core risk checkpoints:
 
 1. Structure and Checkpoints:
 - Checkpoint 1: Leverage and Notional Exposure (calculating contract size and true exposure).

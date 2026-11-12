@@ -256,12 +256,12 @@ export default function LessonVoicePlayer({
     <div
       className={`velarion-audio-desk ${className}`}
       style={{
-        background: 'linear-gradient(135deg, rgba(11, 15, 25, 0.96) 0%, rgba(15, 23, 42, 0.98) 100%)',
-        border: isPlaying ? '1px solid rgba(212, 175, 55, 0.55)' : '1px solid rgba(212, 175, 55, 0.22)',
+        background: 'linear-gradient(145deg, #062F25 0%, #0A3B2E 100%)',
+        border: isPlaying ? '1px solid #D4AD58' : '1px solid rgba(212, 173, 88, 0.35)',
         borderRadius: '10px',
         padding: '18px 22px',
         margin: '22px 0 30px',
-        boxShadow: isPlaying ? '0 6px 26px rgba(212, 175, 55, 0.12)' : '0 4px 18px rgba(0, 0, 0, 0.35)',
+        boxShadow: isPlaying ? '0 8px 30px rgba(212, 173, 88, 0.15)' : '0 4px 20px rgba(6, 47, 37, 0.25)',
         transition: 'all 0.25s ease',
       }}
     >
@@ -272,10 +272,10 @@ export default function LessonVoicePlayer({
           width: 14px;
           height: 14px;
           border-radius: 50%;
-          background: #D4AF37;
+          background: #D4AD58;
           cursor: pointer;
-          border: 2px solid #0B0F19;
-          box-shadow: 0 0 6px rgba(212, 175, 55, 0.6);
+          border: 2px solid #062F25;
+          box-shadow: 0 0 8px rgba(212, 173, 88, 0.4);
           transition: transform 0.1s ease;
         }
         .velarion-audio-range::-webkit-slider-thumb:hover {
@@ -285,25 +285,23 @@ export default function LessonVoicePlayer({
           width: 14px;
           height: 14px;
           border-radius: 50%;
-          background: #D4AF37;
+          background: #D4AD58;
           cursor: pointer;
-          border: 2px solid #0B0F19;
-          box-shadow: 0 0 6px rgba(212, 175, 55, 0.6);
+          border: 2px solid #062F25;
+          box-shadow: 0 0 8px rgba(212, 173, 88, 0.4);
         }
       `}</style>
 
-      {/* Header Bar with Velarion System Branding */}
+      {/* Header Bar with Velarion Forex Academy Branding */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <img
             src="/velarion_emblem_dark.png"
-            alt="Velarion"
-            style={{ width: '20px', height: '20px', objectFit: 'contain' }}
+            alt="Velarion Forex Academy"
+            style={{ width: '22px', height: '22px', objectFit: 'contain' }}
           />
-          <span style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.8px', color: 'var(--text-primary)' }}>
-            VELARION ACADEMY
-          </span>
-          <span style={{ height: '14px', width: '1px', background: 'rgba(212, 175, 55, 0.3)' }} />
+          <span style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.1em', color: '#FFFDF7', fontFamily: 'var(--font-sans, sans-serif)' }}>VELARION FOREX ACADEMY</span>
+          <span style={{ height: '14px', width: '1px', background: 'rgba(212, 173, 88, 0.35)' }} />
           <span
             style={{
               display: 'inline-flex',
@@ -312,7 +310,7 @@ export default function LessonVoicePlayer({
               fontFamily: 'var(--font-mono, monospace)',
               fontSize: '10.5px',
               fontWeight: 700,
-              color: 'var(--accent-gold, #D4AF37)',
+              color: '#D4AD58',
               letterSpacing: '0.7px',
               textTransform: 'uppercase',
             }}
@@ -322,8 +320,8 @@ export default function LessonVoicePlayer({
                 width: '6px',
                 height: '6px',
                 borderRadius: '50%',
-                backgroundColor: isPlaying ? 'var(--accent-gold, #D4AF37)' : 'rgba(148, 163, 184, 0.45)',
-                boxShadow: isPlaying ? '0 0 8px var(--accent-gold, #D4AF37)' : 'none',
+                backgroundColor: isPlaying ? '#D4AD58' : 'rgba(255, 253, 247, 0.35)',
+                boxShadow: isPlaying ? '0 0 8px rgba(212, 173, 88, 0.6)' : 'none',
               }}
             />
             {lessonNumberDisplay ? `AUDIO BRIEF \u2022 LESSON ${lessonNumberDisplay}` : 'AUDIO BRIEF'}
@@ -332,16 +330,16 @@ export default function LessonVoicePlayer({
 
         {/* Speed Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <span style={{ fontSize: '11px', color: 'var(--text-muted, #64748B)', marginRight: '3px' }}>Speed:</span>
+          <span style={{ fontSize: '11px', color: 'rgba(255, 253, 247, 0.65)', marginRight: '3px', fontFamily: 'var(--font-sans, sans-serif)' }}>Speed:</span>
           {speedOptions.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => handleRateChange(s)}
               style={{
-                background: playbackRate === s ? 'var(--accent-gold, #D4AF37)' : 'rgba(30, 41, 59, 0.75)',
-                color: playbackRate === s ? '#0B0F19' : 'var(--text-secondary, #94A3B8)',
-                border: '1px solid rgba(212, 175, 55, 0.25)',
+                background: playbackRate === s ? '#D4AD58' : 'rgba(255, 253, 247, 0.06)',
+                color: playbackRate === s ? '#062F25' : 'rgba(255, 253, 247, 0.85)',
+                border: playbackRate === s ? '1px solid #D4AD58' : '1px solid rgba(212, 173, 88, 0.25)',
                 borderRadius: '4px',
                 padding: '3px 8px',
                 fontSize: '11px',
@@ -363,7 +361,7 @@ export default function LessonVoicePlayer({
             style={{
               fontSize: '11.5px',
               fontFamily: 'var(--font-mono, monospace)',
-              color: 'var(--text-secondary, #94A3B8)',
+              color: 'rgba(255, 253, 247, 0.72)',
               minWidth: '40px',
             }}
           >
@@ -384,7 +382,7 @@ export default function LessonVoicePlayer({
                 height: '5px',
                 WebkitAppearance: 'none',
                 appearance: 'none',
-                background: `linear-gradient(to right, var(--accent-gold, #D4AF37) ${progressPercent}%, rgba(51, 65, 85, 0.55) ${progressPercent}%)`,
+                background: `linear-gradient(to right, #D4AD58 ${progressPercent}%, rgba(255, 253, 247, 0.15) ${progressPercent}%)`,
                 borderRadius: '3px',
                 outline: 'none',
                 cursor: 'pointer',
@@ -396,7 +394,7 @@ export default function LessonVoicePlayer({
             style={{
               fontSize: '11.5px',
               fontFamily: 'var(--font-mono, monospace)',
-              color: 'var(--text-muted, #64748B)',
+              color: 'rgba(255, 253, 247, 0.5)',
               minWidth: '40px',
               textAlign: 'right',
             }}
@@ -418,13 +416,13 @@ export default function LessonVoicePlayer({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
-              backgroundColor: 'var(--accent-gold, #D4AF37)',
-              color: '#0B0F19',
+              backgroundColor: '#D4AD58',
+              color: '#062F25',
               border: 'none',
-              borderRadius: '5px',
+              borderRadius: '6px',
               padding: '8px 18px',
               fontSize: '12.5px',
-              fontWeight: 800,
+              fontWeight: 700,
               cursor: isLoading ? 'wait' : 'pointer',
               boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3)',
               transition: 'all 0.15s ease',
@@ -466,9 +464,9 @@ export default function LessonVoicePlayer({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              backgroundColor: 'rgba(30, 41, 59, 0.7)',
-              color: 'var(--text-secondary, #94A3B8)',
-              border: '1px solid rgba(212, 175, 55, 0.2)',
+              backgroundColor: 'rgba(255, 255, 255, 0.06)',
+              color: 'rgba(253, 252, 248, 0.85)',
+              border: '1px solid rgba(197, 160, 89, 0.25)',
               borderRadius: '5px',
               padding: '7px 11px',
               fontSize: '11px',
@@ -492,9 +490,9 @@ export default function LessonVoicePlayer({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              backgroundColor: 'rgba(30, 41, 59, 0.7)',
-              color: 'var(--text-secondary, #94A3B8)',
-              border: '1px solid rgba(212, 175, 55, 0.2)',
+              backgroundColor: 'rgba(255, 255, 255, 0.06)',
+              color: 'rgba(253, 252, 248, 0.85)',
+              border: '1px solid rgba(197, 160, 89, 0.25)',
               borderRadius: '5px',
               padding: '7px 11px',
               fontSize: '11px',
@@ -519,7 +517,7 @@ export default function LessonVoicePlayer({
             style={{
               background: 'none',
               border: 'none',
-              color: isMuted ? '#EF4444' : 'var(--text-muted, #94A3B8)',
+              color: isMuted ? 'var(--accent-red, #dc2626)' : 'rgba(253, 252, 248, 0.75)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',

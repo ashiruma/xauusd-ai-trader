@@ -6,110 +6,159 @@ export const DOCUMENTED_MODELS_COUNT = 4;
 
 export interface CurriculumStageData {
   id: number;
+  stageNum: number;
   stageLabel: string;
+  stageCode: string;
   shortFooterLabel: string;
   title: string;
   rangeText: string;
+  rangeLabel: string;
   countText: string;
   lessonStart: number;
   lessonEnd: number;
+  startLesson: number;
+  endLesson: number;
   lessonCount: number;
   understanding: string;
+  whatYouWillUnderstand: string;
   keyTopics: string;
   expectedOutcome: string;
   firstLessonHref: string;
+  href: string;
 }
+
+export type StageInfo = CurriculumStageData;
 
 export const CURRICULUM_STAGES: CurriculumStageData[] = [
   {
     id: 1,
+    stageNum: 1,
     stageLabel: 'STAGE 01',
+    stageCode: 'STAGE 01',
     shortFooterLabel: '01. Forex Fundamentals',
     title: 'Forex Fundamentals',
     rangeText: 'LESSONS 1 TO 9',
+    rangeLabel: 'LESSONS 1 TO 9',
     countText: '9 LESSONS',
     lessonStart: 1,
     lessonEnd: 9,
+    startLesson: 1,
+    endLesson: 9,
     lessonCount: 9,
     understanding:
+      'Build an unshakeable foundation in currency mechanics, who you trade through, quote reading, spreads, pips, contract sizing and the real cost of holding a position.',
+    whatYouWillUnderstand:
       'Build an unshakeable foundation in currency mechanics, who you trade through, quote reading, spreads, pips, contract sizing and the real cost of holding a position.',
     keyTopics:
       'What is Forex, Market Participants, Currency Pairs, Quotes, Bid/Ask & Spread, Pips, Lot Sizes, Broker Types & Regulation, Swaps, Commission & Holding Costs.',
     expectedOutcome:
       'Calculate exact pip values, compute total transaction cost including commission and overnight swap, and judge whether a broker is properly regulated.',
     firstLessonHref: '/academy/lesson-1',
+    href: '/academy/lesson-1',
   },
   {
     id: 2,
+    stageNum: 2,
     stageLabel: 'STAGE 02',
+    stageCode: 'STAGE 02',
     shortFooterLabel: '02. Technical Analysis',
     title: 'Technical Analysis & Execution',
     rangeText: 'LESSONS 10 TO 18',
+    rangeLabel: 'LESSONS 10 TO 18',
     countText: '9 LESSONS',
     lessonStart: 10,
     lessonEnd: 18,
+    startLesson: 10,
+    endLesson: 18,
     lessonCount: 9,
     understanding:
+      'Learn order execution, MT5 navigation, leverage and margin mechanics, candlestick patterns, and core support and resistance frameworks.',
+    whatYouWillUnderstand:
       'Learn order execution, MT5 navigation, leverage and margin mechanics, candlestick patterns, and core support and resistance frameworks.',
     keyTopics:
       'Leverage & Margin, Order Types, MetaTrader 5 Setup, Stop-Loss & Take-Profit, Demo Trading, Candlesticks, Support & Resistance, Trendlines & Channels, Chart Timeframes & Execution.',
     expectedOutcome:
       'Operate trading terminals confidently, place pending orders, calculate margin requirements, and read price charts.',
     firstLessonHref: '/academy/lesson-10',
+    href: '/academy/lesson-10',
   },
   {
     id: 3,
+    stageNum: 3,
     stageLabel: 'STAGE 03',
+    stageCode: 'STAGE 03',
     shortFooterLabel: '03. Smart Money Concepts',
     title: 'Market Structure & Smart Money Concepts',
     rangeText: 'LESSONS 19 TO 26',
+    rangeLabel: 'LESSONS 19 TO 26',
     countText: '8 LESSONS',
     lessonStart: 19,
     lessonEnd: 26,
+    startLesson: 19,
+    endLesson: 26,
     lessonCount: 8,
     understanding:
+      'Decode institutional footprints, liquidity sweeps, multi-timeframe trends, order blocks, fair value gaps, and macroeconomic session clocks.',
+    whatYouWillUnderstand:
       'Decode institutional footprints, liquidity sweeps, multi-timeframe trends, order blocks, fair value gaps, and macroeconomic session clocks.',
     keyTopics:
       'Market Structure & Trends, Multiple Timeframes, Technical Indicators, Fundamental Drivers, Economic Calendars, Session Liquidity, Order Blocks & Displacement, Fair Value Gaps & Liquidity Pools.',
     expectedOutcome:
       'Identify swing highs/lows, map institutional order flow, and align trades with London and New York session volumes.',
     firstLessonHref: '/academy/lesson-19',
+    href: '/academy/lesson-19',
   },
   {
     id: 4,
+    stageNum: 4,
     stageLabel: 'STAGE 04',
+    stageCode: 'STAGE 04',
     shortFooterLabel: '04. Trading Strategies',
     title: 'Trading Strategies & Risk Architecture',
     rangeText: 'LESSONS 27 TO 33',
+    rangeLabel: 'LESSONS 27 TO 33',
     countText: '7 LESSONS',
     lessonStart: 27,
     lessonEnd: 33,
+    startLesson: 27,
+    endLesson: 33,
     lessonCount: 7,
     understanding:
+      'Master the mathematics of risk: asymmetrical risk-to-reward, position sizing, drawdown control, documented analytical frameworks, and trade journaling.',
+    whatYouWillUnderstand:
       'Master the mathematics of risk: asymmetrical risk-to-reward, position sizing, drawdown control, documented analytical frameworks, and trade journaling.',
     keyTopics:
       'Risk-to-Reward Ratio, Trading Plans & Journals, Position Sizing Math, Advanced Risk Governors, Drawdown Preservation, Trend Pullback & Session Breakout Models, Liquidity Sweep & Mean Reversion Models.',
     expectedOutcome:
       'Calculate position sizing based on risk percentage, maintain trade logs, and protect capital from catastrophic drawdowns.',
     firstLessonHref: '/academy/lesson-27',
+    href: '/academy/lesson-27',
   },
   {
     id: 5,
+    stageNum: 5,
     stageLabel: 'STAGE 05',
+    stageCode: 'STAGE 05',
     shortFooterLabel: '05. Risk & Psychology',
     title: 'Psychology & System Evaluation',
     rangeText: 'LESSONS 34 TO 40',
+    rangeLabel: 'LESSONS 34 TO 40',
     countText: '7 LESSONS',
     lessonStart: 34,
     lessonEnd: 40,
+    startLesson: 34,
+    endLesson: 40,
     lessonCount: 7,
     understanding:
+      'Refine professional mindset, backtest rule-based edges, and evaluate spot gold mechanics, statistical expectancy, and personal trading systems.',
+    whatYouWillUnderstand:
       'Refine professional mindset, backtest rule-based edges, and evaluate spot gold mechanics, statistical expectancy, and personal trading systems.',
     keyTopics:
       'Trading Psychology, Strategy Backtesting, Advanced Market Structure, XAUUSD Mechanics, System Evaluation & Expectancy, Cognitive Biases & Pre-Trade Checklists, Post-Trade Auditing & Review.',
     expectedOutcome:
       'Eliminate emotional decision-making, evaluate backtest data mathematically, and construct robust personal trading systems.',
     firstLessonHref: '/academy/lesson-34',
+    href: '/academy/lesson-34',
   },
 ];
 
@@ -217,7 +266,9 @@ export interface DocumentedModel {
   title: string;
   description: string;
   conditions: string;
+  marketConditions: string;
   concepts: string;
+  coreConcepts: string;
   riskFactors: string;
   lessonHref: string;
 }
@@ -231,7 +282,9 @@ export const DOCUMENTED_MODELS: DocumentedModel[] = [
     description:
       'Identifies established higher-high/higher-low structures, waits for healthy pullbacks into key Fibonacci confluence zones or dynamic moving average support, and enters in the direction of the dominant trend.',
     conditions: 'Established trending markets with directional momentum',
+    marketConditions: 'Established trending markets with directional momentum',
     concepts: 'Market Structure, Trend Continuation, Confluence Zones, Dynamic Support.',
+    coreConcepts: 'Market Structure, Trend Continuation, Confluence Zones, Dynamic Support.',
     riskFactors: 'Trend exhaustion, unexpected reversal gaps, and choppy consolidation traps.',
     lessonHref: '/academy/lesson-19',
   },
@@ -243,7 +296,9 @@ export const DOCUMENTED_MODELS: DocumentedModel[] = [
     description:
       'Tracks narrow Asian session consolidation ranges and enters momentum expansions during London (07:00-10:00 UTC) and New York (12:00-15:00 UTC) session overlaps with strict stop-loss boundaries.',
     conditions: 'High-volume volatility expansions during London & New York opens',
+    marketConditions: 'High-volume volatility expansions during London & New York opens',
     concepts: 'Session Timing, Liquidity Killzones, Volume Expansion, Range Breakouts.',
+    coreConcepts: 'Session Timing, Liquidity Killzones, Volume Expansion, Range Breakouts.',
     riskFactors: 'False breakout wicks (stop sweeps) and sudden midday reversals.',
     lessonHref: '/academy/lesson-24',
   },
@@ -255,7 +310,9 @@ export const DOCUMENTED_MODELS: DocumentedModel[] = [
     description:
       'Monitors obvious retail support/resistance levels for institutional liquidity probes. Once stops are swept and price rapidly re-enters the previous range with displacement, enter toward internal targets.',
     conditions: 'Key structural swing highs/lows where stop orders cluster',
+    marketConditions: 'Key structural swing highs/lows where stop orders cluster',
     concepts: 'Smart Money Concepts (SMC), Buy-Side/Sell-Side Liquidity, Displacement, Order Flow.',
+    coreConcepts: 'Smart Money Concepts (SMC), Buy-Side/Sell-Side Liquidity, Displacement, Order Flow.',
     riskFactors: 'Runaway momentum continuing through liquidity pools without reversing.',
     lessonHref: '/academy/lesson-25',
   },
@@ -267,7 +324,9 @@ export const DOCUMENTED_MODELS: DocumentedModel[] = [
     description:
       'Identifies when price stretches significantly beyond its 20-period statistical baseline (2 standard deviations on Bollinger Bands / ATR multiples) and targets a controlled reversion back to fair value.',
     conditions: 'Overextended range-bound markets and statistical extremes',
+    marketConditions: 'Overextended range-bound markets and statistical extremes',
     concepts: 'Statistical Distribution, Standard Deviation, Fair Value, Range Trading.',
+    coreConcepts: 'Statistical Distribution, Standard Deviation, Fair Value, Range Trading.',
     riskFactors: 'Strong trend emergence that keeps price pegged to outer statistical bands.',
     lessonHref: '/academy/lesson-21',
   },

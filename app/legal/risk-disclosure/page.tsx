@@ -17,7 +17,7 @@ export default function RiskDisclosurePage() {
       </nav>
 
       <span className="section-eyebrow">Important Safety Notice</span>
-      <h1 style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '16px', letterSpacing: '-0.5px' }}>
+      <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '32px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '16px', letterSpacing: '-0.02em' }}>
         High-Risk Investment Disclosure
       </h1>
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '32px' }}>
@@ -87,7 +87,7 @@ export default function RiskDisclosurePage() {
             5. Education Does Not Guarantee Profitability
           </h2>
           <p>
-            Completing Velarion 30-lesson Forex School curriculum and passing comprehension checks demonstrates theoretical understanding of market mechanics and risk frameworks. Educational completion does not eliminate market risk, ensure trade profitability, or protect against psychological execution error.
+            Completing Velarion 40-lesson Forex Academy curriculum and passing comprehension checks demonstrates theoretical understanding of market mechanics and risk frameworks. Educational completion does not eliminate market risk, ensure trade profitability, or protect against psychological execution error.
           </p>
         </section>
       </div>

@@ -4,13 +4,16 @@ import Link from 'next/link';
 export interface HeroAction {
   label: string;
   href: string;
-  variant?: 'gold' | 'outline';
+  variant?: 'gold' | 'outline' | 'outline-light';
   showArrow?: boolean;
+  arrow?: boolean;
 }
 
 interface PageHeroProps {
-  eyebrowPrimary: string;
+  eyebrowPrimary?: string;
   eyebrowSecondary?: string;
+  eyebrowLeft?: string;
+  eyebrowRight?: string;
   title: React.ReactNode;
   description: string;
   actions?: HeroAction[];
@@ -20,21 +23,26 @@ interface PageHeroProps {
 export default function PageHero({
   eyebrowPrimary,
   eyebrowSecondary,
+  eyebrowLeft,
+  eyebrowRight,
   title,
   description,
   actions = [],
   id = 'page-hero-title',
 }: PageHeroProps) {
+  const primaryText = eyebrowPrimary ?? eyebrowLeft ?? '';
+  const secondaryText = eyebrowSecondary ?? eyebrowRight;
+
   return (
     <section className="rd-hero" aria-labelledby={id}>
       <div className="rd-container">
         <div className="rd-hero-eyebrow-bar">
           <div className="rd-hero-eyebrow-text">
-            <span>{eyebrowPrimary}</span>
-            {eyebrowSecondary && (
+            <span>{primaryText}</span>
+            {secondaryText && (
               <>
                 <span className="rd-hero-eyebrow-sep" aria-hidden="true">|</span>
-                <span className="rd-hero-eyebrow-sub">{eyebrowSecondary}</span>
+                <span className="rd-hero-eyebrow-sub">{secondaryText}</span>
               </>
             )}
           </div>
@@ -49,7 +57,8 @@ export default function PageHero({
         {actions.length > 0 && (
           <div className="rd-hero-actions">
             {actions.map((action) => {
-              const isGold = action.variant !== 'outline';
+              const isGold = action.variant === 'gold' || !action.variant;
+              const hasArrow = action.showArrow ?? action.arrow ?? isGold;
               return (
                 <Link
                   key={`${action.label}-${action.href}`}
@@ -57,7 +66,7 @@ export default function PageHero({
                   className={isGold ? 'rd-btn-gold' : 'rd-btn-outline-dark'}
                 >
                   <span>{action.label}</span>
-                  {(action.showArrow ?? isGold) && (
+                  {hasArrow && (
                     <svg
                       width="13"
                       height="13"

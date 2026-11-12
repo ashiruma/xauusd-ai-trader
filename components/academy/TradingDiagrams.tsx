@@ -7,17 +7,17 @@ import React from 'react';
 // ============================================================================
 export function SmcLiquiditySweepDiagram() {
   return (
-    <div style={{ width: '100%', background: '#090D16', border: '1px solid #1E293B', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
+    <div style={{ width: '100%', background: '#062F25', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#F59E0B', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.3)', padding: '2px 8px', borderRadius: '4px' }}>
             SMC BLUEPRINT
           </span>
-          <span style={{ fontSize: '13px', fontWeight: 700, color: '#F8FAFC' }}>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
             Liquidity Sweep &bull; Stop Hunt &bull; Market Structure Shift (MSS)
           </span>
         </div>
-        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: '#94A3B8' }}>
+        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'rgba(253, 252, 248, 0.7)' }}>
           XAUUSD 15M EXECUTION
         </span>
       </div>
@@ -25,14 +25,14 @@ export function SmcLiquiditySweepDiagram() {
       <div style={{ width: '100%', overflowX: 'auto' }}>
         <svg
           viewBox="0 0 860 380"
-          style={{ width: '100%', minWidth: '640px', height: 'auto', display: 'block', background: '#090D16' }}
+          style={{ width: '100%', minWidth: '640px', height: 'auto', display: 'block', background: '#062F25' }}
           role="img"
           aria-label="SMC Liquidity Sweep and Market Structure Shift Diagram"
         >
           <defs>
             {/* Grid Pattern */}
             <pattern id="grid-pattern-1" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E293B" strokeWidth="0.8" strokeDasharray="2,2" />
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(197, 160, 89, 0.25)" strokeWidth="0.8" strokeDasharray="2,2" />
             </pattern>
             {/* Sweep Zone Gradient */}
             <linearGradient id="sweep-gradient" x1="0" y1="0" x2="0" y2="1">
@@ -93,7 +93,7 @@ export function SmcLiquiditySweepDiagram() {
           {/* Annotation for Sweep Wick */}
           <circle cx="320" cy="45" r="4" fill="#F59E0B" />
           <line x1="330" y1="45" x2="440" y2="45" stroke="#F59E0B" strokeWidth="1" markerEnd="url(#arrow-gold)" />
-          <rect x="450" y="32" width="220" height="26" rx="4" fill="#1E293B" stroke="#F59E0B" strokeWidth="1" />
+          <rect x="450" y="32" width="220" height="26" rx="4" fill="rgba(197, 160, 89, 0.25)" stroke="#F59E0B" strokeWidth="1" />
           <text x="460" y="49" fill="#FDE68A" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="700">
             SWEEP WICK &bull; STOPS TRIGGERED
           </text>
@@ -107,8 +107,8 @@ export function SmcLiquiditySweepDiagram() {
           <rect x="392" y="240" width="16" height="60" fill="#F43F5E" rx="1" />
 
           {/* Previous Higher Low Support Line (MSS Level) */}
-          <line x1="160" y1="215" x2="480" y2="215" stroke="#94A3B8" strokeWidth="1" strokeDasharray="4,4" />
-          <text x="170" y="235" fill="#94A3B8" fontSize="10" fontFamily="var(--font-mono, monospace)">
+          <line x1="160" y1="215" x2="480" y2="215" stroke="rgba(253, 252, 248, 0.7)" strokeWidth="1" strokeDasharray="4,4" />
+          <text x="170" y="235" fill="rgba(253, 252, 248, 0.7)" fontSize="10" fontFamily="var(--font-mono, monospace)">
             RECENT HIGHER LOW &bull; 2,639.80
           </text>
 
@@ -133,7 +133,7 @@ export function SmcLiquiditySweepDiagram() {
           <text x="570" y="180" fill="#F43F5E" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="800">
             &larr; LIMIT SHORT ENTRY @ 2,644.00
           </text>
-          <text x="570" y="196" fill="#94A3B8" fontSize="10" fontFamily="var(--font-mono, monospace)">
+          <text x="570" y="196" fill="rgba(253, 252, 248, 0.7)" fontSize="10" fontFamily="var(--font-mono, monospace)">
             Stop-Loss: 2,649.50 (+55 pips above sweep)
           </text>
 
@@ -152,7 +152,7 @@ export function SmcLiquiditySweepDiagram() {
         </svg>
       </div>
 
-      <div style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: '#94A3B8', borderTop: '1px solid #1E293B', paddingTop: '10px' }}>
+      <div style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: 'rgba(253, 252, 248, 0.7)', borderTop: '1px solid rgba(197, 160, 89, 0.25)', paddingTop: '10px' }}>
         <div><strong style={{ color: '#FDE68A' }}>Step 1:</strong> Equal Highs induce retail breakout buyers and store sell stops.</div>
         <div><strong style={{ color: '#FDE68A' }}>Step 2:</strong> Sweep wick fills market sell liquidity.</div>
         <div><strong style={{ color: '#FDE68A' }}>Step 3:</strong> MSS displacement validates directional order flow.</div>
@@ -166,17 +166,17 @@ export function SmcLiquiditySweepDiagram() {
 // ============================================================================
 export function FvgOrderBlockDiagram() {
   return (
-    <div style={{ width: '100%', background: '#090D16', border: '1px solid #1E293B', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
+    <div style={{ width: '100%', background: '#062F25', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#10B981', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '2px 8px', borderRadius: '4px' }}>
             IMBALANCE ANATOMY
           </span>
-          <span style={{ fontSize: '13px', fontWeight: 700, color: '#F8FAFC' }}>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
             3-Candle Fair Value Gap (FVG) &bull; Bullish Order Block (OB)
           </span>
         </div>
-        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: '#94A3B8' }}>
+        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'rgba(253, 252, 248, 0.7)' }}>
           XAUUSD 5M / 15M
         </span>
       </div>
@@ -184,13 +184,13 @@ export function FvgOrderBlockDiagram() {
       <div style={{ width: '100%', overflowX: 'auto' }}>
         <svg
           viewBox="0 0 860 380"
-          style={{ width: '100%', minWidth: '640px', height: 'auto', display: 'block', background: '#090D16' }}
+          style={{ width: '100%', minWidth: '640px', height: 'auto', display: 'block', background: '#062F25' }}
           role="img"
           aria-label="Fair Value Gap and Order Block Retest Diagram"
         >
           <defs>
             <pattern id="grid-pattern-2" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E293B" strokeWidth="0.8" strokeDasharray="2,2" />
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(197, 160, 89, 0.25)" strokeWidth="0.8" strokeDasharray="2,2" />
             </pattern>
             <linearGradient id="fvg-zone-gradient" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.3" />
@@ -267,15 +267,15 @@ export function FvgOrderBlockDiagram() {
           {/* Candle 5: Wicks precisely into FVG (The Institutional Entry Point) */}
           <line x1="430" y1="110" x2="430" y2="175" stroke="#10B981" strokeWidth="1.8" />
           <rect x="422" y="115" width="16" height="40" fill="#10B981" rx="1" />
-          <circle cx="430" cy="175" r="5" fill="#10B981" stroke="#F8FAFC" strokeWidth="1.5" />
+          <circle cx="430" cy="175" r="5" fill="#10B981" stroke="#FFFDF7" strokeWidth="1.5" />
 
           {/* Entry Callout */}
           <line x1="430" y1="175" x2="520" y2="210" stroke="#10B981" strokeWidth="1" />
-          <rect x="525" y="195" width="240" height="48" rx="4" fill="#0F172A" stroke="#10B981" strokeWidth="1" />
+          <rect x="525" y="195" width="240" height="48" rx="4" fill="#0c241a" stroke="#10B981" strokeWidth="1" />
           <text x="535" y="215" fill="#10B981" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="800">
             LIMIT BUY EXECUTED @ 2,642.50
           </text>
-          <text x="535" y="233" fill="#94A3B8" fontSize="10" fontFamily="var(--font-mono, monospace)">
+          <text x="535" y="233" fill="rgba(253, 252, 248, 0.7)" fontSize="10" fontFamily="var(--font-mono, monospace)">
             SL: 2,631.50 (Below OB) &bull; R:R 1:3.2
           </text>
 
@@ -294,7 +294,7 @@ export function FvgOrderBlockDiagram() {
         </svg>
       </div>
 
-      <div style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: '#94A3B8', borderTop: '1px solid #1E293B', paddingTop: '10px' }}>
+      <div style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: 'rgba(253, 252, 248, 0.7)', borderTop: '1px solid rgba(197, 160, 89, 0.25)', paddingTop: '10px' }}>
         <div><strong style={{ color: '#10B981' }}>Core Rule:</strong> An FVG represents inefficient one-sided price delivery that algorithms systematically rebalance.</div>
         <div><strong style={{ color: '#10B981' }}>Entry Timing:</strong> Wait for Candle 5 to wick into the gap rather than chasing Candle 2 breakout.</div>
       </div>
@@ -532,17 +532,17 @@ export function SessionKillzonesDiagram() {
 // ============================================================================
 export function RiskRewardMatrixDiagram() {
   return (
-    <div style={{ width: '100%', background: '#090D16', border: '1px solid #1E293B', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
+    <div style={{ width: '100%', background: '#062F25', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#10B981', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '2px 8px', borderRadius: '4px' }}>
             POSITION SIZING MATH
           </span>
-          <span style={{ fontSize: '13px', fontWeight: 700, color: '#F8FAFC' }}>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
             1:3 Asymmetric Risk-to-Reward &bull; Account Balance Matrix
           </span>
         </div>
-        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: '#94A3B8' }}>
+        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'rgba(253, 252, 248, 0.7)' }}>
           2.0% STRICT GOVERNOR
         </span>
       </div>
@@ -552,11 +552,11 @@ export function RiskRewardMatrixDiagram() {
         <div style={{ width: '100%', overflowX: 'auto' }}>
           <svg
             viewBox="0 0 380 280"
-            style={{ width: '100%', height: 'auto', display: 'block', background: '#090D16' }}
+            style={{ width: '100%', height: 'auto', display: 'block', background: '#062F25' }}
             role="img"
             aria-label="1 to 3 Risk to Reward Visual Box Diagram"
           >
-            <rect width="380" height="280" fill="#090D16" rx="6" />
+            <rect width="380" height="280" fill="#062F25" rx="6" />
 
             {/* Target Box: Take Profit (+60 Pips / 3R) */}
             <rect x="40" y="30" width="160" height="110" fill="rgba(16, 185, 129, 0.16)" stroke="#10B981" strokeWidth="1.5" rx="4" />
@@ -566,7 +566,7 @@ export function RiskRewardMatrixDiagram() {
             <text x="50" y="75" fill="#A7F3D0" fontSize="11" fontFamily="var(--font-mono, monospace)">
               +60 Pips (+3.0R Target)
             </text>
-            <text x="50" y="95" fill="#F8FAFC" fontSize="13" fontWeight="800" fontFamily="var(--font-mono, monospace)">
+            <text x="50" y="95" fill="#FFFDF7" fontSize="13" fontWeight="800" fontFamily="var(--font-mono, monospace)">
               $2,656.00 (+6.0%)
             </text>
             <text x="50" y="125" fill="#6EE7B7" fontSize="10" fontFamily="var(--font-mono, monospace)">
@@ -590,8 +590,8 @@ export function RiskRewardMatrixDiagram() {
             </text>
 
             {/* R:R Ratio Metric */}
-            <rect x="220" y="45" width="130" height="80" rx="4" fill="#0F172A" stroke="#334155" />
-            <text x="235" y="70" fill="#94A3B8" fontSize="10" fontFamily="var(--font-mono, monospace)">
+            <rect x="220" y="45" width="130" height="80" rx="4" fill="#0c241a" stroke="rgba(197, 160, 89, 0.2)" />
+            <text x="235" y="70" fill="rgba(253, 252, 248, 0.7)" fontSize="10" fontFamily="var(--font-mono, monospace)">
               ASYMMETRIC RATIO
             </text>
             <text x="235" y="100" fill="#10B981" fontSize="24" fontFamily="var(--font-mono, monospace)" fontWeight="800">
@@ -604,13 +604,13 @@ export function RiskRewardMatrixDiagram() {
         </div>
 
         {/* Right Side: Account Sizing Matrix Table */}
-        <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '6px', padding: '14px' }}>
-          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#94A3B8', marginBottom: '10px', textTransform: 'uppercase' }}>
+        <div style={{ background: '#0c241a', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '6px', padding: '14px' }}>
+          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'rgba(253, 252, 248, 0.7)', marginBottom: '10px', textTransform: 'uppercase' }}>
             Account Balance &bull; Sizing Matrix
           </div>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', fontFamily: 'var(--font-mono, monospace)' }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid #334155', color: '#94A3B8', textAlign: 'left' }}>
+              <tr style={{ borderBottom: '1px solid rgba(197, 160, 89, 0.2)', color: 'rgba(253, 252, 248, 0.7)', textAlign: 'left' }}>
                 <th style={{ padding: '6px 4px' }}>Balance</th>
                 <th style={{ padding: '6px 4px' }}>Lot Size</th>
                 <th style={{ padding: '6px 4px' }}>20p Risk (2%)</th>
@@ -618,27 +618,27 @@ export function RiskRewardMatrixDiagram() {
               </tr>
             </thead>
             <tbody>
-              <tr style={{ borderBottom: '1px solid #1E293B' }}>
-                <td style={{ padding: '8px 4px', color: '#F8FAFC', fontWeight: 600 }}>$100</td>
+              <tr style={{ borderBottom: '1px solid rgba(197, 160, 89, 0.25)' }}>
+                <td style={{ padding: '8px 4px', color: '#FFFDF7', fontWeight: 600 }}>$100</td>
                 <td style={{ padding: '8px 4px', color: '#F59E0B' }}>0.01</td>
                 <td style={{ padding: '8px 4px', color: '#F43F5E' }}>-$2.00</td>
                 <td style={{ padding: '8px 4px', color: '#10B981', fontWeight: 700 }}>+$6.00</td>
               </tr>
-              <tr style={{ borderBottom: '1px solid #1E293B' }}>
-                <td style={{ padding: '8px 4px', color: '#F8FAFC', fontWeight: 600 }}>$500</td>
+              <tr style={{ borderBottom: '1px solid rgba(197, 160, 89, 0.25)' }}>
+                <td style={{ padding: '8px 4px', color: '#FFFDF7', fontWeight: 600 }}>$500</td>
                 <td style={{ padding: '8px 4px', color: '#F59E0B' }}>0.05</td>
                 <td style={{ padding: '8px 4px', color: '#F43F5E' }}>-$10.00</td>
                 <td style={{ padding: '8px 4px', color: '#10B981', fontWeight: 700 }}>+$30.00</td>
               </tr>
               <tr>
-                <td style={{ padding: '8px 4px', color: '#F8FAFC', fontWeight: 600 }}>$1,000</td>
+                <td style={{ padding: '8px 4px', color: '#FFFDF7', fontWeight: 600 }}>$1,000</td>
                 <td style={{ padding: '8px 4px', color: '#F59E0B' }}>0.10</td>
                 <td style={{ padding: '8px 4px', color: '#F43F5E' }}>-$20.00</td>
                 <td style={{ padding: '8px 4px', color: '#10B981', fontWeight: 700 }}>+$60.00</td>
               </tr>
             </tbody>
           </table>
-          <div style={{ marginTop: '10px', fontSize: '10.5px', color: '#94A3B8', lineHeight: 1.4 }}>
+          <div style={{ marginTop: '10px', fontSize: '10.5px', color: 'rgba(253, 252, 248, 0.7)', lineHeight: 1.4 }}>
             At 1:3 R:R, even with a 40% win rate across 10 trades, your account realizes a net +10.0% capital gain.
           </div>
         </div>
@@ -654,8 +654,8 @@ export function DiagramTeaserPreview({ lessonNum }: { lessonNum: number }) {
   return (
     <div style={{
       width: '100%',
-      background: '#090D16',
-      border: '1px solid #1E293B',
+      background: '#062F25',
+      border: '1px solid rgba(197, 160, 89, 0.25)',
       borderRadius: '10px',
       padding: '24px 20px',
       position: 'relative',
@@ -667,7 +667,7 @@ export function DiagramTeaserPreview({ lessonNum }: { lessonNum: number }) {
           <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#F59E0B', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.3)', padding: '2px 8px', borderRadius: '4px' }}>
             PROPRIETARY EXECUTION SCHEMATIC
           </span>
-          <span style={{ fontSize: '13px', fontWeight: 700, color: '#F8FAFC' }}>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
             Lesson {lessonNum} Blueprint
           </span>
         </div>
@@ -678,9 +678,9 @@ export function DiagramTeaserPreview({ lessonNum }: { lessonNum: number }) {
 
       {/* Blurred SVG Illustration Simulation */}
       <div style={{ filter: 'blur(7px)', opacity: 0.45, pointerEvents: 'none', userSelect: 'none' }}>
-        <svg viewBox="0 0 800 220" style={{ width: '100%', height: 'auto', background: '#090D16' }}>
-          <rect width="800" height="220" fill="#090D16" />
-          <line x1="50" y1="180" x2="750" y2="180" stroke="#334155" strokeWidth="1" />
+        <svg viewBox="0 0 800 220" style={{ width: '100%', height: 'auto', background: '#062F25' }}>
+          <rect width="800" height="220" fill="#062F25" />
+          <line x1="50" y1="180" x2="750" y2="180" stroke="rgba(197, 160, 89, 0.2)" strokeWidth="1" />
           <line x1="50" y1="110" x2="750" y2="110" stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="4,4" />
           {/* Simulated Candlesticks */}
           {[90, 140, 190, 240, 290, 340, 390, 440, 490, 540, 590, 640].map((x, i) => (
@@ -709,7 +709,7 @@ export function DiagramTeaserPreview({ lessonNum }: { lessonNum: number }) {
         <div style={{ fontSize: '11px', fontWeight: 800, color: '#F59E0B', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '4px' }}>
           QUANTITATIVE DIAGRAM PROTECTED
         </div>
-        <div style={{ fontSize: '13px', color: '#F8FAFC', fontWeight: 600 }}>
+        <div style={{ fontSize: '13px', color: '#FFFDF7', fontWeight: 600 }}>
           Connect JustMarkets MT5 to Unlock High-Resolution Vector Chart
         </div>
       </div>

@@ -295,7 +295,7 @@ export default function LessonQuiz({
             </span>
             <span className="lesson-quiz-progress-secondary" style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-gold)' }} />
-              Advanced Quantitative Track: Lessons 6&ndash;30 (Live JustMarkets Funded)
+              Advanced Quantitative Track: Lessons 6&ndash;40 (5 Progressive Stages)
             </span>
           </div>
 
@@ -303,7 +303,7 @@ export default function LessonQuiz({
             <div
               className="lesson-quiz-progress-foundation"
               style={{
-                width: `${Math.min(100, (foundationCompletedCount / 5) * 100 * (5 / 30))}%`,
+                width: `${Math.min(100, (foundationCompletedCount / 5) * 100 * (5 / 40))}%`,
                 height: '100%',
                 background: 'var(--accent-green)',
                 transition: 'width 0.4s ease'
@@ -312,7 +312,7 @@ export default function LessonQuiz({
             <div
               className="lesson-quiz-progress-sponsored"
               style={{
-                width: `${(25 / 30) * 100}%`,
+                width: `${(35 / 40) * 100}%`,
                 height: '100%',
                 background: 'var(--accent-gold-subtle)',
                 marginLeft: '2px'
@@ -859,7 +859,7 @@ export default function LessonQuiz({
             </h2>
 
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '20px' }}>
-              Congratulations on mastering Lessons 1 to 5! To unlock the remaining 25 quantitative lessons (Lessons 6 through 30) and activate the Live AI Trading Terminal, fund your JustMarkets account with a minimum of USD 50.
+              Congratulations on mastering Lessons 1 to 5! All 40 lessons in the curriculum are free to study. You can also optionally link a JustMarkets account if you wish to explore analytical terminal features.
             </p>
 
             {/* 4 Compelling Value Drivers */}
@@ -878,7 +878,7 @@ export default function LessonQuiz({
             }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Full Curriculum Access:</strong> Lessons 6 to 30 unlocked, including ICT session models & 200-pip matrix.</span>
+                <span><strong>Full Curriculum Access:</strong> All 40 lessons across 5 progressive stages available for free study.</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>

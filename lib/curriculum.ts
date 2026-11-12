@@ -57,6 +57,14 @@ export function getAllLessons(): Lesson[] {
   return FOREX_LESSONS;
 }
 
+export function getLessonsSummary(): Lesson[] {
+  return FOREX_LESSONS;
+}
+
+export function getGlossary(): GlossaryTerm[] {
+  return FOREX_GLOSSARY;
+}
+
 export function getStageNumberForLesson(globalNum: number): number {
   if (globalNum <= 9) return 1;
   if (globalNum <= 18) return 2;
