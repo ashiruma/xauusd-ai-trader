@@ -2,234 +2,439 @@ import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { LEARNER_JOURNEY_STEPS, CLEAR_EXPECTATIONS_ROWS } from '@/lib/site-data';
+import PageHero from '@/components/shared/PageHero';
+import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
+import SectionHeader from '@/components/shared/SectionHeader';
+import CTABand from '@/components/shared/CTABand';
 
 export const metadata: Metadata = {
-  title: 'How It Works | The 6-Step Learner Journey | Velarion Markets',
-  description: 'Understand the Velarion Markets pathway: from free foundational Forex education and demo practice to disciplined market analysis and broker options.',
+  title: 'How It Works | The Learner Journey | Velarion Markets',
+  description:
+    'Velarion is built around a single sequence: understand the market, study the method, practise without capital, then decide. Explore the 6-step learner pathway.',
+  alternates: {
+    canonical: '/how-it-works',
+  },
 };
-
-const steps = [
-  {
-    num: '01',
-    stage: 'DISCOVER',
-    title: 'Understand Forex Trading and What Velarion Offers',
-    summary: 'Explore our educational framework and discover how financial markets operate. Understand currency pairs, exchange mechanics, and how disciplined traders approach market analysis without emotional bias.',
-    details: [
-      'Learn what the foreign exchange market is and who participates in global currency flows.',
-      'Understand the difference between speculative gambling and structured, probability-based trading.',
-      'Explore Velarion’s educational philosophy: clarity before capital.'
-    ],
-    actionText: 'Explore Platform Overview',
-    actionHref: '/about'
-  },
-  {
-    num: '02',
-    stage: 'REGISTER',
-    title: 'Create Your Free Velarion Learning Account',
-    summary: 'Register for a free Velarion student account with your email. No broker registration, credit card, or financial deposit is required to access our educational curriculum.',
-    details: [
-      'Quick registration requiring only your email and a secure password.',
-      'Instant access to all 30 lessons across five progressive stages.',
-      'Personal progress tracking saved across devices.'
-    ],
-    actionText: 'Create Free Account',
-    actionHref: '/login?mode=signup'
-  },
-  {
-    num: '03',
-    stage: 'LEARN',
-    title: 'Follow Structured Lessons and Develop Your Understanding',
-    summary: 'Progress through our 30-lesson syllabus. Start with absolute fundamentals &mdash; pips, spreads, lot sizing, and margin &mdash; and advance to candlestick patterns, Smart Money Concepts, and risk-to-reward ratios.',
-    details: [
-      'Stage 01: Forex Fundamentals (Lessons 1-7)',
-      'Stage 02: Technical Analysis & Order Execution (Lessons 8-14)',
-      'Stage 03: Market Structure & Smart Money Concepts (Lessons 15-20)',
-      'Stage 04: Trading Strategies & Risk Architecture (Lessons 21-25)',
-      'Stage 05: Psychology & System Evaluation (Lessons 26-30)'
-    ],
-    actionText: 'Start Forex Academy',
-    actionHref: '/academy'
-  },
-  {
-    num: '04',
-    stage: 'PRACTISE',
-    title: 'Practise in Simulated Demo Environments Without Risking Capital',
-    summary: 'Before risking a single dollar of real financial capital, apply your analytical skills using simulated demo trading accounts. Test order entry, stop-loss placement, and risk governors in live market conditions without financial risk.',
-    details: [
-      'Learn to navigate MetaTrader 5 order tickets with virtual funds.',
-      'Test trading plan rules across different market sessions (London & New York).',
-      'Track trade outcomes in an objective journal to measure analytical consistency.'
-    ],
-    actionText: 'Study Demo Trading (Lesson 12)',
-    actionHref: '/academy/lesson-12'
-  },
-  {
-    num: '05',
-    stage: 'EXPLORE YOUR OPTIONS',
-    title: 'Explore Broker Options and Review Our JustMarkets Partnership',
-    summary: 'When learners feel ready to transition from demo practice to live markets, they can explore suitable broker options. Velarion maintains an affiliate partnership with JustMarkets.',
-    details: [
-      'JustMarkets provides independent brokerage services, MT5 connectivity, and segregated client fund custody.',
-      'Registering via our partner link (Code: tohstb0d83) helps support the ongoing development of Velarion education.',
-      'Velarion never holds deposits or manages accounts &mdash; 100% of capital custody remains with your regulated broker.'
-    ],
-    actionText: 'Read Partner Disclosure',
-    actionHref: '/legal/ib-disclosure'
-  },
-  {
-    num: '06',
-    stage: 'CONTINUE DEVELOPING',
-    title: 'Refine Your Discipline and Maintain Long-Term Risk Governors',
-    summary: 'Trading development is a continuous craft. Keep reviewing lessons, analyzing market structure, adhering to strict mathematical position sizing, and managing drawdown limits.',
-    details: [
-      'Enforce strict risk-to-reward ratios on every trade idea.',
-      'Review historical performance audits to understand why win rate alone does not ensure profitability.',
-      'Utilize analytical tools and the AI Learning Assistant to sharpen market comprehension.'
-    ],
-    actionText: 'Review Risk Audit',
-    actionHref: '/risk-and-performance'
-  }
-];
 
 export default function HowItWorksPage() {
   return (
-    <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
-      {/* Header Banner */}
-      <section style={{ borderBottom: '1px solid var(--border-default)', padding: '64px 24px 56px', backgroundColor: 'var(--bg-surface-1)' }}>
-        <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 12px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--border-accent)', borderRadius: '6px', marginBottom: '16px' }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase' }}>
-              THE LEARNER PATHWAY
-            </span>
+    <div style={{ backgroundColor: 'var(--rd-bg-ivory, #FDFBF6)', color: 'var(--rd-text-dark, #141A16)' }}>
+      {/* Hero */}
+      <PageHero
+        eyebrowLeft="How It Works"
+        eyebrowRight="The Learner Journey"
+        title="A Disciplined Pathway From First Principles to Practice"
+        description="Velarion is built around a single sequence: understand the market, study the method, practise without capital, then decide. This page sets out exactly how that pathway runs."
+        actions={[
+          {
+            label: 'Start Learning Free',
+            href: '/academy',
+            variant: 'gold',
+            arrow: true,
+          },
+          {
+            label: 'Explore Methodologies',
+            href: '/strategies',
+            variant: 'outline-light',
+          },
+        ]}
+      />
+
+      {/* Risk Notice Strip */}
+      <RiskNoticeStrip />
+
+      {/* 01 / THE SEQUENCE */}
+      <section className="rd-section rd-section-ivory">
+        <div className="rd-container">
+          <SectionHeader
+            eyebrow="01 / THE SEQUENCE"
+            title="Six Steps, In Order"
+            description="A disciplined, step-by-step pathway prioritizing education and practice before any capital decision."
+          />
+
+          <div
+            style={{
+              position: 'relative',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '20px',
+              maxWidth: '940px',
+            }}
+          >
+            {/* Vertical Connecting Line */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: '18px',
+                bottom: '18px',
+                left: '13px',
+                width: '1px',
+                backgroundColor: '#DFC99B',
+              }}
+            />
+
+            {LEARNER_JOURNEY_STEPS.map((step) => (
+              <div
+                key={step.num}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '28px 1fr',
+                  gap: '20px',
+                  alignItems: 'flex-start',
+                  position: 'relative',
+                }}
+              >
+                {/* Numbered Gold Circle */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '50%',
+                    backgroundColor: '#FDFBF6',
+                    border: '1.5px solid #D4A03C',
+                    color: '#9A6F1A',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginTop: '18px',
+                    zIndex: 1,
+                  }}
+                >
+                  {step.circleNum}
+                </div>
+
+                {/* Step Card */}
+                <article
+                  style={{
+                    backgroundColor: '#FAF7F0',
+                    border: '1px solid var(--rd-border, #E5DEC9)',
+                    borderRadius: '6px',
+                    padding: '24px 28px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'baseline',
+                      gap: '12px',
+                      flexWrap: 'wrap',
+                      marginBottom: '8px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        letterSpacing: '0.12em',
+                        textTransform: 'uppercase',
+                        color: 'var(--rd-text-muted, #6E7670)',
+                      }}
+                    >
+                      STEP {step.num}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      style={{ color: 'var(--rd-border-strong, #D5CCB4)', fontSize: '12px' }}
+                    >
+                      |
+                    </span>
+                    <h3
+                      style={{
+                        fontFamily: 'var(--font-serif)',
+                        fontSize: '18px',
+                        fontWeight: 500,
+                        color: 'var(--rd-text-dark, #141A16)',
+                        margin: 0,
+                      }}
+                    >
+                      {step.title}
+                    </h3>
+                  </div>
+
+                  <p
+                    style={{
+                      fontSize: '13.5px',
+                      color: 'var(--rd-text-body, #3B443E)',
+                      lineHeight: 1.65,
+                      margin: 0,
+                      maxWidth: '680px',
+                    }}
+                  >
+                    {step.description}
+                  </p>
+                </article>
+              </div>
+            ))}
           </div>
-          <h1 style={{ fontSize: '36px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.5px', marginBottom: '14px' }}>
-            How Velarion Works
-          </h1>
-          <p style={{ fontSize: '16px', color: 'var(--text-secondary)', maxWidth: '780px', lineHeight: 1.7, margin: 0 }}>
-            Our structured 6-step framework prioritizes comprehensive education, simulated demo practice, and disciplined risk management before any capital decision.
-          </p>
         </div>
       </section>
 
-      {/* Main 6-Step Pathway */}
-      <section style={{ padding: '64px 24px 96px', maxWidth: '1080px', margin: '0 auto' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-          {steps.map((step) => (
-            <article
-              key={step.num}
+      {/* 02 / CLEAR EXPECTATIONS */}
+      <section className="rd-section rd-section-warm">
+        <div className="rd-container">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gap: '48px',
+              alignItems: 'flex-start',
+            }}
+          >
+            {/* Left Heading Block */}
+            <div>
+              <div className="rd-section-eyebrow">
+                <span className="rd-section-eyebrow-rule" aria-hidden="true" />
+                <span>02 / CLEAR EXPECTATIONS</span>
+              </div>
+              <h2
+                className="rd-section-title"
+                style={{ maxWidth: '420px', marginBottom: '16px' }}
+              >
+                What Velarion Is, and What It Is Not
+              </h2>
+              <p
+                style={{
+                  fontSize: '14px',
+                  color: 'var(--rd-text-body, #3B443E)',
+                  lineHeight: 1.7,
+                  margin: 0,
+                  maxWidth: '420px',
+                }}
+              >
+                Understanding the structure up front removes ambiguity. Velarion is an education
+                and analytical platform — it is not a broker and it does not manage money.
+              </p>
+            </div>
+
+            {/* Right 4-Row Definition Table */}
+            <div
+              role="table"
+              aria-label="What Velarion is and what it is not"
               style={{
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-default)',
-                borderRadius: '12px',
-                padding: '36px 32px',
-                boxShadow: '0 4px 15px rgba(0, 0, 0, 0.03)',
+                borderTop: '1px solid var(--rd-border, #E5DEC9)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
-                <span
-                  className="mono-nums"
+              {CLEAR_EXPECTATIONS_ROWS.map((row) => (
+                <div
+                  key={row.label}
+                  role="row"
                   style={{
-                    fontSize: '13px',
-                    fontWeight: 800,
-                    color: 'var(--accent-gold)',
-                    background: 'var(--accent-gold-subtle)',
-                    padding: '4px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-accent)',
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(150px, 195px) 1fr',
+                    gap: '16px 24px',
+                    padding: '20px 0',
+                    borderBottom: '1px solid var(--rd-border, #E5DEC9)',
+                    alignItems: 'baseline',
                   }}
                 >
-                  STEP {step.num}
-                </span>
-                <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                  {step.stage}
-                </span>
+                  <div
+                    role="rowheader"
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      letterSpacing: '0.11em',
+                      textTransform: 'uppercase',
+                      color: 'var(--rd-text-dark, #141A16)',
+                    }}
+                  >
+                    {row.label}
+                  </div>
+                  <div
+                    role="cell"
+                    style={{
+                      fontSize: '13.5px',
+                      color: 'var(--rd-text-body, #3B443E)',
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {row.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 03 / BROKER RELATIONSHIP */}
+      <section className="rd-section rd-section-ivory">
+        <div className="rd-container">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+              border: '1px solid var(--rd-border, #E5DEC9)',
+              borderRadius: '6px',
+              overflow: 'hidden',
+              backgroundColor: '#FAF7F0',
+            }}
+          >
+            {/* Left Light Pane */}
+            <div style={{ padding: '40px 36px' }}>
+              <div
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: '#B88628',
+                  marginBottom: '10px',
+                }}
+              >
+                03 / BROKER RELATIONSHIP
               </div>
-
-              <h2 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 12px', lineHeight: 1.3 }}>
-                {step.title}
+              <h2
+                style={{
+                  fontFamily: 'var(--font-serif)',
+                  fontSize: 'clamp(24px, 3vw, 30px)',
+                  fontWeight: 400,
+                  color: 'var(--rd-text-dark, #141A16)',
+                  margin: '0 0 14px',
+                  lineHeight: 1.2,
+                }}
+              >
+                Transparent Broker Partnership
               </h2>
-
-              <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: 1.65, margin: '0 0 20px' }}>
-                {step.summary}
+              <p
+                style={{
+                  fontSize: '14px',
+                  color: 'var(--rd-text-body, #3B443E)',
+                  lineHeight: 1.7,
+                  margin: '0 0 26px',
+                }}
+              >
+                Velarion has an affiliate partnership with JustMarkets. A broker deposit is never
+                required to access educational lessons. When you choose to trade, your funds remain
+                in your custody with the broker.
               </p>
 
               <div
                 style={{
-                  background: 'var(--bg-surface-1)',
-                  border: '1px solid var(--border-default)',
-                  borderRadius: '8px',
-                  padding: '20px 24px',
-                  marginBottom: '24px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  flexWrap: 'wrap',
                 }}
               >
-                <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '10px' }}>
-                  Key Milestones &amp; Focus Areas
-                </div>
-                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13.5px', color: 'var(--text-primary)', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: 1.55 }}>
-                  {step.details.map((detail, idx) => (
-                    <li key={idx}>{detail}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div>
-                <Link
-                  href={step.actionHref}
-                  className="btn btn-secondary"
+                <span
                   style={{
-                    padding: '10px 20px',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    borderRadius: '6px',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
-                    textDecoration: 'none',
+                    padding: '9px 14px',
+                    backgroundColor: '#F3EDE0',
+                    border: '1px solid #DFC99B',
+                    borderRadius: '4px',
+                    fontSize: '12px',
+                    color: '#5C4616',
                   }}
                 >
-                  {step.actionText} &rarr;
+                  <span>Partner Code:</span>
+                  <strong style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: 700 }}>
+                    {DEFAULT_PARTNER_CONFIG.primaryCode}
+                  </strong>
+                </span>
+
+                <Link
+                  href="/legal/ib-disclosure"
+                  className="rd-btn rd-btn-outline-dark"
+                  style={{ padding: '9px 18px', fontSize: '12.5px' }}
+                >
+                  <span>Read the Disclosure</span>
+                  <span aria-hidden="true">&rarr;</span>
                 </Link>
               </div>
-            </article>
-          ))}
-        </div>
+            </div>
 
-        {/* Broker Partnership Transparency Note */}
-        <div
-          style={{
-            marginTop: '48px',
-            background: 'var(--bg-surface-1)',
-            border: '1px solid var(--border-accent)',
-            borderRadius: '12px',
-            padding: '32px',
-          }}
-        >
-          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--accent-gold)', textTransform: 'uppercase', marginBottom: '8px' }}>
-            BROKER PARTNERSHIP &amp; CUSTODY DISCLOSURE
-          </div>
-          <h3 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 12px' }}>
-            Transparent Affiliate Relationship with JustMarkets
-          </h3>
-          <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.7, margin: '0 0 16px' }}>
-            Velarion Markets has an affiliate partnership with JustMarkets. Individuals who choose to open an account through our referral link (Partner Code: <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>) may help support the development and maintenance of our educational platform. Velarion may receive compensation based on qualifying referral activity.
-          </p>
-          <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', lineHeight: 1.6, margin: '0 0 24px' }}>
-            Velarion is an independent education provider, not a broker or financial custodian. We never accept customer deposits, never manage trading accounts, and never request broker master passwords. Your broker account, deposits, withdrawals, and trade executions are handled directly by JustMarkets under its applicable terms and regulatory licenses.
-          </p>
+            {/* Right Dark Pane */}
+            <div
+              style={{
+                backgroundColor: '#0A1410',
+                color: '#F4F1EA',
+                padding: '40px 36px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                gap: '20px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#D4A03C"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  style={{ flexShrink: 0, marginTop: '2px' }}
+                >
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <p
+                  style={{
+                    fontSize: '13.5px',
+                    color: 'rgba(244, 241, 234, 0.88)',
+                    lineHeight: 1.65,
+                    margin: 0,
+                  }}
+                >
+                  Velarion never accepts deposits, never holds customer funds, and never asks for
+                  your broker master trading password.
+                </p>
+              </div>
 
-          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <Link href="/academy" className="btn btn-primary" style={{ padding: '12px 24px', fontSize: '13.5px', fontWeight: 700 }}>
-              Start Learning Free &rarr;
-            </Link>
-            <Link href="/legal/ib-disclosure" className="btn btn-ghost" style={{ border: '1px solid var(--border-default)', fontSize: '13px' }}>
-              Read Full Partner Disclosure
-            </Link>
-            <Link href="/legal/risk-disclosure" className="btn btn-ghost" style={{ border: '1px solid var(--border-default)', fontSize: '13px' }}>
-              Review Trading Risks
-            </Link>
+              <div
+                aria-hidden="true"
+                style={{
+                  height: '1px',
+                  backgroundColor: 'rgba(244, 241, 234, 0.12)',
+                }}
+              />
+
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#D4A03C"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  style={{ flexShrink: 0, marginTop: '2px' }}
+                >
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+                <p
+                  style={{
+                    fontSize: '13.5px',
+                    color: 'rgba(244, 241, 234, 0.88)',
+                    lineHeight: 1.65,
+                    margin: 0,
+                  }}
+                >
+                  All 40 lessons are available without a broker account. Education comes before any
+                  capital decision.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
+
+      {/* Bottom CTA Band */}
+      <CTABand />
     </div>
   );
 }
