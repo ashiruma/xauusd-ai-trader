@@ -83,7 +83,7 @@ export default function SchoolPreviewPage() {
             Velarion Forex School Curriculum
           </h1>
           <p style={{ fontSize: '15px', color: 'var(--text-secondary)', maxWidth: '720px', marginTop: '8px', lineHeight: 1.6 }}>
-            Explore the complete 30-lesson structured curriculum. All lessons are free to study &mdash; from foundational market mechanics to advanced risk management. Develop your analysis with structured education before risking capital.
+            Explore the complete 40-lesson structured curriculum. All lessons are free to study &mdash; from foundational market mechanics to advanced risk management. Develop your analysis with structured education before risking capital.
           </p>
         </div>
       </section>
@@ -177,7 +177,7 @@ export default function SchoolPreviewPage() {
             Ready to Begin Your Education?
           </h3>
           <p style={{ fontSize: '14px', color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto 24px', lineHeight: 1.6 }}>
-            Access all 30 lessons free in the Velarion Academy. Master currency mechanics, technical structure, Smart Money Concepts, and risk management. No broker account or deposit required.
+            Access all 40 lessons free in the Velarion Academy. Master currency mechanics, technical structure, Smart Money Concepts, and risk management. No broker account or deposit required.
           </p>
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

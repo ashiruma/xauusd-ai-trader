@@ -88,7 +88,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
     try {
       const parsed = JSON.parse(completedCookie);
       if (Array.isArray(parsed)) {
-        completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 30);
+        completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 40);
       }
     } catch {
       // ignore parsing failure
@@ -146,7 +146,8 @@ export default async function LessonPage({ params }: LessonPageProps) {
   const nextRequiredLesson = firewall.requiredLessonNum || firewall.nextAllowedLesson;
 
   const prevLessonNum = lesson.globalNum > 1 ? lesson.globalNum - 1 : null;
-  const nextLessonNum = lesson.globalNum < 30 ? lesson.globalNum + 1 : null;
+  const nextLessonNum = lesson.globalNum < 40 ? lesson.globalNum + 1 : null;
+  const legacyNum = lesson.legacyLessonNum ?? lesson.globalNum;
   const wordCount = lesson.content ? lesson.content.split(/\s+/).length : 500;
   const estReadingTime = `${Math.max(3, Math.ceil(wordCount / 180))} min read`;
 
@@ -172,16 +173,16 @@ export default async function LessonPage({ params }: LessonPageProps) {
 
   // Select appropriate technical diagram based on lesson topic
   const renderTechnicalDiagram = () => {
-    if (lesson.globalNum === 1) {
+    if (legacyNum === 1) {
       return <SessionKillzonesDiagram />;
     }
-    if (lesson.globalNum === 2 || lesson.globalNum === 14 || lesson.globalNum === 17) {
+    if (legacyNum === 2 || legacyNum === 14 || legacyNum === 17) {
       return <SmcLiquiditySweepDiagram />;
     }
-    if (lesson.globalNum === 3 || lesson.globalNum === 15 || lesson.globalNum === 18) {
+    if (legacyNum === 3 || legacyNum === 15 || legacyNum === 18) {
       return <FvgOrderBlockDiagram />;
     }
-    if (lesson.globalNum === 4 || lesson.globalNum === 5 || lesson.globalNum === 23) {
+    if (legacyNum === 4 || legacyNum === 5 || legacyNum === 23) {
       return <RiskRewardMatrixDiagram />;
     }
 
@@ -202,8 +203,10 @@ export default async function LessonPage({ params }: LessonPageProps) {
     return <SmcLiquiditySweepDiagram />;
   };
 
-  const cheatSheet = getCheatSheetData(lesson.globalNum, lesson.title);
-  const quizQuestions = getQuizForLesson(lesson.globalNum, lesson.quiz);
+  const cheatSheet = getCheatSheetData(legacyNum, lesson.title);
+  const quizQuestions = lesson.isDraft && lesson.quiz
+    ? [lesson.quiz]
+    : getQuizForLesson(legacyNum, lesson.quiz);
 
   return (
     <>
@@ -233,36 +236,60 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 ? 'status-warning'
                 : 'status-danger'
             }`}>
-              {lesson.globalNum <= 7
-                ? 'STAGE 01 • FOREX FUNDAMENTALS'
-                : lesson.globalNum <= 14
-                ? 'STAGE 02 • TECHNICAL ANALYSIS'
-                : lesson.globalNum <= 20
-                ? 'STAGE 03 • SMART MONEY CONCEPTS'
-                : lesson.globalNum <= 25
-                ? 'STAGE 04 • TRADING STRATEGIES'
-                : 'STAGE 05 • RISK & PSYCHOLOGY'}
+              {lesson.globalNum <= 9
+                ? 'STAGE 01 \u2022 FOREX FUNDAMENTALS'
+                : lesson.globalNum <= 18
+                ? 'STAGE 02 \u2022 TECHNICAL ANALYSIS & EXECUTION'
+                : lesson.globalNum <= 26
+                ? 'STAGE 03 \u2022 MARKET STRUCTURE & SMART MONEY CONCEPTS'
+                : lesson.globalNum <= 33
+                ? 'STAGE 04 \u2022 TRADING STRATEGIES & RISK ARCHITECTURE'
+                : 'STAGE 05 \u2022 PSYCHOLOGY & SYSTEM EVALUATION'}
             </span>
 
             <span className="status-badge status-completed">
               FREE EDUCATIONAL ACCESS
             </span>
 
+            {lesson.isDraft && (
+              <span className="status-badge status-warning">
+                DRAFT PLACEHOLDER
+              </span>
+            )}
+
             <span className="mono-nums" style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              Lesson {lesson.globalNum} of 30
+              Lesson {lesson.globalNum} of 40
             </span>
             <span className="mono-nums" style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
               &bull; {estReadingTime}
             </span>
           </div>
 
-          <h1 style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.25, marginBottom: '14px', letterSpacing: '-0.5px' }}>
+          <h1 style={{ fontFamily: 'var(--font-display, var(--font-serif, Georgia, serif))', fontSize: 'clamp(28px, 3.5vw, 36px)', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.25, marginBottom: '14px', letterSpacing: '-0.01em' }}>
             {lesson.title}
           </h1>
 
           <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             {lesson.summary}
           </p>
+
+          {lesson.isDraft && (
+            <div
+              role="note"
+              style={{
+                marginTop: '16px',
+                padding: '14px 18px',
+                borderRadius: 'var(--rd-radius-sm)',
+                border: '1px solid rgba(212, 160, 60, 0.55)',
+                background: 'rgba(212, 160, 60, 0.12)',
+                fontSize: '13px',
+                lineHeight: 1.6,
+                color: 'var(--text-primary)',
+              }}
+            >
+              <strong>DRAFT PLACEHOLDER &mdash; CONTENT TO BE SUPPLIED:</strong> This lesson route (<code>/academy/lesson-{lesson.globalNum}</code>) has been provisioned as part of the 40-lesson, 5-stage curriculum structure and is awaiting final editorial text approval.
+            </div>
+          )}
         </header>
 
         <LessonVoicePlayer
@@ -273,7 +300,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
           content={lesson.content}
           example={lesson.example}
           takeaways={cheatSheet.takeaways}
-          audioSrc={`/audio/lessons/lesson-${lesson.globalNum}.mp3`}
+          audioSrc={lesson.legacyLessonNum ? `/audio/lessons/lesson-${lesson.legacyLessonNum}.mp3` : undefined}
         />
 
         {/* Learning Objectives */}
@@ -360,7 +387,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 </div>
 
                 <div style={{ marginTop: '20px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                  Current verified progress: {completedLessons.length} of 30 lessons certified.
+                  Current verified progress: {completedLessons.length} of 40 lessons certified.
                 </div>
               </div>
             )}
@@ -623,7 +650,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
               Progress to Advanced SMC Mastery
             </h3>
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: '720px', marginBottom: '16px' }}>
-              Complete the quiz above to advance. Master Lessons 1 through 5, then link your JustMarkets MT5 account to unlock all 30 lessons and activate the autonomous AI trading terminal.
+              Complete the quiz above to advance. Master Lessons 1 through 5, then link your JustMarkets MT5 account to unlock all 40 lessons and activate the autonomous AI trading terminal.
             </p>
 
             <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '6px', padding: '16px 20px', marginBottom: '22px' }}>
@@ -631,7 +658,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 Zero Subscription Tuition
               </div>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                All 30 quantitative lessons are fully partner-subsidized when you open and fund an MT5 account on JustMarkets using code tohstb0d83.
+                All 40 quantitative lessons are fully partner-subsidized when you open and fund an MT5 account on JustMarkets using code tohstb0d83.
               </p>
             </div>
 

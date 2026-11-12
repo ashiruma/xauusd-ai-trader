@@ -3,461 +3,941 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import CourseSchema from '@/components/CourseSchema';
-import { getAllLessons } from '@/lib/curriculum';
-import { COURSE_PROGRESS_CHANGED_EVENT, COURSE_PROGRESS_STORAGE_KEY, nextCourseLesson, parseCourseProgress } from '@/lib/courseProgress';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
-import CelebrationTriggerButton from '@/components/celebration/CelebrationTriggerButton';
-import { RELEASE_POLICY } from '@/lib/release-policy';
-import ConnectionPending from '@/components/ConnectionPending';
+import { CURRICULUM_STAGES, HOME_VALUE_PROPS } from '@/lib/site-data';
+import { getLessonsSummary } from '@/lib/curriculum';
+import {
+  SAVED_STAGES_STORAGE_KEY,
+  SAVED_STAGES_CHANGED_EVENT,
+  parseSavedStages,
+  saveBookmarkedStages,
+} from '@/lib/courseProgress';
+import PageHero from '@/components/shared/PageHero';
+import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
+import SectionHeader from '@/components/shared/SectionHeader';
+import StageAccordion from '@/components/shared/StageAccordion';
+import CTABand from '@/components/shared/CTABand';
 
-type CategoryFilter = 'all' | 'fundamentals' | 'technical' | 'smc' | 'strategies' | 'risk';
+type WeeklyPace = 'light' | 'steady' | 'focused';
+
+const PACE_LESSONS_PER_WEEK: Record<WeeklyPace, number> = {
+  light: 2,
+  steady: 4,
+  focused: 7,
+};
 
 export default function AcademyPage() {
-  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('all');
-  const [completedLessons, setCompletedLessons] = useState<number[]>([]);
-  const allLessons = useMemo(() => getAllLessons(), []);
+  const [savedStageNums, setSavedStageNums] = useState<number[]>([]);
+  const [pace, setPace] = useState<WeeklyPace>('steady');
+  const allLessons = useMemo(() => getLessonsSummary(), []);
 
   useEffect(() => {
     try {
-      setCompletedLessons(parseCourseProgress(localStorage.getItem(COURSE_PROGRESS_STORAGE_KEY)));
+      setSavedStageNums(parseSavedStages(localStorage.getItem(SAVED_STAGES_STORAGE_KEY)));
     } catch {
       // ignore
     }
-    const refreshProgress = () => setCompletedLessons(parseCourseProgress(localStorage.getItem(COURSE_PROGRESS_STORAGE_KEY)));
-    window.addEventListener(COURSE_PROGRESS_CHANGED_EVENT, refreshProgress);
-    return () => window.removeEventListener(COURSE_PROGRESS_CHANGED_EVENT, refreshProgress);
+
+    const onSavedStagesChange = () => {
+      try {
+        setSavedStageNums(parseSavedStages(localStorage.getItem(SAVED_STAGES_STORAGE_KEY)));
+      } catch {
+        // ignore
+      }
+    };
+
+    window.addEventListener(SAVED_STAGES_CHANGED_EVENT, onSavedStagesChange);
+    return () => window.removeEventListener(SAVED_STAGES_CHANGED_EVENT, onSavedStagesChange);
   }, []);
 
-  const getLessonCategory = (num: number): { key: CategoryFilter; name: string } => {
-    if (num <= 7) return { key: 'fundamentals', name: '01. Fundamentals' };
-    if (num <= 14) return { key: 'technical', name: '02. Technical Analysis' };
-    if (num <= 20) return { key: 'smc', name: '03. Smart Money' };
-    if (num <= 25) return { key: 'strategies', name: '04. Strategies' };
-    return { key: 'risk', name: '05. Risk & Psychology' };
+  const removeSavedStage = (stageNum: number) => {
+    const next = savedStageNums.filter((n) => n !== stageNum);
+    setSavedStageNums(saveBookmarkedStages(next));
   };
 
-  const filteredLessons = useMemo(() => {
-    if (selectedCategory === 'all') return allLessons;
-    return allLessons.filter((l) => getLessonCategory(l.globalNum).key === selectedCategory);
-  }, [allLessons, selectedCategory]);
+  const savedStageObjects = useMemo(
+    () => CURRICULUM_STAGES.filter((s) => savedStageNums.includes(s.stageNum)),
+    [savedStageNums]
+  );
 
-  const totalLessons = allLessons.length;
-  const passedCount = completedLessons.length;
-  const progressPercent = totalLessons > 0 ? Math.round((passedCount / totalLessons) * 100) : 0;
-  const firstIncompleteLesson = useMemo(() => nextCourseLesson(completedLessons, totalLessons), [completedLessons, totalLessons]);
-  const courseComplete = firstIncompleteLesson > totalLessons;
+  // Build week-by-week schedule from saved stages
+  const weeklySchedule = useMemo(() => {
+    if (savedStageObjects.length === 0) return [];
+    const lessonsToSchedule = allLessons.filter((lesson) =>
+      savedStageObjects.some(
+        (stage) => lesson.globalNum >= stage.startLesson && lesson.globalNum <= stage.endLesson
+      )
+    );
+    const perWeek = PACE_LESSONS_PER_WEEK[pace];
+    const weeks: Array<{
+      weekNum: number;
+      stageLabels: string[];
+      lessons: typeof lessonsToSchedule;
+    }> = [];
 
-  if (!RELEASE_POLICY.courseDeliveryEnabled) {
-    return <ConnectionPending title="Full lesson delivery is unavailable" />;
-  }
+    for (let i = 0; i < lessonsToSchedule.length; i += perWeek) {
+      const slice = lessonsToSchedule.slice(i, i + perWeek);
+      const stageLabels = Array.from(
+        new Set(slice.map((l) => `Stage ${String(l.stageNum || 1).padStart(2, '0')}`))
+      );
+      weeks.push({
+        weekNum: weeks.length + 1,
+        stageLabels,
+        lessons: slice,
+      });
+    }
+    return weeks;
+  }, [savedStageObjects, allLessons, pace]);
 
   return (
-    <div className="herbaria-page" style={{ minHeight: '100vh', padding: '48px 24px 96px', borderTop: '1px solid var(--hb-hairline-amber)' }}>
+    <div className="rd-page">
       <CourseSchema />
 
-      <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
-        {/* Navigation Breadcrumb */}
-        <nav aria-label="Breadcrumb" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', borderBottom: '1px solid var(--hb-hairline-amber)', paddingBottom: '16px' }}>
-          <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--hb-accent-amber)' }}>
-            <Link href="/" style={{ color: 'var(--hb-text-cream)', textDecoration: 'none' }}>VELARION</Link>
-            <span style={{ margin: '0 8px', color: 'var(--hb-hairline-amber)' }}>/</span>
-            <span style={{ color: 'var(--hb-accent-citron)' }}>FOREX ACADEMY</span>
-          </div>
-          <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--hb-accent-citron)' }}>
-            30-LESSON STRUCTURED CURRICULUM
-          </div>
-        </nav>
+      {/* Dark Hero */}
+      <PageHero
+        id="academy-hero-title"
+        eyebrowPrimary="Forex Academy"
+        eyebrowSecondary="40 Lessons \u2022 5 Stages"
+        title={
+          <>
+            Learn the Markets. Build Your
+            <br />
+            Foundation.
+          </>
+        }
+        description="Develop your understanding of Forex trading through structured lessons covering market fundamentals, technical analysis, trading concepts and risk management. Forty lessons, five progressive stages, free educational access."
+        actions={[
+          { label: 'Create a Free Learning Account', href: '/login', variant: 'gold', showArrow: true },
+          { label: 'Read the Syllabus', href: '#syllabus', variant: 'outline', showArrow: false },
+          { label: 'Syllabus at a Glance', href: '/academy/syllabus', variant: 'outline', showArrow: false },
+        ]}
+      />
 
-        {/* Section 01: Hero Header */}
-        <header style={{ marginBottom: '48px' }}>
-          <div className="herbaria-plate-kicker">
-            <span>SECTION 01</span>
-            <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
-            <span>STRUCTURED FOREX EDUCATION</span>
-          </div>
+      {/* Risk Notice Strip */}
+      <RiskNoticeStrip />
 
-          <h1 className="herbaria-title" style={{ fontSize: 'clamp(28px, 3.8vw, 44px)', fontWeight: 800, marginBottom: '16px' }}>
-            Forex Academy: The 30-Lesson Structured Curriculum
-          </h1>
-
-          <div className="herbaria-italic-quote" style={{ marginBottom: '20px' }}>
-            &ldquo;A progressive, rule-based syllabus engineered to build disciplined trading skills from first principles &mdash; accessible to all developing traders with zero platform fees.&rdquo;
-          </div>
-
-          <p style={{ fontSize: '15.5px', lineHeight: 1.7, color: 'var(--text-secondary)', maxWidth: '820px', margin: 0 }}>
-            Master currency mechanics, chart analysis, institutional Smart Money Concepts, and rigorous risk management across five structured stages. Every lesson includes verified learning objectives, real-market examples, technical diagrams, and comprehension quizzes.
-          </p>
-        </header>
-
-        {/* Section 02: Progress Tracker */}
-        <section
-          style={{
-            border: '1px solid var(--hb-hairline-citron)',
-            backgroundColor: 'var(--hb-bg-primary)',
-            padding: '32px',
-            marginBottom: '48px',
-          }}
-          aria-label="Student Curriculum Progress"
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px', marginBottom: '20px' }}>
+      {/* 01 / The Educational Standard */}
+      <section className="rd-section" aria-labelledby="standard-title">
+        <div className="rd-container">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+              gap: '48px',
+              alignItems: 'start',
+            }}
+          >
             <div>
-              <div style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '10.5px', letterSpacing: '0.2em', color: 'var(--hb-accent-citron)', textTransform: 'uppercase', marginBottom: '6px' }}>
-                CURRICULUM PROGRESS TRACKER
+              <div className="rd-eyebrow">
+                <span className="rd-eyebrow-rule" aria-hidden="true" />
+                <span>01 / THE EDUCATIONAL STANDARD</span>
               </div>
-              <h2 style={{ fontFamily: 'var(--font-herbaria-display)', fontSize: '24px', color: 'var(--text-primary)', margin: '0 0 4px', fontWeight: 500 }}>
-                {passedCount} of {totalLessons} Units Certified ({progressPercent}%)
+              <h2 id="standard-title" className="rd-h2">
+                Built From First Principles, Not Shortcuts
               </h2>
-              <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                100% Free Educational Access &bull; Self-Paced Progression
-              </div>
+              <p className="rd-section-intro">
+                The curriculum begins with absolute fundamentals &mdash; what Forex is, how currency pairs operate, what pips and lot sizes mean &mdash; before advancing to complex technical analysis.
+              </p>
             </div>
 
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
-              {passedCount >= 5 && (
-                <CelebrationTriggerButton
-                  levelKey={passedCount >= 30 ? 'advanced' : passedCount >= 22 ? 'intermediate' : passedCount >= 12 ? 'beginner' : 'foundation'}
-                  label={passedCount >= 30 ? 'Master Certificate' : passedCount >= 22 ? 'Level 3 Honors' : passedCount >= 12 ? 'Level 2 Honors' : 'Level 1 Honors'}
-                />
-              )}
-              <Link
-                href={courseComplete ? '/academy' : `/academy/lesson-${firstIncompleteLesson}`}
-                className="btn btn-primary"
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {[
+                {
+                  title: 'Sequenced, not scattered',
+                  desc: 'Each unit assumes the previous one. You are not dropped into advanced concepts before the mechanics are clear.',
+                  icon: (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <line x1="8" y1="6" x2="21" y2="6" />
+                      <line x1="8" y1="12" x2="21" y2="12" />
+                      <line x1="8" y1="18" x2="21" y2="18" />
+                      <line x1="3" y1="6" x2="3.01" y2="6" />
+                      <line x1="3" y1="12" x2="3.01" y2="12" />
+                      <line x1="3" y1="18" x2="3.01" y2="18" />
+                    </svg>
+                  ),
+                },
+                {
+                  title: 'Outcomes, not page counts',
+                  desc: 'Every stage states what you should be able to calculate or identify once it is complete.',
+                  icon: (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ),
+                },
+                {
+                  title: 'Self-paced by design',
+                  desc: 'Study around your own schedule. There are no live-session obligations to keep up with.',
+                  icon: (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                  ),
+                },
+              ].map((item, idx) => (
+                <div
+                  key={item.title}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '32px 1fr',
+                    gap: '14px',
+                    padding: '18px 0',
+                    borderTop: idx === 0 ? '1px solid var(--rd-border)' : undefined,
+                    borderBottom: '1px solid var(--rd-border)',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--rd-border)',
+                      background: 'var(--rd-bg-alt)',
+                      color: 'var(--rd-gold-text)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {item.icon}
+                  </span>
+                  <div>
+                    <h3
+                      style={{
+                        fontFamily: 'var(--font-serif)',
+                        fontSize: '15.5px',
+                        fontWeight: 500,
+                        color: 'var(--rd-text)',
+                        margin: '0 0 4px',
+                      }}
+                    >
+                      {item.title}
+                    </h3>
+                    <p
+                      style={{
+                        fontSize: '12.5px',
+                        lineHeight: 1.6,
+                        color: 'var(--rd-text-secondary)',
+                        margin: 0,
+                      }}
+                    >
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 02 / Your Study Desk */}
+      <section className="rd-section-alt" aria-labelledby="study-desk-title">
+        <div className="rd-container">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gap: '32px',
+              alignItems: 'start',
+              marginBottom: '24px',
+            }}
+          >
+            {/* Left Column: Heading + 2 Link Cards */}
+            <div>
+              <div className="rd-eyebrow">
+                <span className="rd-eyebrow-rule" aria-hidden="true" />
+                <span>02 / YOUR STUDY DESK</span>
+              </div>
+              <h2 id="study-desk-title" className="rd-h2">
+                Save the Stages You Are Working Through
+              </h2>
+              <p className="rd-section-intro" style={{ marginBottom: '24px' }}>
+                Bookmark any stage in the syllabus below and it will stay here on this device, so you can return to the same unit without searching for it again.
+              </p>
+
+              <div
                 style={{
-                  backgroundColor: 'var(--accent-gold)',
-                  color: '#07130F',
-                  fontWeight: 700,
-                  fontSize: '13px',
-                  padding: '10px 20px',
-                  borderRadius: '4px',
-                  textDecoration: 'none'
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                  gap: '14px',
                 }}
               >
-                {courseComplete ? 'Curriculum Complete' : passedCount > 0 ? `Resume Lesson ${String(firstIncompleteLesson).padStart(2, '0')}` : 'Begin Lesson 01'} &rarr;
-              </Link>
+                <div
+                  style={{
+                    background: 'var(--rd-bg-card)',
+                    border: '1px solid var(--rd-border)',
+                    borderRadius: 'var(--rd-radius)',
+                    padding: '20px 18px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--rd-border)',
+                      background: 'var(--rd-bg)',
+                      color: 'var(--rd-gold-text)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: '12px',
+                    }}
+                    aria-hidden="true"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <line x1="8" y1="6" x2="21" y2="6" />
+                      <line x1="8" y1="12" x2="21" y2="12" />
+                      <line x1="8" y1="18" x2="21" y2="18" />
+                      <line x1="3" y1="6" x2="3.01" y2="6" />
+                      <line x1="3" y1="12" x2="3.01" y2="12" />
+                      <line x1="3" y1="18" x2="3.01" y2="18" />
+                    </svg>
+                  </span>
+                  <h3
+                    style={{
+                      fontFamily: 'var(--font-serif)',
+                      fontSize: '15.5px',
+                      fontWeight: 500,
+                      color: 'var(--rd-text)',
+                      margin: '0 0 6px',
+                    }}
+                  >
+                    Syllabus at a Glance
+                  </h3>
+                  <p
+                    style={{
+                      fontSize: '12px',
+                      lineHeight: 1.55,
+                      color: 'var(--rd-text-secondary)',
+                      margin: '0 0 16px',
+                      flex: 1,
+                    }}
+                  >
+                    All 40 lessons, five stages, and every outcome on a single printable page.
+                  </p>
+                  <Link
+                    href="/academy/syllabus"
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      letterSpacing: '0.12em',
+                      textTransform: 'uppercase',
+                      color: 'var(--rd-text)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <span>OPEN THE SUMMARY</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </Link>
+                </div>
+
+                <div
+                  style={{
+                    background: 'var(--rd-bg-card)',
+                    border: '1px solid var(--rd-border)',
+                    borderRadius: 'var(--rd-radius)',
+                    padding: '20px 18px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--rd-border)',
+                      background: 'var(--rd-bg)',
+                      color: 'var(--rd-gold-text)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: '12px',
+                    }}
+                    aria-hidden="true"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                    </svg>
+                  </span>
+                  <h3
+                    style={{
+                      fontFamily: 'var(--font-serif)',
+                      fontSize: '15.5px',
+                      fontWeight: 500,
+                      color: 'var(--rd-text)',
+                      margin: '0 0 6px',
+                    }}
+                  >
+                    Trading Glossary
+                  </h3>
+                  <p
+                    style={{
+                      fontSize: '12px',
+                      lineHeight: 1.55,
+                      color: 'var(--rd-text-secondary)',
+                      margin: '0 0 16px',
+                      flex: 1,
+                    }}
+                  >
+                    Plain-language definitions for the terms used throughout the curriculum.
+                  </p>
+                  <Link
+                    href="/academy/glossary"
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      letterSpacing: '0.12em',
+                      textTransform: 'uppercase',
+                      color: 'var(--rd-text)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <span>BROWSE THE TERMS</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Saved Stages Panel */}
+            <div
+              style={{
+                background: 'var(--rd-bg-card)',
+                border: '1px solid var(--rd-border)',
+                borderRadius: 'var(--rd-radius)',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '14px 20px',
+                  borderBottom: '1px solid var(--rd-border-subtle)',
+                }}
+              >
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    fontSize: '9.5px',
+                    fontWeight: 700,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: 'var(--rd-text)',
+                  }}
+                >
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--rd-gold)" strokeWidth="2.2" aria-hidden="true">
+                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span>SAVED STAGES</span>
+                </span>
+                <span
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    border: '1px solid var(--rd-border)',
+                    color: 'var(--rd-text-muted)',
+                  }}
+                >
+                  {savedStageObjects.length}/5
+                </span>
+              </div>
+
+              <div style={{ padding: '22px 20px' }}>
+                {savedStageObjects.length === 0 ? (
+                  <div>
+                    <div
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '50%',
+                        border: '1px dashed var(--rd-border-strong)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--rd-text-muted)',
+                        marginBottom: '12px',
+                      }}
+                      aria-hidden="true"
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                      </svg>
+                    </div>
+                    <p
+                      style={{
+                        fontSize: '12px',
+                        lineHeight: 1.6,
+                        color: 'var(--rd-text-secondary)',
+                        margin: '0 0 14px',
+                        maxWidth: '340px',
+                      }}
+                    >
+                      Nothing saved yet. Use the bookmark icon beside any stage in the syllabus and it will appear here.
+                    </p>
+                    <a
+                      href="#syllabus"
+                      className="rd-btn-outline-light"
+                      style={{ padding: '7px 14px', fontSize: '11.5px' }}
+                    >
+                      <span>Go to the syllabus</span>
+                      <span aria-hidden="true">&darr;</span>
+                    </a>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {savedStageObjects.map((st) => (
+                      <div
+                        key={st.stageNum}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          padding: '10px 12px',
+                          border: '1px solid var(--rd-border-subtle)',
+                          borderRadius: 'var(--rd-radius-sm)',
+                          background: 'var(--rd-bg)',
+                        }}
+                      >
+                        <div>
+                          <div
+                            style={{
+                              fontSize: '9.5px',
+                              fontWeight: 700,
+                              letterSpacing: '0.12em',
+                              textTransform: 'uppercase',
+                              color: 'var(--rd-gold-text)',
+                            }}
+                          >
+                            {st.stageCode} &bull; {st.rangeLabel}
+                          </div>
+                          <div
+                            style={{
+                              fontFamily: 'var(--font-serif)',
+                              fontSize: '14.5px',
+                              fontWeight: 500,
+                              color: 'var(--rd-text)',
+                            }}
+                          >
+                            {st.title}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <Link
+                            href={st.href}
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              color: 'var(--rd-gold-text)',
+                            }}
+                          >
+                            Study &rarr;
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => removeSavedStage(st.stageNum)}
+                            aria-label={`Remove ${st.title} from saved stages`}
+                            style={{
+                              background: 'transparent',
+                              border: '1px solid var(--rd-border)',
+                              borderRadius: '3px',
+                              padding: '3px 7px',
+                              fontSize: '10.5px',
+                              color: 'var(--rd-text-muted)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div
+                style={{
+                  padding: '10px 20px',
+                  borderTop: '1px solid var(--rd-border-subtle)',
+                  background: 'var(--rd-bg)',
+                  fontSize: '10.5px',
+                  color: 'var(--rd-text-muted)',
+                }}
+              >
+                Saved in this browser only. Nothing is uploaded.
+              </div>
             </div>
           </div>
 
-          {/* Progress Bar */}
+          {/* Below: Suggested Study Plan */}
           <div
-            role="progressbar"
-            aria-label="Course progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progressPercent}
             style={{
-              width: '100%',
-              height: '8px',
-              background: 'var(--bg-surface-2)',
-              border: '1px solid var(--hb-hairline-amber)',
-              overflow: 'hidden'
+              background: 'var(--rd-bg-card)',
+              border: '1px solid var(--rd-border)',
+              borderRadius: 'var(--rd-radius)',
+              padding: '24px 26px',
             }}
           >
             <div
               style={{
-                width: `${progressPercent}%`,
-                height: '100%',
-                background: 'var(--hb-accent-citron)',
-                transition: 'width 0.4s ease'
-              }}
-            />
-          </div>
-        </section>
-
-        {/* Section 03: The 5 Curriculum Stages */}
-        <section style={{ marginBottom: '48px' }}>
-          <div style={{ marginBottom: '20px' }}>
-            <span style={{ fontFamily: 'var(--font-herbaria-mono)', fontSize: '11px', color: 'var(--hb-accent-amber)', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-              CURRICULUM ARCHITECTURE
-            </span>
-            <h2 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', margin: '6px 0 0' }}>
-              Five Progressive Learning Stages
-            </h2>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-            <div
-              onClick={() => setSelectedCategory('fundamentals')}
-              style={{
-                background: selectedCategory === 'fundamentals' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
-                border: `1px solid ${selectedCategory === 'fundamentals' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
-                padding: '20px',
-                cursor: 'pointer',
-                borderRadius: '6px',
-                transition: 'border-color 0.15s ease'
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: '20px',
+                flexWrap: 'wrap',
+                paddingBottom: '18px',
+                borderBottom: '1px solid var(--rd-border-subtle)',
               }}
             >
-              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
-                STAGE 01 &bull; LESSONS 1-7
-              </div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-                Forex Fundamentals
-              </h3>
-              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                Currency pairs, quotes, bid/ask spreads, pip calculations, and contract lot sizing.
-              </p>
-            </div>
-
-            <div
-              onClick={() => setSelectedCategory('technical')}
-              style={{
-                background: selectedCategory === 'technical' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
-                border: `1px solid ${selectedCategory === 'technical' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
-                padding: '20px',
-                cursor: 'pointer',
-                borderRadius: '6px',
-                transition: 'border-color 0.15s ease'
-              }}
-            >
-              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
-                STAGE 02 &bull; LESSONS 8-14
-              </div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-                Technical Analysis
-              </h3>
-              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                Leverage, margin, MT5 navigation, order types, candlestick patterns, and support/resistance.
-              </p>
-            </div>
-
-            <div
-              onClick={() => setSelectedCategory('smc')}
-              style={{
-                background: selectedCategory === 'smc' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
-                border: `1px solid ${selectedCategory === 'smc' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
-                padding: '20px',
-                cursor: 'pointer',
-                borderRadius: '6px',
-                transition: 'border-color 0.15s ease'
-              }}
-            >
-              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
-                STAGE 03 &bull; LESSONS 15-20
-              </div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-                Smart Money Concepts
-              </h3>
-              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                Market structure trends, multiple timeframe analysis, economic events, and session liquidity.
-              </p>
-            </div>
-
-            <div
-              onClick={() => setSelectedCategory('strategies')}
-              style={{
-                background: selectedCategory === 'strategies' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
-                border: `1px solid ${selectedCategory === 'strategies' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
-                padding: '20px',
-                cursor: 'pointer',
-                borderRadius: '6px',
-                transition: 'border-color 0.15s ease'
-              }}
-            >
-              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
-                STAGE 04 &bull; LESSONS 21-25
-              </div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-                Trading Strategies
-              </h3>
-              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                Risk-to-reward asymmetry, trade journaling, position sizing math, and capital preservation.
-              </p>
-            </div>
-
-            <div
-              onClick={() => setSelectedCategory('risk')}
-              style={{
-                background: selectedCategory === 'risk' ? 'var(--bg-surface-2)' : 'var(--bg-surface-1)',
-                border: `1px solid ${selectedCategory === 'risk' ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
-                padding: '20px',
-                cursor: 'pointer',
-                borderRadius: '6px',
-                transition: 'border-color 0.15s ease'
-              }}
-            >
-              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '6px' }}>
-                STAGE 05 &bull; LESSONS 26-30
-              </div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-                Risk &amp; Psychology
-              </h3>
-              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                Trading psychology, strategy backtesting, spot gold mechanics, and expectancy evaluation.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Section 04: Filter Bar & Lesson Cards */}
-        <section style={{ marginBottom: '72px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px', borderBottom: '1px solid var(--hb-hairline-amber)', paddingBottom: '16px' }}>
-            <div className="herbaria-plate-kicker" style={{ margin: 0 }}>
-              <span>CURRICULUM SPECIMEN CATALOG</span>
-              <span style={{ color: 'var(--hb-accent-amber)' }}>/</span>
-              <span>SHOWING {filteredLessons.length} OF 30 UNITS</span>
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('all')}
-                style={{
-                  fontFamily: 'var(--font-herbaria-mono)',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  padding: '6px 12px',
-                  borderRadius: '4px',
-                  border: '1px solid',
-                  borderColor: selectedCategory === 'all' ? 'var(--hb-accent-citron)' : 'var(--hb-hairline-amber)',
-                  backgroundColor: selectedCategory === 'all' ? 'var(--hb-accent-citron)' : 'transparent',
-                  color: selectedCategory === 'all' ? '#07130F' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                All (30)
-              </button>
-              {(['fundamentals', 'technical', 'smc', 'strategies', 'risk'] as const).map((cat) => {
-                const label =
-                  cat === 'fundamentals'
-                    ? '01. Fundamentals'
-                    : cat === 'technical'
-                    ? '02. Technical'
-                    : cat === 'smc'
-                    ? '03. Smart Money'
-                    : cat === 'strategies'
-                    ? '04. Strategies'
-                    : '05. Risk & Psych';
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
+              <div style={{ maxWidth: '580px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+                  <span
                     style={{
-                      fontFamily: 'var(--font-herbaria-mono)',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      letterSpacing: '0.1em',
-                      textTransform: 'uppercase',
-                      padding: '6px 12px',
+                      width: '24px',
+                      height: '24px',
                       borderRadius: '4px',
-                      border: '1px solid',
-                      borderColor: selectedCategory === cat ? 'var(--hb-accent-citron)' : 'var(--hb-hairline-amber)',
-                      backgroundColor: selectedCategory === cat ? 'var(--hb-accent-citron)' : 'transparent',
-                      color: selectedCategory === cat ? '#07130F' : 'var(--text-secondary)',
-                      cursor: 'pointer',
+                      border: '1px solid var(--rd-border)',
+                      background: 'var(--rd-bg)',
+                      color: 'var(--rd-gold-text)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                    aria-hidden="true"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                      <line x1="16" y1="2" x2="16" y2="6" />
+                      <line x1="8" y1="2" x2="8" y2="6" />
+                      <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                  </span>
+                  <h3
+                    style={{
+                      fontFamily: 'var(--font-serif)',
+                      fontSize: '16px',
+                      fontWeight: 500,
+                      color: 'var(--rd-text)',
+                      margin: 0,
                     }}
                   >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                    Suggested Study Plan
+                  </h3>
+                </div>
+                <p style={{ fontSize: '12px', color: 'var(--rd-text-secondary)', margin: 0, lineHeight: 1.55 }}>
+                  Your saved stages, spread across consecutive weeks. This is a suggested rhythm, not a deadline &mdash; change the pace whenever your week changes.
+                </p>
+              </div>
 
-          {/* 30 Lesson Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
-            {filteredLessons.map((lesson) => {
-              const isCompleted = completedLessons.includes(lesson.globalNum);
-              const wordCount = lesson.content ? lesson.content.split(/\s+/).length : 500;
-              const estReadingTime = `${Math.max(3, Math.ceil(wordCount / 180))} min read`;
-              const catInfo = getLessonCategory(lesson.globalNum);
-
-              let statusBadge = (
-                <span className="herbaria-badge-sharp" style={{ background: 'var(--bg-surface-2)', color: 'var(--text-primary)', border: '1px solid var(--border-default)' }}>
-                  AVAILABLE TO STUDY
-                </span>
-              );
-
-              if (isCompleted) {
-                statusBadge = (
-                  <span className="herbaria-badge-sharp" style={{ background: 'rgba(200, 212, 0, 0.2)', color: 'var(--hb-accent-citron)', border: '1px solid var(--hb-accent-citron)' }}>
-                    PASSED
-                  </span>
-                );
-              } else if (lesson.globalNum === firstIncompleteLesson) {
-                statusBadge = (
-                  <span className="herbaria-badge-sharp" style={{ background: 'var(--accent-gold-subtle)', color: 'var(--accent-gold)', border: '1px solid var(--border-accent)' }}>
-                    NEXT LESSON
-                  </span>
-                );
-              }
-
-              return (
-                <article
-                  key={lesson.id}
+              <div>
+                <div
                   style={{
-                    backgroundColor: 'var(--bg-surface-1)',
-                    border: `1px solid ${lesson.globalNum === firstIncompleteLesson ? 'var(--hb-accent-citron)' : 'var(--border-default)'}`,
-                    borderRadius: '8px',
-                    padding: '24px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    transition: 'border-color 0.2s ease, transform 0.2s ease',
+                    fontSize: '9px',
+                    fontWeight: 700,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: 'var(--rd-text-muted)',
+                    marginBottom: '6px',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                    <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', fontWeight: 700, color: 'var(--accent-gold)' }}>
-                      LESSON {String(lesson.globalNum).padStart(2, '0')}
-                    </span>
-                    {statusBadge}
-                  </div>
-
-                  <div style={{ fontSize: '10.5px', fontFamily: 'monospace', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                    {catInfo.name} &bull; {estReadingTime}
-                  </div>
-
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 10px', lineHeight: 1.35 }}>
-                    {lesson.title}
-                  </h3>
-
-                  <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 20px', flex: 1 }}>
-                    {lesson.summary}
-                  </p>
-
-                  <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                      Comprehension Quiz Included
-                    </span>
-                    <Link
-                      href={`/academy/lesson-${lesson.globalNum}`}
-                      className="btn btn-secondary"
-                      style={{ fontSize: '12.5px', padding: '6px 14px', borderRadius: '4px' }}
-                    >
-                      {isCompleted ? 'Review Unit' : 'Start Lesson'} &rarr;
-                    </Link>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Section 05: Broker Partnership Transparency */}
-        <section
-          style={{
-            borderTop: '1px solid var(--hb-hairline-amber)',
-            paddingTop: '36px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '24px',
-          }}
-        >
-          <div>
-            <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>
-              BROKER PARTNERSHIP TRANSPARENCY
+                  WEEKLY PACE
+                </div>
+                <div
+                  role="group"
+                  aria-label="Weekly study pace"
+                  style={{
+                    display: 'inline-flex',
+                    border: '1px solid var(--rd-border)',
+                    borderRadius: '999px',
+                    padding: '2px',
+                    background: 'var(--rd-bg)',
+                  }}
+                >
+                  {(['light', 'steady', 'focused'] as const).map((option) => {
+                    const active = pace === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setPace(option)}
+                        style={{
+                          border: 'none',
+                          borderRadius: '999px',
+                          padding: '5px 12px',
+                          fontSize: '9.5px',
+                          fontWeight: 700,
+                          letterSpacing: '0.1em',
+                          textTransform: 'uppercase',
+                          cursor: 'pointer',
+                          background: active ? '#0A1410' : 'transparent',
+                          color: active ? '#F7F5EE' : 'var(--rd-text-secondary)',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        {option}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-            <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '780px', margin: 0, lineHeight: 1.6 }}>
-              Velarion Markets has an affiliate partnership with JustMarkets. A broker account or deposit is never required to access educational lessons. When learners choose to trade, your funds remain in your custody with the regulated broker under its terms and licenses.
-            </p>
+
+            <div style={{ paddingTop: '20px' }}>
+              {weeklySchedule.length === 0 ? (
+                <div>
+                  <div
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      border: '1px dashed var(--rd-border-strong)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--rd-text-muted)',
+                      marginBottom: '10px',
+                    }}
+                    aria-hidden="true"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                      <line x1="16" y1="2" x2="16" y2="6" />
+                      <line x1="8" y1="2" x2="8" y2="6" />
+                      <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                  </div>
+                  <p
+                    style={{
+                      fontSize: '12px',
+                      lineHeight: 1.6,
+                      color: 'var(--rd-text-secondary)',
+                      margin: 0,
+                      maxWidth: '460px',
+                    }}
+                  >
+                    Save at least one stage above and a week-by-week schedule will be built here automatically, beginning with the earliest stage you saved.
+                  </p>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                    gap: '12px',
+                  }}
+                >
+                  {weeklySchedule.map((week) => (
+                    <div
+                      key={week.weekNum}
+                      style={{
+                        border: '1px solid var(--rd-border-subtle)',
+                        borderRadius: 'var(--rd-radius-sm)',
+                        background: 'var(--rd-bg)',
+                        padding: '14px 16px',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: '8px',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            letterSpacing: '0.12em',
+                            textTransform: 'uppercase',
+                            color: 'var(--rd-gold-text)',
+                          }}
+                        >
+                          WEEK {String(week.weekNum).padStart(2, '0')}
+                        </span>
+                        <span style={{ fontSize: '10px', color: 'var(--rd-text-muted)' }}>
+                          {week.stageLabels.join(', ')}
+                        </span>
+                      </div>
+                      <ul
+                        style={{
+                          listStyle: 'none',
+                          padding: 0,
+                          margin: 0,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '6px',
+                        }}
+                      >
+                        {week.lessons.map((l) => (
+                          <li key={l.globalNum}>
+                            <Link
+                              href={`/academy/lesson-${l.globalNum}`}
+                              style={{
+                                fontSize: '12px',
+                                color: 'var(--rd-text)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '6px',
+                              }}
+                            >
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <strong style={{ color: 'var(--rd-gold-text)', marginRight: '5px' }}>
+                                  L{String(l.globalNum).padStart(2, '0')}
+                                </strong>
+                                {l.title}
+                              </span>
+                              {l.isDraft && <span className="rd-draft-pill">Draft</span>}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-          <Link href="/legal/ib-disclosure" className="btn btn-ghost" style={{ border: '1px solid var(--border-default)', fontSize: '12px' }}>
-            Read Partner Disclosure &rarr;
-          </Link>
-        </section>
-      </div>
+        </div>
+      </section>
+
+      {/* 03 / Syllabus Breakdown */}
+      <section id="syllabus" className="rd-section" aria-labelledby="academy-syllabus-title">
+        <div className="rd-container">
+          <SectionHeader
+            id="academy-syllabus-title"
+            eyebrow="03 / SYLLABUS BREAKDOWN"
+            title="The 40-Lesson Learning Programme"
+            intro="Our complete Forex curriculum is organized into five progressive stages. All 40 lessons are available for self-paced study with clear outcomes and comprehension checks."
+            rightMeta={
+              <span className="rd-section-right-pill">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+                <span>40 LESSONS &bull; 5 STAGES</span>
+              </span>
+            }
+          />
+
+          <StageAccordion defaultOpenStage={1} showLessonLinks={true} />
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+              marginTop: '22px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ fontSize: '11.5px', color: 'var(--rd-text-muted)', lineHeight: 1.6 }}>
+              <div>Educational access is free. No broker account or deposit is required to study.</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--rd-gold)" strokeWidth="2" aria-hidden="true">
+                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                </svg>
+                <span>Bookmark any stage to keep it on your study desk.</span>
+              </div>
+            </div>
+
+            <Link href="/login" className="rd-btn-outline-light">
+              <span>Create a Free Learning Account</span>
+              <span aria-hidden="true">&rarr;</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 04 / What Shapes the Teaching */}
+      <section className="rd-section-alt" aria-labelledby="principles-title">
+        <div className="rd-container">
+          <SectionHeader
+            id="principles-title"
+            eyebrow="04 / WHAT SHAPES THE TEACHING"
+            title="The Principles Behind the Lessons"
+            intro="We believe sustainable trading is built on mathematical discipline, sound risk management, and rigorous market education rather than get-rich-quick claims."
+            centered
+          />
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: '20px',
+            }}
+          >
+            {HOME_VALUE_PROPS.slice(0, 3).map((item) => (
+              <div
+                key={item.num}
+                style={{
+                  background: 'var(--rd-bg-card)',
+                  border: '1px solid var(--rd-border)',
+                  borderRadius: 'var(--rd-radius)',
+                  padding: '26px 24px',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '9px',
+                    fontWeight: 700,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: 'var(--rd-gold-text)',
+                    marginBottom: '10px',
+                  }}
+                >
+                  {item.num} / ADVANTAGE
+                </div>
+                <h3
+                  style={{
+                    fontFamily: 'var(--font-serif)',
+                    fontSize: '17px',
+                    fontWeight: 500,
+                    color: 'var(--rd-text)',
+                    margin: '0 0 8px',
+                  }}
+                >
+                  {item.title}
+                </h3>
+                <p
+                  style={{
+                    fontSize: '12.5px',
+                    lineHeight: 1.65,
+                    color: 'var(--rd-text-secondary)',
+                    margin: 0,
+                  }}
+                >
+                  {item.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Band */}
+      <CTABand />
     </div>
   );
 }
