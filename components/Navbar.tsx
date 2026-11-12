@@ -19,25 +19,18 @@ export default function Navbar() {
     role?: string;
     isAdmin?: boolean;
   } | null>(null);
-  const [theme, setTheme] = useState<'light' | 'dark'>(isTerminalPage ? 'dark' : 'light');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
-  // Synchronize client eye-comfort theme preference (Terminal defaults to dark green)
+  // Synchronize client eye-comfort theme preference
   useEffect(() => {
     try {
-      if (isTerminalPage) {
-        const savedTerminal = localStorage.getItem('velarion_terminal_theme') as 'light' | 'dark' | null;
-        const effective = savedTerminal || 'dark';
-        setTheme(effective);
-        document.documentElement.setAttribute('data-theme', effective);
+      const saved = localStorage.getItem('velarion_theme') as 'light' | 'dark' | null;
+      const effective = saved || 'light';
+      setTheme(effective);
+      if (effective === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
       } else {
-        const saved = localStorage.getItem('velarion_theme') as 'light' | 'dark' | null;
-        const effective = saved || 'light';
-        setTheme(effective);
-        if (effective === 'dark') {
-          document.documentElement.setAttribute('data-theme', 'dark');
-        } else {
-          document.documentElement.removeAttribute('data-theme');
-        }
+        document.documentElement.removeAttribute('data-theme');
       }
     } catch {
       // ignore
