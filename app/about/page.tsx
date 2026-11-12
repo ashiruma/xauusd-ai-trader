@@ -1,208 +1,452 @@
 import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { OPERATING_MODEL_FACTS } from '@/lib/site-data';
+import PageHero from '@/components/shared/PageHero';
+import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
+import SectionHeader from '@/components/shared/SectionHeader';
+import CTABand from '@/components/shared/CTABand';
 
 export const metadata: Metadata = {
-  title: 'About Velarion Markets | Forex Education & Trading Development',
-  description: 'Learn about Velarion Markets: our mission to provide structured Forex education, risk management discipline, and transparent market development.',
+  title: 'About Velarion Markets | Mission & Operating Model',
+  description:
+    'Velarion Markets is an independent Forex education and trading development platform providing a 40-lesson curriculum, trading strategy documentation, and analytical tools.',
+  alternates: {
+    canonical: '/about',
+  },
 };
 
 export default function AboutPage() {
   return (
-    <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
-      {/* Header Banner */}
-      <section style={{ borderBottom: '1px solid var(--border-default)', padding: '64px 24px 56px', backgroundColor: 'var(--bg-surface-1)' }}>
-        <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 12px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--border-accent)', borderRadius: '6px', marginBottom: '16px' }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase' }}>
-              ABOUT VELARION MARKETS
-            </span>
-          </div>
-          <h1 style={{ fontSize: '36px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.5px', marginBottom: '16px' }}>
-            Knowledge First. Skills Built. Disciplined Execution.
-          </h1>
-          <p style={{ fontSize: '16px', color: 'var(--text-secondary)', maxWidth: '780px', lineHeight: 1.7, margin: 0 }}>
-            Velarion Markets is a Forex education and trading development platform created to help individuals understand financial markets, develop practical analytical skills, and approach trading with consistent discipline.
-          </p>
-        </div>
-      </section>
+    <div style={{ backgroundColor: 'var(--rd-bg-ivory, #FDFBF6)', color: 'var(--rd-text-dark, #141A16)' }}>
+      {/* Hero */}
+      <PageHero
+        eyebrowLeft="About Velarion"
+        eyebrowRight="Mission & Operating Model"
+        title="Understanding Markets Before Risking Capital"
+        description="Velarion Markets is an independent Forex education and trading development platform. We provide structured learning resources, trading strategy documentation, and analytical tools to help individuals understand financial markets and trade with discipline."
+        actions={[
+          {
+            label: 'Explore the Academy',
+            href: '/academy',
+            variant: 'gold',
+            arrow: true,
+          },
+          {
+            label: 'Contact the Team',
+            href: '#contact',
+            variant: 'outline-light',
+          },
+        ]}
+      />
 
-      {/* Main Content */}
-      <section style={{ padding: '64px 24px 96px', maxWidth: '1080px', margin: '0 auto' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '48px' }}>
-          
-          {/* Mission & Purpose */}
-          <div style={{
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-default)',
-            borderRadius: '12px',
-            padding: '36px 32px',
-          }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', fontWeight: 700, textTransform: 'uppercase' }}>
-              OUR MISSION
-            </span>
-            <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: '10px 0 16px' }}>
-              Bridging the Gap Between Education and Practical Trading
-            </h2>
-            <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: '16px' }}>
-              Most retail traders enter the financial markets without a structured curriculum or an understanding of mathematical risk. The result is often rapid capital depletion and psychological frustration.
-            </p>
-            <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: 1.7, margin: 0 }}>
-              Velarion was built on a different principle: <strong>clarity before capital</strong>. We provide a complete 30-lesson structured programme starting with absolute fundamentals &mdash; bid/ask spreads, pips, and order types &mdash; moving through technical analysis and Smart Money Concepts, and culminating in advanced risk management and trading psychology.
-            </p>
-          </div>
+      {/* Risk Notice Strip */}
+      <RiskNoticeStrip />
 
-          {/* Core Values Grid */}
-          <div>
-            <div style={{ marginBottom: '24px' }}>
-              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', fontWeight: 700, textTransform: 'uppercase' }}>
-                FOUNDATIONAL VALUES
-              </span>
-              <h2 style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)', margin: '8px 0 0' }}>
-                What Sets Velarion Apart
+      {/* 01 / WHY WE EXIST */}
+      <section className="rd-section rd-section-ivory">
+        <div className="rd-container">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+              gap: '48px',
+              alignItems: 'center',
+            }}
+          >
+            {/* Left Copy Column */}
+            <div>
+              <div className="rd-section-eyebrow">
+                <span className="rd-section-eyebrow-rule" aria-hidden="true" />
+                <span>01 / WHY WE EXIST</span>
+              </div>
+              <h2
+                className="rd-section-title"
+                style={{ maxWidth: '460px', marginBottom: '20px' }}
+              >
+                Structured Education, Not Promises
               </h2>
-            </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-              <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '10px', padding: '24px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                  01. Structure Over Hype
-                </div>
-                <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                  Step-by-Step Learning
-                </h3>
-                <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                  A syllabus sequenced from basic definitions to professional market mechanics. Each lesson includes clear objectives, visual diagrams, and comprehension checks.
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '16px',
+                  fontSize: '14px',
+                  color: 'var(--rd-text-body, #3B443E)',
+                  lineHeight: 1.75,
+                  maxWidth: '520px',
+                }}
+              >
+                <p style={{ margin: 0 }}>
+                  Most people entering Forex are handed signals and screenshots before they
+                  understand what a pip is. Velarion exists to reverse that order.
                 </p>
-              </div>
-
-              <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '10px', padding: '24px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                  02. 100% Non-Custodial
-                </div>
-                <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                  Your Capital Stays With Your Broker
-                </h3>
-                <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                  Velarion never holds deposits, never manages trading funds, and never requests your broker master password. Your capital remains under your complete control with your chosen broker.
+                <p style={{ margin: 0 }}>
+                  The platform begins with currency mechanics, quote reading, spreads and contract
+                  sizing, then progresses through execution, market structure, Smart Money Concepts,
+                  risk architecture and trading psychology.
                 </p>
-              </div>
-
-              <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '10px', padding: '24px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                  03. Mathematical Risk First
-                </div>
-                <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                  Strict Risk Governors
-                </h3>
-                <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                  We teach that win rate alone does not ensure survival. We emphasize risk-to-reward asymmetry, position sizing formulas, drawdown limits, and psychological discipline.
+                <p style={{ margin: 0 }}>
+                  Everything is sequenced so a complete beginner can build foundational literacy
+                  before encountering intermediate and advanced material. Nothing in the curriculum
+                  depends on depositing money with a broker.
                 </p>
-              </div>
-
-              <div style={{ background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: '10px', padding: '24px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--accent-gold)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                  04. Transparent Partnership
-                </div>
-                <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                  Disclosed Broker Relationship
-                </h3>
-                <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                  We disclose our affiliate partnership with JustMarkets openly. Using our link supports platform education, but is never required to access learning materials.
+                <p style={{ margin: 0 }}>
+                  We publish our operating model openly — including how the affiliate relationship
+                  works and what we do not claim — because credibility in financial education is
+                  earned through disclosure.
                 </p>
               </div>
             </div>
-          </div>
 
-          {/* Three Integrated Offerings */}
-          <div style={{
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-default)',
-            borderRadius: '12px',
-            padding: '36px 32px',
-          }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', fontWeight: 700, textTransform: 'uppercase' }}>
-              OUR PRODUCT SUITE
-            </span>
-            <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: '10px 0 24px' }}>
-              What Velarion Delivers
-            </h2>
+            {/* Right Study Desk Editorial Card */}
+            <figure
+              style={{
+                margin: 0,
+                backgroundColor: '#FAF7F0',
+                border: '1px solid var(--rd-border, #E5DEC9)',
+                borderRadius: '6px',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                aria-hidden="true"
+                style={{
+                  backgroundColor: '#D6BE9B',
+                  borderBottom: '1px solid var(--rd-border, #E5DEC9)',
+                }}
+              >
+                <svg
+                  viewBox="0 0 540 340"
+                  width="100%"
+                  height="auto"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  style={{ display: 'block' }}
+                >
+                  <defs>
+                    <linearGradient id="wallLight" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#DEC8A8" />
+                      <stop offset="60%" stopColor="#C8AC86" />
+                      <stop offset="100%" stopColor="#A68963" />
+                    </linearGradient>
+                    <linearGradient id="deskSurface" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#3B291B" />
+                      <stop offset="100%" stopColor="#23170E" />
+                    </linearGradient>
+                    <linearGradient id="drapeGreen" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#0E2016" />
+                      <stop offset="50%" stopColor="#1B3526" />
+                      <stop offset="100%" stopColor="#0A160F" />
+                    </linearGradient>
+                  </defs>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-                <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 800, color: 'var(--accent-gold)', background: 'var(--accent-gold-subtle)', padding: '4px 10px', borderRadius: '4px' }}>
-                  ACADEMY
-                </span>
-                <div>
-                  <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-                    Forex School (30-Lesson Programme)
-                  </h3>
-                  <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                    Structured courses for beginners and intermediate traders covering currency mechanics, chart analysis, order blocks, fair value gaps, session killzones, and trade journaling.
-                  </p>
-                </div>
+                  {/* Warm Plaster Wall */}
+                  <rect width="540" height="230" fill="url(#wallLight)" />
+
+                  {/* Sunlight Beam */}
+                  <polygon
+                    points="120,0 380,0 540,210 210,230"
+                    fill="#F7EBD6"
+                    opacity="0.28"
+                  />
+
+                  {/* Framed Minimalist Print on Right Wall */}
+                  <rect
+                    x="395"
+                    y="0"
+                    width="145"
+                    height="96"
+                    fill="#26332B"
+                    stroke="#3B2818"
+                    strokeWidth="6"
+                  />
+                  <line x1="415" y1="68" x2="520" y2="38" stroke="#D4A03C" strokeWidth="1.2" opacity="0.55" />
+
+                  {/* Forest Green Curtain on Left */}
+                  <rect x="0" y="0" width="92" height="235" fill="url(#drapeGreen)" />
+                  <line x1="28" y1="0" x2="24" y2="235" stroke="#08120C" strokeWidth="4" opacity="0.5" />
+                  <line x1="62" y1="0" x2="58" y2="235" stroke="#08120C" strokeWidth="5" opacity="0.55" />
+
+                  {/* Dark Wood Study Desk */}
+                  <polygon points="0,215 540,195 540,340 0,340" fill="url(#deskSurface)" />
+
+                  {/* Dark Olive Vase & Botanical Stems */}
+                  <ellipse cx="222" cy="212" rx="22" ry="7" fill="#140D08" opacity="0.45" />
+                  <rect x="206" y="156" width="32" height="52" rx="12" fill="#202D23" />
+                  <rect x="215" y="142" width="14" height="18" rx="3" fill="#26362A" />
+                  <path d="M222 142 C 218 115, 204 95, 196 80" stroke="#4D5E47" strokeWidth="1.8" />
+                  <path d="M222 142 C 228 112, 242 92, 252 76" stroke="#4D5E47" strokeWidth="1.6" />
+                  <circle cx="196" cy="80" r="4" fill="#8FA37E" />
+                  <circle cx="206" cy="94" r="3.5" fill="#7A8F69" />
+                  <circle cx="252" cy="76" r="4" fill="#8FA37E" />
+                  <circle cx="239" cy="92" r="3.5" fill="#7A8F69" />
+                  <circle cx="224" cy="84" r="4" fill="#9BB089" />
+
+                  {/* Ceramic Study Cup */}
+                  <ellipse cx="122" cy="242" rx="22" ry="7" fill="#140D08" opacity="0.5" />
+                  <rect x="104" y="198" width="36" height="42" rx="6" fill="#3D4A3A" />
+                  <ellipse cx="122" cy="198" rx="18" ry="5" fill="#596854" />
+
+                  {/* Small Ceramic Dish */}
+                  <ellipse cx="338" cy="226" rx="36" ry="11" fill="#2D3B2F" />
+                  <ellipse cx="338" cy="223" rx="31" ry="8" fill="#465748" />
+
+                  {/* Open Study Notebook */}
+                  <polygon
+                    points="135,296 290,256 445,298 285,338"
+                    fill="#F4EFE4"
+                    stroke="#D8CGB4"
+                    strokeWidth="1"
+                  />
+                  <line x1="290" y1="256" x2="285" y2="338" stroke="#C8BEA9" strokeWidth="1.5" />
+                  <line x1="175" y1="292" x2="265" y2="270" stroke="#D5CCB8" strokeWidth="1.2" />
+                  <line x1="185" y1="304" x2="268" y2="282" stroke="#D5CCB8" strokeWidth="1.2" />
+                  <line x1="308" y1="274" x2="402" y2="296" stroke="#D5CCB8" strokeWidth="1.2" />
+                  <line x1="305" y1="286" x2="392" y2="306" stroke="#D5CCB8" strokeWidth="1.2" />
+
+                  {/* Printed Syllabus Sheet on Right Edge */}
+                  <polygon
+                    points="420,250 535,232 540,285 452,300"
+                    fill="#EAE3D5"
+                  />
+                  <line x1="442" y1="258" x2="518" y2="246" stroke="#8C8577" strokeWidth="2" />
+                  <line x1="448" y1="268" x2="522" y2="256" stroke="#B5AD9E" strokeWidth="1.2" />
+                  <line x1="454" y1="278" x2="526" y2="266" stroke="#B5AD9E" strokeWidth="1.2" />
+                </svg>
               </div>
 
-              <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-                <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 800, color: 'var(--accent-gold)', background: 'var(--accent-gold-subtle)', padding: '4px 10px', borderRadius: '4px' }}>
-                  STRATEGIES
-                </span>
-                <div>
-                  <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-                    Systematic Trading Methodologies
-                  </h3>
-                  <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                    Documented analytical frameworks including Trend Pullback, Session Breakout, Liquidity Sweep, and Mean Reversion models calibrated for spot gold (XAUUSD) and forex pairs.
-                  </p>
+              <figcaption style={{ padding: '22px 26px' }}>
+                <div
+                  style={{
+                    fontFamily: 'var(--font-serif)',
+                    fontStyle: 'italic',
+                    fontSize: '15.5px',
+                    color: 'var(--rd-text-dark, #141A16)',
+                    lineHeight: 1.5,
+                    marginBottom: '6px',
+                  }}
+                >
+                  &ldquo;Understand the market first. Decide about capital later.&rdquo;
                 </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-                <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 800, color: 'var(--accent-gold)', background: 'var(--accent-gold-subtle)', padding: '4px 10px', borderRadius: '4px' }}>
-                  TECHNOLOGY
-                </span>
-                <div>
-                  <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-                    Analytical &amp; Charting Tools
-                  </h3>
-                  <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                    TradingView charting integration, real-time market data streaming, and quantitative risk calculators designed to assist analysis rather than replace human judgment.
-                  </p>
+                <div
+                  style={{
+                    fontSize: '9.5px',
+                    fontWeight: 700,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: 'var(--rd-text-muted, #6E7670)',
+                  }}
+                >
+                  VELARION EDUCATIONAL PRINCIPLE
                 </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Broker Partnership Notice */}
-          <div style={{
-            background: 'var(--bg-surface-1)',
-            border: '1px solid var(--border-accent)',
-            borderRadius: '10px',
-            padding: '28px 30px',
-          }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '10px' }}>
-              Our Broker Partnership
-            </h3>
-            <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.7, margin: '0 0 14px' }}>
-              Velarion Markets maintains an affiliate partnership with JustMarkets. Individuals who choose to open an account through our referral link (Partner Code: <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>) may help support the development and maintenance of our educational platform.
-            </p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.6, margin: 0 }}>
-              Velarion is not a broker, does not take deposits, and does not execute trades for clients. Your broker account, deposits, and withdrawals are managed strictly by JustMarkets under its applicable terms and conditions.
-            </p>
-          </div>
-
-          {/* Action CTAs */}
-          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <Link href="/academy" className="btn btn-primary" style={{ padding: '14px 28px', fontSize: '14.5px', fontWeight: 700 }}>
-              Start Learning Free &rarr;
-            </Link>
-            <Link href="/strategies" className="btn btn-secondary" style={{ padding: '14px 24px', fontSize: '14.5px' }}>
-              Explore Trading Strategies
-            </Link>
+              </figcaption>
+            </figure>
           </div>
         </div>
       </section>
+
+      {/* 02 / OPERATING MODEL */}
+      <section className="rd-section rd-section-warm">
+        <div className="rd-container">
+          <SectionHeader
+            eyebrow="02 / OPERATING MODEL"
+            title="How Velarion Is Structured"
+            description="Four facts define the relationship between Velarion, the learner, and the broker."
+          />
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gap: '20px',
+            }}
+          >
+            {OPERATING_MODEL_FACTS.map((fact) => (
+              <article
+                key={fact.num}
+                style={{
+                  backgroundColor: '#FAF7F0',
+                  border: '1px solid var(--rd-border, #E5DEC9)',
+                  borderRadius: '6px',
+                  padding: '28px 30px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    marginBottom: '10px',
+                  }}
+                >
+                  <h3
+                    style={{
+                      fontFamily: 'var(--font-serif)',
+                      fontSize: '18px',
+                      fontWeight: 500,
+                      color: 'var(--rd-text-dark, #141A16)',
+                      margin: 0,
+                    }}
+                  >
+                    {fact.title}
+                  </h3>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-serif)',
+                      fontSize: '16px',
+                      color: '#C7B99B',
+                      fontWeight: 400,
+                    }}
+                  >
+                    {fact.num}
+                  </span>
+                </div>
+
+                <p
+                  style={{
+                    fontSize: '13.5px',
+                    color: 'var(--rd-text-body, #3B443E)',
+                    lineHeight: 1.65,
+                    margin: 0,
+                  }}
+                >
+                  {fact.description}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 03 / CONTACT */}
+      <section id="contact" className="rd-section rd-section-ivory">
+        <div className="rd-container">
+          <div
+            style={{
+              backgroundColor: '#0A1410',
+              color: '#F4F1EA',
+              borderRadius: '6px',
+              padding: 'clamp(28px, 4vw, 44px)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: '32px',
+              alignItems: 'center',
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: '#D4A03C',
+                  marginBottom: '10px',
+                }}
+              >
+                03 / CONTACT
+              </div>
+              <h2
+                style={{
+                  fontFamily: 'var(--font-serif)',
+                  fontSize: 'clamp(24px, 3vw, 30px)',
+                  fontWeight: 400,
+                  color: '#F4F1EA',
+                  margin: '0 0 12px',
+                  lineHeight: 1.2,
+                }}
+              >
+                Support &amp; Inquiries
+              </h2>
+              <p
+                style={{
+                  fontSize: '13.5px',
+                  color: 'rgba(244, 241, 234, 0.76)',
+                  lineHeight: 1.65,
+                  margin: 0,
+                  maxWidth: '460px',
+                }}
+              >
+                Reach the Velarion team by email, or review the published disclosure before opening
+                a broker account.
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+              }}
+            >
+              <a
+                href="mailto:support@velarion.co.ke"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '13px 18px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                  border: '1px solid rgba(244, 241, 234, 0.2)',
+                  borderRadius: '4px',
+                  color: '#F4F1EA',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  textDecoration: 'none',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#D4A03C"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                  </svg>
+                  <span>support@velarion.co.ke</span>
+                </span>
+                <span aria-hidden="true" style={{ color: 'rgba(244, 241, 234, 0.6)' }}>
+                  &#8599;
+                </span>
+              </a>
+
+              <Link
+                href="/legal/ib-disclosure"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  padding: '13px 18px',
+                  backgroundColor: 'transparent',
+                  border: '1px solid rgba(244, 241, 234, 0.2)',
+                  borderRadius: '4px',
+                  color: '#F4F1EA',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                }}
+              >
+                <span>Affiliate Disclosure</span>
+                <span aria-hidden="true">&rarr;</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Bottom CTA Band */}
+      <CTABand />
     </div>
   );
 }
