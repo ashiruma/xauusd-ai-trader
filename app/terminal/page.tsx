@@ -7,15 +7,16 @@ import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
 import { resolveMt5AccountDisplay } from '@/lib/account-utils';
 import TradingViewTerminal from '@/components/terminal/TradingViewTerminal';
 import { isStaffAdmin } from '@/lib/admin';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 import { TECHNOLOGY_CARDS, PUBLISHED_STATUS_ROWS } from '@/lib/site-data';
 import PageHero from '@/components/shared/PageHero';
 import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
 import SectionHeader from '@/components/shared/SectionHeader';
 import CTABand from '@/components/shared/CTABand';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
-  title: 'Trading Technology | Charting, Analysis & Connectivity | Velarion Markets',
+  title: 'Trading Technology & Analytical Terminal | Charting, Analysis & Connectivity | Velarion Markets',
   description:
     'Discover analytical tools that assist learners in tracking market structure and studying price action in real time — built to support judgement, not replace it.',
   alternates: {
@@ -30,7 +31,6 @@ export default async function TerminalPage() {
   let supabaseUser: { id: string; email?: string } | null = null;
   let isApproved = false;
   let isAdmin = false;
-  let isFunded = false;
   let mt5AccountFromProfile: string | null = null;
 
   try {
@@ -38,15 +38,16 @@ export default async function TerminalPage() {
     const { data } = await supabase.auth.getUser();
     if (data?.user) {
       supabaseUser = data.user;
+      isAdmin = isStaffAdmin(data.user.email);
+
       const { data: profile } = await supabase
         .from('profiles')
-        .select('status, is_admin, mt5_account_id, is_funded')
+        .select('status, is_admin, mt5_account_id')
         .eq('id', data.user.id)
         .maybeSingle();
 
-      isAdmin = Boolean(profile?.is_admin) || isStaffAdmin(data.user.email);
+      isAdmin = Boolean(profile?.is_admin) || isAdmin;
       isApproved = profile?.status === 'approved' || isAdmin;
-      isFunded = Boolean(profile?.is_funded) || isAdmin;
       mt5AccountFromProfile = profile?.mt5_account_id || null;
     }
   } catch {
@@ -65,10 +66,6 @@ export default async function TerminalPage() {
       isAdmin
   );
 
-  const isAuthenticated = Boolean(isOwner || supabaseUser || legacySession);
-  const isTerminalUnlocked =
-    isOwner || isFunded || isApproved || Boolean(mt5AccountFromProfile);
-
   const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
   const rawCookieAcc = cookieStore.get('velarion_mt5_account')?.value;
   const resolved = resolveMt5AccountDisplay({
@@ -76,37 +73,205 @@ export default async function TerminalPage() {
     accountId: legacySession?.accountId,
     isAdmin: isOwner,
   });
-  const accountId = !resolved.accountNumber
-    ? isOwner
-      ? adminDefault
-      : 'UNLINKED'
-    : resolved.accountNumber;
+
+  const isAuthenticated = Boolean(
+    isOwner || supabaseUser || legacySession || resolved.isLinked || isApproved
+  );
+
+  const accountId = resolved.accountNumber || adminDefault;
 
   return (
     <div style={{ backgroundColor: 'var(--rd-bg-ivory, #FDFBF6)', color: 'var(--rd-text-dark, #141A16)' }}>
-      {/* Dark Hero */}
-      <PageHero
-        eyebrowLeft="Trading Technology"
-        eyebrowRight="Charting • Analysis • Connectivity"
-        title="Technology Supporting Better Market Analysis"
-        description="Discover analytical tools that assist learners in tracking market structure and studying price action in real time — built to support judgement, not replace it."
-        actions={[
-          {
-            label: 'Learn the Analytical Method',
-            href: '/academy',
-            variant: 'gold',
-            arrow: true,
-          },
-          {
-            label: isTerminalUnlocked ? 'Jump to Live Workspace' : 'Open Analytical Workspace',
-            href: '#analytical-workspace',
-            variant: 'outline-light',
-          },
-        ]}
-      />
+      {/* LIVE ANALYTICAL TERMINAL WORKSPACE (IMMEDIATELY VISIBLE ABOVE THE FOLD) */}
+      <section
+        id="analytical-workspace"
+        className="terminal-workspace-wrapper"
+        style={{
+          backgroundColor: 'var(--bg-base, #07130F)',
+          color: 'var(--text-primary, #E7F0EB)',
+          padding: '28px 24px 56px',
+          borderBottom: '1px solid rgba(212, 160, 60, 0.18)',
+        }}
+      >
+        <div style={{ maxWidth: '1720px', margin: '0 auto', width: '100%' }}>
+          <header
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              marginBottom: '20px',
+              flexWrap: 'wrap',
+              gap: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                <h1
+                  style={{
+                    fontSize: '26px',
+                    fontWeight: 600,
+                    letterSpacing: '-0.02em',
+                    lineHeight: 1.2,
+                    color: 'var(--text-primary, #E7F0EB)',
+                    margin: 0,
+                    fontFamily: 'var(--font-serif)',
+                  }}
+                >
+                  Trading Terminal
+                </h1>
+                <span
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    color: 'var(--accent-green, #18C784)',
+                    background: 'rgba(24, 199, 132, 0.10)',
+                    padding: '3px 10px',
+                    borderRadius: '6px',
+                    border: '1px solid rgba(24, 199, 132, 0.28)',
+                    fontFamily: 'var(--font-sans)',
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {isOwner ? 'Administrator' : isAuthenticated ? 'Funded Live Trader' : 'Analytical Workspace'}
+                </span>
+                <span
+                  style={{
+                    fontSize: '12px',
+                    color: 'var(--text-secondary, #A1B5AA)',
+                    background: 'var(--bg-surface-2, #12271E)',
+                    border: '1px solid var(--border-default, #203C30)',
+                    padding: '3px 10px',
+                    borderRadius: '6px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <span style={{ color: 'var(--text-muted, #72877B)', fontWeight: 500 }}>
+                    JustMarkets MT5
+                  </span>
+                  <strong
+                    style={{
+                      color: 'var(--accent-gold, #D6B46A)',
+                      fontFamily: 'var(--font-mono, monospace)',
+                      fontWeight: 600,
+                    }}
+                  >
+                    #{accountId}
+                  </strong>
+                </span>
+              </div>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '13px',
+                  color: 'var(--text-muted, #72877B)',
+                  fontFamily: 'var(--font-sans)',
+                }}
+              >
+                Non-custodial analytical charting and real-time XAUUSD telemetry. Automated execution functions are opt-in and disabled by default.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <a
+                href="#technology-overview"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  height: '36px',
+                  padding: '0 14px',
+                  background: 'var(--bg-surface-2, #12271E)',
+                  color: 'var(--text-primary, #E7F0EB)',
+                  border: '1px solid var(--border-default, #203C30)',
+                  borderRadius: '6px',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  textDecoration: 'none',
+                  fontFamily: 'var(--font-sans)',
+                }}
+              >
+                <span>Technology Documentation</span>
+              </a>
+              <Link
+                href="/academy"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  height: '36px',
+                  padding: '0 14px',
+                  background: 'var(--bg-surface-2, #12271E)',
+                  color: 'var(--text-primary, #E7F0EB)',
+                  border: '1px solid var(--border-default, #203C30)',
+                  borderRadius: '6px',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  textDecoration: 'none',
+                  fontFamily: 'var(--font-sans)',
+                }}
+              >
+                <span>Forex Academy (40 Lessons)</span>
+                <span aria-hidden="true" style={{ color: 'var(--text-muted, #72877B)' }}>
+                  &rarr;
+                </span>
+              </Link>
+              {isOwner && (
+                <Link
+                  href="/control"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    height: '36px',
+                    padding: '0 14px',
+                    background: 'rgba(214, 180, 106, 0.10)',
+                    color: 'var(--accent-gold, #D6B46A)',
+                    border: '1px solid rgba(214, 180, 106, 0.30)',
+                    borderRadius: '6px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                    fontFamily: 'var(--font-sans)',
+                  }}
+                >
+                  <span>Admin Dashboard</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </Link>
+              )}
+            </div>
+          </header>
+
+          <TradingViewTerminal accountId={accountId} isOwner={isOwner} />
+        </div>
+      </section>
 
       {/* Risk Notice Strip */}
       <RiskNoticeStrip />
+
+      {/* Dark Hero / Technology Overview Banner */}
+      <div id="technology-overview">
+        <PageHero
+          eyebrowLeft="Trading Technology"
+          eyebrowRight="Charting • Analysis • Connectivity"
+          title="Technology Supporting Better Market Analysis"
+          description="Discover analytical tools that assist learners in tracking market structure and studying price action in real time — built to support judgement, not replace it."
+          actions={[
+            {
+              label: 'Learn the Analytical Method',
+              href: '/academy',
+              variant: 'gold',
+              arrow: true,
+            },
+            {
+              label: 'Back to Trading Terminal',
+              href: '#analytical-workspace',
+              variant: 'outline-light',
+            },
+          ]}
+        />
+      </div>
 
       {/* 01 / THE TOOLKIT */}
       <section className="rd-section rd-section-ivory">
@@ -158,11 +323,10 @@ export default async function TerminalPage() {
                 <h3
                   style={{
                     fontFamily: 'var(--font-serif)',
-                    fontSize: '19px',
+                    fontSize: '21px',
                     fontWeight: 500,
                     color: 'var(--rd-text-dark, #141A16)',
                     margin: 0,
-                    lineHeight: 1.3,
                   }}
                 >
                   {card.title}
@@ -184,24 +348,23 @@ export default async function TerminalPage() {
       </section>
 
       {/* 02 / DESIGN PHILOSOPHY */}
-      <section className="rd-section rd-section-warm">
+      <section className="rd-section rd-section-cream">
         <div className="rd-container">
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
               gap: '48px',
               alignItems: 'center',
             }}
           >
-            {/* Left Dark Chart Illustration */}
+            {/* Left Dark Chart Illustration Card */}
             <div
               style={{
-                background: '#060F17',
-                border: '1px solid #1B2C3B',
+                background: '#08131A',
+                border: '1px solid #1C313A',
                 borderRadius: '6px',
                 padding: '24px',
-                boxShadow: '0 12px 30px rgba(6, 15, 23, 0.14)',
                 overflow: 'hidden',
               }}
               aria-hidden="true"
@@ -210,41 +373,47 @@ export default async function TerminalPage() {
                 viewBox="0 0 520 320"
                 width="100%"
                 height="auto"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
                 style={{ display: 'block' }}
               >
                 <defs>
                   <linearGradient id="chartGlow" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#D4A03C" stopOpacity="0.24" />
-                    <stop offset="100%" stopColor="#D4A03C" stopOpacity="0.0" />
+                    <stop offset="0%" stopColor="#D4A03C" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#D4A03C" stopOpacity="0" />
                   </linearGradient>
                 </defs>
-                {/* Subtle Grid Lines */}
-                <g stroke="#132230" strokeWidth="1">
-                  <line x1="0" y1="50" x2="520" y2="50" />
-                  <line x1="0" y1="105" x2="520" y2="105" />
-                  <line x1="0" y1="160" x2="520" y2="160" />
-                  <line x1="0" y1="215" x2="520" y2="215" />
-                  <line x1="0" y1="265" x2="520" y2="265" />
-                  <line x1="90" y1="10" x2="90" y2="300" />
-                  <line x1="190" y1="10" x2="190" y2="300" />
-                  <line x1="290" y1="10" x2="290" y2="300" />
-                  <line x1="390" y1="10" x2="390" y2="300" />
-                </g>
 
-                {/* Area under moving average */}
+                {[40, 90, 140, 190, 240, 280].map((y) => (
+                  <line
+                    key={y}
+                    x1="16"
+                    y1={y}
+                    x2="504"
+                    y2={y}
+                    stroke="rgba(255,255,255,0.06)"
+                    strokeWidth="1"
+                  />
+                ))}
+                {[60, 140, 220, 300, 380, 460].map((x) => (
+                  <line
+                    key={x}
+                    x1={x}
+                    y1="16"
+                    x2={x}
+                    y2="300"
+                    stroke="rgba(255,255,255,0.05)"
+                    strokeWidth="1"
+                  />
+                ))}
+
                 <path
-                  d="M20 215 Q 95 200, 150 185 T 280 140 T 400 85 T 495 38 L 495 240 L 20 240 Z"
+                  d="M20 220 Q 95 205, 160 185 T 290 148 T 410 96 T 495 58 L 495 260 L 20 260 Z"
                   fill="url(#chartGlow)"
                 />
-
-                {/* Dashed structural trendline */}
                 <path
-                  d="M20 222 Q 100 205, 165 188 T 295 144 T 415 92 T 495 45"
+                  d="M20 220 Q 95 205, 160 185 T 290 148 T 410 96 T 495 58"
+                  fill="none"
                   stroke="#D4A03C"
-                  strokeWidth="1.5"
-                  strokeDasharray="4 4"
+                  strokeWidth="1.6"
                   opacity="0.85"
                 />
                 <path
@@ -255,7 +424,6 @@ export default async function TerminalPage() {
                   opacity="0.55"
                 />
 
-                {/* Candlesticks */}
                 {[
                   { x: 28, h: 198, l: 228, o: 220, c: 205, up: true },
                   { x: 46, h: 192, l: 220, o: 206, c: 214, up: false },
@@ -298,7 +466,6 @@ export default async function TerminalPage() {
                         fill={color}
                         rx="1"
                       />
-                      {/* Volume Bar */}
                       <rect
                         x={c.x - 3}
                         y={260 - ((idx * 7) % 28) - (c.up ? 12 : 4)}
@@ -310,7 +477,6 @@ export default async function TerminalPage() {
                   );
                 })}
 
-                {/* Bottom Oscillator Wave */}
                 <path
                   d="M20 295 Q 75 278, 130 292 T 240 288 T 350 282 T 485 276"
                   stroke="#D4A03C"
@@ -476,278 +642,6 @@ export default async function TerminalPage() {
               );
             })}
           </div>
-        </div>
-      </section>
-
-      {/* LIVE ANALYTICAL TERMINAL WORKSPACE */}
-      <section
-        id="analytical-workspace"
-        className="terminal-workspace-wrapper"
-        style={{
-          backgroundColor: 'var(--bg-base, #07130F)',
-          color: 'var(--text-primary, #E7F0EB)',
-          padding: '56px 24px 72px',
-          borderTop: '1px solid rgba(212, 160, 60, 0.18)',
-        }}
-      >
-        <div style={{ maxWidth: '1720px', margin: '0 auto', width: '100%' }}>
-          {isTerminalUnlocked ? (
-            <>
-              <header
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'space-between',
-                  marginBottom: '20px',
-                  flexWrap: 'wrap',
-                  gap: '16px',
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                    <h2
-                      style={{
-                        fontSize: '24px',
-                        fontWeight: 600,
-                        letterSpacing: '-0.02em',
-                        lineHeight: 1.2,
-                        color: 'var(--text-primary, #E7F0EB)',
-                        margin: 0,
-                        fontFamily: 'var(--font-serif)',
-                      }}
-                    >
-                      Analytical Trading Workspace
-                    </h2>
-                    <span
-                      style={{
-                        fontSize: '12px',
-                        fontWeight: 500,
-                        color: 'var(--accent-green, #18C784)',
-                        background: 'rgba(24, 199, 132, 0.10)',
-                        padding: '3px 10px',
-                        borderRadius: '6px',
-                        border: '1px solid rgba(24, 199, 132, 0.28)',
-                        fontFamily: 'var(--font-sans)',
-                        lineHeight: 1.3,
-                      }}
-                    >
-                      {isOwner ? 'Administrator' : 'Active Workspace'}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '12px',
-                        color: 'var(--text-secondary, #A1B5AA)',
-                        background: 'var(--bg-surface-2, #12271E)',
-                        border: '1px solid var(--border-default, #203C30)',
-                        padding: '3px 10px',
-                        borderRadius: '6px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                      }}
-                    >
-                      <span style={{ color: 'var(--text-muted, #72877B)', fontWeight: 500 }}>
-                        JustMarkets MT5
-                      </span>
-                      <strong
-                        style={{
-                          color: 'var(--accent-gold, #D6B46A)',
-                          fontFamily: 'var(--font-mono, monospace)',
-                          fontWeight: 600,
-                        }}
-                      >
-                        #{accountId}
-                      </strong>
-                    </span>
-                  </div>
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: '13px',
-                      color: 'var(--text-muted, #72877B)',
-                      fontFamily: 'var(--font-sans)',
-                    }}
-                  >
-                    Non-custodial analytical charting and optional MT5 telemetry. Execution functions are opt-in and disabled by default.
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <Link
-                    href="/academy"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      height: '36px',
-                      padding: '0 14px',
-                      background: 'var(--bg-surface-2, #12271E)',
-                      color: 'var(--text-primary, #E7F0EB)',
-                      border: '1px solid var(--border-default, #203C30)',
-                      borderRadius: '6px',
-                      fontSize: '13px',
-                      fontWeight: 500,
-                      textDecoration: 'none',
-                      fontFamily: 'var(--font-sans)',
-                    }}
-                  >
-                    <span>Forex Academy (40 Lessons)</span>
-                    <span aria-hidden="true" style={{ color: 'var(--text-muted, #72877B)' }}>
-                      &rarr;
-                    </span>
-                  </Link>
-                  {isOwner && (
-                    <Link
-                      href="/control"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        height: '36px',
-                        padding: '0 14px',
-                        background: 'rgba(214, 180, 106, 0.10)',
-                        color: 'var(--accent-gold, #D6B46A)',
-                        border: '1px solid rgba(214, 180, 106, 0.30)',
-                        borderRadius: '6px',
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        textDecoration: 'none',
-                        fontFamily: 'var(--font-sans)',
-                      }}
-                    >
-                      <span>Admin Dashboard</span>
-                      <span aria-hidden="true">&rarr;</span>
-                    </Link>
-                  )}
-                </div>
-              </header>
-
-              <TradingViewTerminal accountId={accountId} isOwner={isOwner} />
-            </>
-          ) : (
-            <div
-              style={{
-                maxWidth: '760px',
-                margin: '0 auto',
-                background: 'var(--bg-card, #0E2119)',
-                border: '1px solid var(--border-default, #203C30)',
-                borderRadius: '8px',
-                padding: '36px 32px',
-                textAlign: 'center',
-              }}
-            >
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '4px 12px',
-                  background: 'rgba(212, 160, 60, 0.12)',
-                  border: '1px solid rgba(212, 160, 60, 0.32)',
-                  borderRadius: '4px',
-                  marginBottom: '16px',
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: '10.5px',
-                    fontWeight: 700,
-                    color: '#D4A03C',
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Analytical Terminal Workspace • Opt-In Connectivity
-                </span>
-              </div>
-
-              <h2
-                style={{
-                  fontFamily: 'var(--font-serif)',
-                  fontSize: '26px',
-                  fontWeight: 500,
-                  color: 'var(--text-primary, #E7F0EB)',
-                  margin: '0 0 12px',
-                }}
-              >
-                XAUUSD Analytical Trading Terminal
-              </h2>
-
-              <p
-                style={{
-                  fontSize: '14px',
-                  color: 'var(--text-secondary, #A1B5AA)',
-                  lineHeight: 1.65,
-                  margin: '0 0 24px',
-                }}
-              >
-                {isAuthenticated
-                  ? 'Link your MetaTrader 5 account ID to unlock live TradingView charting overlays and analytical telemetry for Spot Gold (XAUUSD). Broker connectivity is strictly opt-in and disabled by default.'
-                  : 'Sign in to your Velarion account to launch the interactive TradingView analytical workspace, or continue studying the 40-lesson Forex Academy with no account deposit required.'}
-              </p>
-
-              <div
-                style={{
-                  display: 'flex',
-                  gap: '12px',
-                  justifyContent: 'center',
-                  flexWrap: 'wrap',
-                }}
-              >
-                {isAuthenticated ? (
-                  <Link
-                    href="/accounts"
-                    className="rd-btn rd-btn-gold"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    <span>Link MT5 Account ID</span>
-                    <span aria-hidden="true">&rarr;</span>
-                  </Link>
-                ) : (
-                  <Link
-                    href="/login?redirect=/terminal"
-                    className="rd-btn rd-btn-gold"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    <span>Sign In to Launch Terminal</span>
-                    <span aria-hidden="true">&rarr;</span>
-                  </Link>
-                )}
-
-                <Link
-                  href="/academy"
-                  className="rd-btn rd-btn-outline-light"
-                  style={{ textDecoration: 'none' }}
-                >
-                  <span>Explore 40-Lesson Academy</span>
-                </Link>
-
-                <a
-                  href={DEFAULT_PARTNER_CONFIG.primaryLink}
-                  target="_blank"
-                  rel="noopener noreferrer sponsored"
-                  className="rd-btn rd-btn-outline-light"
-                  style={{ textDecoration: 'none' }}
-                >
-                  <span>Broker Partner Details (Optional)</span>
-                </a>
-              </div>
-
-              <p
-                style={{
-                  marginTop: '20px',
-                  marginBottom: 0,
-                  fontSize: '12px',
-                  color: 'var(--text-muted, #72877B)',
-                }}
-              >
-                Educational lessons are 100% free. Automated trading functions are experimental and disabled by default.{' '}
-                <Link href="/legal/ib-disclosure" style={{ color: '#D4A03C', textDecoration: 'underline' }}>
-                  Read partner disclosure.
-                </Link>
-              </p>
-            </div>
-          )}
         </div>
       </section>
 
