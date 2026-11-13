@@ -4,43 +4,44 @@
    ========================================================================== */
 
 .terminalRoot {
-  /* Quantitative Dark-Green Design Tokens (Default for Terminal & Dark Mode) */
-  --term-bg-main: #07130F;
-  --term-bg-secondary: #0B1C16;
-  --term-bg-card: #0E2119;
-  --term-bg-elevated: #12271E;
-  --term-green-primary: #00B981;
-  --term-green-secondary: #168A60;
-  --term-text-primary: #E7F0EB;
-  --term-text-secondary: #A1B5AA;
-  --term-text-muted: #72877B;
-  --term-border: #203C30;
-  --term-border-subtle: rgba(32, 60, 48, 0.72);
-  --term-gold: #D6B46A;
-  --term-positive: #18C784;
-  --term-negative: #F06B70;
-  --term-warning: #E9B85D;
+  /* Readdy Editorial Warm Ivory Design Tokens (Default across Site & Terminal) */
+  --term-bg-main: #FDFBF6;
+  --term-bg-secondary: #F6F2EA;
+  --term-bg-card: #FFFFFF;
+  --term-bg-elevated: #FAF7F0;
+  --term-green-primary: #B88628;
+  --term-green-secondary: #D4A03C;
+  --term-text-primary: #141A16;
+  --term-text-secondary: #3B443E;
+  --term-text-muted: #6E7670;
+  --term-border: #E5DEC9;
+  --term-border-subtle: #EDE7D8;
+  --term-gold: #B88628;
+  --term-positive: #1E6B47;
+  --term-negative: #B83B3B;
+  --term-warning: #9A6F1A;
 
-  /* Tinted Status Surfaces (Restrained, Zero Neon Glow) */
-  --term-positive-bg: rgba(24, 199, 132, 0.10);
-  --term-positive-border: rgba(24, 199, 132, 0.28);
-  --term-negative-bg: rgba(240, 107, 112, 0.10);
-  --term-negative-border: rgba(240, 107, 112, 0.28);
-  --term-warning-bg: rgba(233, 184, 93, 0.10);
-  --term-warning-border: rgba(233, 184, 93, 0.28);
-  --term-gold-bg: rgba(214, 180, 106, 0.10);
-  --term-gold-border: rgba(214, 180, 106, 0.28);
-  --term-neutral-bg: rgba(161, 181, 170, 0.08);
-  --term-neutral-border: rgba(161, 181, 170, 0.20);
+  /* Editorial Tinted Status Surfaces */
+  --term-positive-bg: #EBF4EF;
+  --term-positive-border: #BDD8C9;
+  --term-negative-bg: #FBECEC;
+  --term-negative-border: #E7BFBF;
+  --term-warning-bg: #F6EFE0;
+  --term-warning-border: #DFC99B;
+  --term-gold-bg: #F6EFE0;
+  --term-gold-border: #DFC99B;
+  --term-neutral-bg: #F6F2EA;
+  --term-neutral-border: #E5DEC9;
 
   /* Typography Families */
-  --term-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --term-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --term-font-serif: var(--font-serif, 'Newsreader', Georgia, serif);
+  --term-font-sans: var(--font-sans, 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif);
+  --term-font-mono: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace);
 
-  /* Radii & Spacing (4px increments) */
-  --term-radius-sm: 6px;
-  --term-radius-md: 8px;
-  --term-radius-lg: 10px;
+  /* Editorial Radii (4px to 6px) */
+  --term-radius-sm: 4px;
+  --term-radius-md: 5px;
+  --term-radius-lg: 6px;
 
   display: flex;
   flex-direction: column;
@@ -54,35 +55,34 @@
   box-sizing: border-box;
 }
 
-/* Harmonious Eye-Comfort Light Mode Support when explicitly toggled or on light Member Overview */
-:global(html[data-theme="light"]) .terminalRoot,
-:global(html:not([data-theme="dark"]) body:not(:has(.terminal-workspace-wrapper))) .terminalRoot {
-  --term-bg-main: #F6F8F5;
-  --term-bg-secondary: #EEF3EC;
-  --term-bg-card: #FFFFFF;
-  --term-bg-elevated: #F2F6F0;
-  --term-green-primary: #0D8A63;
-  --term-green-secondary: #146C4E;
-  --term-text-primary: #112920;
-  --term-text-secondary: #3F594D;
-  --term-text-muted: #647D71;
-  --term-border: #D4E0D8;
-  --term-border-subtle: #E3ECE6;
-  --term-gold: #8F6B24;
-  --term-positive: #0D8A5A;
-  --term-negative: #C83A40;
-  --term-warning: #A66E14;
+/* Readdy Near-Black Forest Dark Mode Support when explicitly toggled */
+:global(html[data-theme="dark"]) .terminalRoot {
+  --term-bg-main: #0A1410;
+  --term-bg-secondary: #0E1B15;
+  --term-bg-card: #12211A;
+  --term-bg-elevated: #172A21;
+  --term-green-primary: #D4A03C;
+  --term-green-secondary: #B88628;
+  --term-text-primary: #F4F1EA;
+  --term-text-secondary: rgba(244, 241, 234, 0.78);
+  --term-text-muted: rgba(244, 241, 234, 0.58);
+  --term-border: rgba(229, 222, 201, 0.16);
+  --term-border-subtle: rgba(229, 222, 201, 0.10);
+  --term-gold: #D4A03C;
+  --term-positive: #34B37A;
+  --term-negative: #E56B6F;
+  --term-warning: #D4A03C;
 
-  --term-positive-bg: rgba(13, 138, 90, 0.08);
-  --term-positive-border: rgba(13, 138, 90, 0.25);
-  --term-negative-bg: rgba(200, 58, 64, 0.08);
-  --term-negative-border: rgba(200, 58, 64, 0.25);
-  --term-warning-bg: rgba(166, 110, 20, 0.08);
-  --term-warning-border: rgba(166, 110, 20, 0.25);
-  --term-gold-bg: rgba(143, 107, 36, 0.08);
-  --term-gold-border: rgba(143, 107, 36, 0.25);
-  --term-neutral-bg: rgba(63, 89, 77, 0.06);
-  --term-neutral-border: rgba(63, 89, 77, 0.18);
+  --term-positive-bg: rgba(52, 179, 122, 0.12);
+  --term-positive-border: rgba(52, 179, 122, 0.30);
+  --term-negative-bg: rgba(229, 107, 111, 0.12);
+  --term-negative-border: rgba(229, 107, 111, 0.30);
+  --term-warning-bg: rgba(212, 160, 60, 0.12);
+  --term-warning-border: rgba(212, 160, 60, 0.30);
+  --term-gold-bg: rgba(212, 160, 60, 0.14);
+  --term-gold-border: rgba(212, 160, 60, 0.32);
+  --term-neutral-bg: rgba(244, 241, 234, 0.06);
+  --term-neutral-border: rgba(229, 222, 201, 0.16);
 }
 
 /* Numeric & Technical Alignment Utilities */
@@ -179,8 +179,9 @@
 }
 
 .brokerName {
-  font-size: 15px;
-  font-weight: 600;
+  font-family: var(--term-font-serif);
+  font-size: 18px;
+  font-weight: 500;
   color: var(--term-text-primary);
   letter-spacing: -0.01em;
 }
@@ -295,10 +296,11 @@
   line-height: 1.3;
 }
 
-/* Major Balance & Equity Figures: 24-28px SemiBold */
+/* Major Balance & Equity Figures: Editorial Serif */
 .metricMajorValue {
+  font-family: var(--term-font-serif);
   font-size: 26px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.02em;
   color: var(--term-text-primary);
@@ -408,8 +410,9 @@
 }
 
 .intelCardTitle {
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--term-font-serif);
+  font-size: 16px;
+  font-weight: 500;
   color: var(--term-text-primary);
   letter-spacing: -0.01em;
   margin: 0;
@@ -571,7 +574,7 @@
 }
 
 .fleetToggleArm:hover:not(:disabled) {
-  background-color: rgba(24, 199, 132, 0.18);
+  background-color: var(--term-positive-border);
 }
 
 .fleetToggleBtn:disabled {
@@ -644,8 +647,9 @@
 }
 
 .workbenchTitle {
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--term-font-serif);
+  font-size: 16px;
+  font-weight: 500;
   color: var(--term-text-primary);
   letter-spacing: -0.01em;
   display: inline-flex;
@@ -735,16 +739,16 @@
 }
 
 .toolbarActionPrimary {
-  background-color: rgba(0, 185, 129, 0.12);
-  border-color: rgba(0, 185, 129, 0.35);
-  color: var(--term-green-primary);
+  background-color: #D4A03C;
+  border-color: #B88628;
+  color: #111814;
   font-weight: 600;
 }
 
 .toolbarActionPrimary:hover {
-  background-color: rgba(0, 185, 129, 0.20);
-  border-color: var(--term-green-primary);
-  color: var(--term-green-primary);
+  background-color: #E0AF4B;
+  border-color: #B88628;
+  color: #111814;
 }
 
 /* ==========================================================================

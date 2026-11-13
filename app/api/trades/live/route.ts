@@ -125,8 +125,12 @@ export async function GET(req: Request) {
     if (data?.user) {
       hasSupabaseAuth = true;
       supabaseUserId = data.user.id;
+      const { isStaffAdmin } = await import('@/lib/admin');
       const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
-      isStaffEmail = data.user.email ? ADMIN_EMAILS.includes(data.user.email.toLowerCase()) : false;
+      isStaffEmail = Boolean(
+        isStaffAdmin(data.user.email) ||
+        (data.user.email && ADMIN_EMAILS.includes(data.user.email.toLowerCase()))
+      );
       const { data: profile } = await supabase
         .from('profiles')
         .select('is_admin, mt5_account_id')

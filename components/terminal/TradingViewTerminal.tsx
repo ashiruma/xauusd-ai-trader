@@ -130,7 +130,7 @@ export default function TradingViewTerminal({
   const [positions, setPositions] = useState<PositionItem[]>([]);
   const [closedTrades, setClosedTrades] = useState<ClosedTradeItem[]>([]);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
   const initialAccount = !accountId ? defaultAdmin : accountId;
   const [liveAccountNumber, setLiveAccountNumber] = useState<string>(initialAccount);
@@ -202,18 +202,11 @@ export default function TradingViewTerminal({
   const chartBoxRef = useRef<HTMLDivElement>(null);
   const blotterRef = useRef<HTMLDivElement>(null);
 
-  // Track global theme
+  // Track global theme (defaults to Readdy warm ivory light mode unless dark mode is active)
   useEffect(() => {
     const updateTheme = () => {
       const attr = document.documentElement.getAttribute('data-theme');
-      if (attr === 'dark') {
-        setTheme('dark');
-      } else if (attr === 'light') {
-        setTheme('light');
-      } else {
-        const isInsideTerminalPage = Boolean(document.querySelector('.terminal-workspace-wrapper'));
-        setTheme(isInsideTerminalPage ? 'dark' : 'light');
-      }
+      setTheme(attr === 'dark' ? 'dark' : 'light');
     };
     updateTheme();
     const observer = new MutationObserver(updateTheme);
@@ -544,6 +537,18 @@ export default function TradingViewTerminal({
         }
         return connected;
       } else {
+        // Fallback check against /api/live/status so the gateway badge reflects real engine reachability.
+        // Connection state only; account figures stay scoped to /api/trades/live.
+        const statusFallback = await fetch('/api/live/status', { cache: 'no-store', headers }).catch(() => null);
+        if (statusFallback && statusFallback.ok) {
+          const st = await statusFallback.json().catch(() => null);
+          if (st && (st.is_connected || st.mt5_connected || st.status === 'CONNECTED')) {
+            consecutiveFailuresRef.current = 0;
+            setIsBridgeConnected(true);
+            setLastSyncTime(new Date().toISOString().slice(11, 19));
+            return true;
+          }
+        }
         consecutiveFailuresRef.current += 1;
         if (!hasLoadedLiveSnapshotRef.current || consecutiveFailuresRef.current >= 5) {
           setIsBridgeConnected(false);

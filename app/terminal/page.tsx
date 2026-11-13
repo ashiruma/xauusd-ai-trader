@@ -74,9 +74,7 @@ export default async function TerminalPage() {
     isAdmin: isOwner,
   });
 
-  const isAuthenticated = Boolean(
-    isOwner || supabaseUser || legacySession || resolved.isLinked || isApproved
-  );
+  const isAuthenticated = Boolean(isOwner || supabaseUser || legacySession);
 
   const accountId = resolved.accountNumber || adminDefault;
 
@@ -85,13 +83,23 @@ export default async function TerminalPage() {
       {/* LIVE ANALYTICAL TERMINAL WORKSPACE (IMMEDIATELY VISIBLE ABOVE THE FOLD) */}
       <section
         id="analytical-workspace"
-        className="terminal-workspace-wrapper"
-        style={{
-          backgroundColor: 'var(--bg-base, #07130F)',
-          color: 'var(--text-primary, #E7F0EB)',
-          padding: '28px 24px 56px',
-          borderBottom: '1px solid rgba(212, 160, 60, 0.18)',
-        }}
+        style={
+          {
+            '--bg-base': '#F6F2EA',
+            '--bg-card': '#FFFFFF',
+            '--bg-surface-2': '#FFFFFF',
+            '--border-default': '#E5DEC9',
+            '--text-primary': '#141A16',
+            '--text-secondary': '#3B443E',
+            '--text-muted': '#6E7670',
+            '--accent-gold': '#9A6F1A',
+            '--accent-green': '#1E6B47',
+            backgroundColor: '#F6F2EA',
+            color: '#141A16',
+            padding: '28px 24px 56px',
+            borderBottom: '1px solid #E5DEC9',
+          } as React.CSSProperties
+        }
       >
         <div style={{ maxWidth: '1720px', margin: '0 auto', width: '100%' }}>
           <header
@@ -123,11 +131,11 @@ export default async function TerminalPage() {
                   style={{
                     fontSize: '12px',
                     fontWeight: 500,
-                    color: 'var(--accent-green, #18C784)',
-                    background: 'rgba(24, 199, 132, 0.10)',
+                    color: '#1E6B47',
+                    background: '#EBF4EF',
                     padding: '3px 10px',
-                    borderRadius: '6px',
-                    border: '1px solid rgba(24, 199, 132, 0.28)',
+                    borderRadius: '4px',
+                    border: '1px solid #BDD8C9',
                     fontFamily: 'var(--font-sans)',
                     lineHeight: 1.3,
                   }}
@@ -226,10 +234,10 @@ export default async function TerminalPage() {
                     gap: '6px',
                     height: '36px',
                     padding: '0 14px',
-                    background: 'rgba(214, 180, 106, 0.10)',
-                    color: 'var(--accent-gold, #D6B46A)',
-                    border: '1px solid rgba(214, 180, 106, 0.30)',
-                    borderRadius: '6px',
+                    background: '#F6EFE0',
+                    color: '#9A6F1A',
+                    border: '1px solid #DFC99B',
+                    borderRadius: '4px',
                     fontSize: '13px',
                     fontWeight: 600,
                     textDecoration: 'none',
@@ -243,7 +251,37 @@ export default async function TerminalPage() {
             </div>
           </header>
 
-          <TradingViewTerminal accountId={accountId} isOwner={isOwner} />
+          {isAuthenticated ? (
+            <TradingViewTerminal accountId={accountId} isOwner={isOwner} />
+          ) : (
+            <div
+              style={{
+                maxWidth: '640px',
+                margin: '24px auto',
+                background: 'var(--bg-card, #0E2119)',
+                border: '1px solid var(--border-default, #203C30)',
+                borderRadius: '6px',
+                padding: '32px 28px',
+                textAlign: 'center',
+              }}
+            >
+              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '24px', fontWeight: 500, margin: '0 0 10px' }}>
+                Sign in to open the live terminal
+              </h2>
+              <p style={{ fontSize: '14px', color: 'var(--text-secondary, #A1B5AA)', lineHeight: 1.6, margin: '0 0 20px' }}>
+                Live MT5 telemetry is only shown to signed-in accounts. The 40-lesson academy stays free without an account.
+              </p>
+              <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                <Link href="/login?redirect=/terminal" className="rd-btn rd-btn-gold" style={{ textDecoration: 'none' }}>
+                  <span>Sign In to Launch Terminal</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </Link>
+                <Link href="/academy" className="rd-btn rd-btn-outline-light" style={{ textDecoration: 'none' }}>
+                  <span>Explore the Academy</span>
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

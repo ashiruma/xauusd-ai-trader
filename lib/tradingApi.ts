@@ -101,8 +101,14 @@ export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any
     }
   }
 
-  // 4. In local development without tunnel header, use localhost
-  if (process.env.VERCEL !== '1' && process.env.NODE_ENV !== 'production' && !process.env.ACTIVE_TUNNEL_URL && !process.env.TRADING_API_URL) {
+  // 4. In local development without tunnel header or configured remote gateway, use localhost
+  if (
+    process.env.VERCEL !== '1' &&
+    process.env.NODE_ENV !== 'production' &&
+    !process.env.ACTIVE_TUNNEL_URL &&
+    !process.env.TRADING_API_URL &&
+    !process.env.NEXT_PUBLIC_TRADING_API_URL
+  ) {
     return 'http://127.0.0.1:8000';
   }
 
