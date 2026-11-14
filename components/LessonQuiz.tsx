@@ -273,7 +273,7 @@ export default function LessonQuiz({
 
   return (
     <>
-      <div className="lesson-quiz" style={{
+      <div id="lesson-assessment" className="lesson-quiz" style={{
         background: 'var(--bg-card)',
         border: '1px solid var(--border-default)',
         borderRadius: 'var(--radius-xs, 2px)',
@@ -344,8 +344,8 @@ export default function LessonQuiz({
           </div>
         </div>
 
-        <p className="lesson-quiz-intro" style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', lineHeight: 1.5 }}>
-          Pass all comprehension questions to verify your understanding and log this lesson in your curriculum tracker.
+        <p className="lesson-quiz-intro" style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '24px', lineHeight: 1.55 }}>
+          This certified exam tests the most critical concepts, execution rules, and risk calculations of this lesson without assistance. You must achieve a 100% score to certify this unit and unlock the next lesson.
         </p>
 
         {/* ============================================================== */}

@@ -188,13 +188,13 @@ export default function CourseProgressGate({
               style={{
                 fontSize: '11px',
                 fontWeight: 800,
-                color: 'var(--rd-gold-text, #9A6F1B)',
+                color: 'var(--rd-badge-exp-color, #8A6218)',
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
                 fontFamily: 'var(--font-mono, monospace)',
               }}
             >
-              Curriculum Firewall / Sequential Progress Required
+              Curriculum Firewall / Exam Required to Advance
             </span>
           </div>
 
@@ -208,7 +208,7 @@ export default function CourseProgressGate({
               lineHeight: 1.3,
             }}
           >
-            Lesson {lessonNum} Is Locked
+            Pass Lesson {nextAllowed} Exam to Unlock Lesson {lessonNum}
           </h2>
 
           <p
@@ -220,7 +220,7 @@ export default function CourseProgressGate({
               margin: '0 auto 28px',
             }}
           >
-            To ensure mathematical discipline and eliminate premature losses, curriculum units must be completed in sequential order. You must complete and pass <strong>Lesson {nextAllowed}</strong> before this unit unlocks.
+            You cannot advance to the next lesson without passing the certified exam. Velarion Academy strictly enforces sequential exam mastery to build your foundational knowledge and protect your trading capital. Complete and pass the <strong>Lesson {nextAllowed}</strong> exam before this unit unlocks.
           </p>
 
           <div
@@ -232,11 +232,11 @@ export default function CourseProgressGate({
             }}
           >
             <Link
-              href={`/academy/lesson-${nextAllowed}`}
+              href={`/academy/lesson-${nextAllowed}#lesson-assessment`}
               className="rd-btn-gold"
               style={{ padding: '12px 26px', fontSize: '14px', textDecoration: 'none' }}
             >
-              Resume Lesson {nextAllowed} &rarr;
+              Take Lesson {nextAllowed} Exam &rarr;
             </Link>
             <Link
               href="/academy/syllabus"

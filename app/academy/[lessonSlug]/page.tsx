@@ -6,8 +6,8 @@ import { cookies } from 'next/headers';
 import { getLessonById } from '@/lib/curriculum';
 import LessonQuiz from '@/components/LessonQuiz';
 import CourseProgressGate from '@/components/CourseProgressGate';
-import LessonCheatSheet from '@/components/academy/LessonCheatSheet';
 import LessonVoicePlayer from '@/components/academy/LessonVoicePlayer';
+import LessonBottomNav from '@/components/academy/LessonBottomNav';
 import {
   SmcLiquiditySweepDiagram,
   FvgOrderBlockDiagram,
@@ -208,16 +208,12 @@ export default async function LessonPage({ params }: LessonPageProps) {
     lesson.isDraft && lesson.quiz ? [lesson.quiz] : getQuizForLesson(legacyNum, lesson.quiz);
 
   const heroActions = [
-    ...(nextLessonNum
-      ? [
-          {
-            label: `Next: Lesson ${String(nextLessonNum).padStart(2, '0')}`,
-            href: `/academy/lesson-${nextLessonNum}`,
-            variant: 'gold' as const,
-            showArrow: true,
-          },
-        ]
-      : []),
+    {
+      label: 'Jump to Exam',
+      href: '#lesson-assessment',
+      variant: 'gold' as const,
+      showArrow: true,
+    },
     {
       label: 'All 40 Lessons',
       href: '/academy',
@@ -506,18 +502,8 @@ export default async function LessonPage({ params }: LessonPageProps) {
             </section>
           )}
 
-          {/* Section 4: Key Takeaways Cheat Sheet */}
-          <section aria-label="Key Takeaways Cheat Sheet" style={{ marginBottom: '32px' }}>
-            <LessonCheatSheet
-              lessonNum={lesson.globalNum}
-              title={lesson.title}
-              takeaways={cheatSheet.takeaways}
-              proTip={cheatSheet.proTip}
-            />
-          </section>
-
-          {/* Section 5: Comprehension Check */}
-          <section aria-label="Knowledge Assessment">
+          {/* Certified Unit Assessment — Independent, unassisted knowledge evaluation */}
+          <section aria-label="Certified Unit Assessment" style={{ marginTop: '36px' }}>
             <LessonQuiz
               lessonId={lesson.id}
               globalNum={lesson.globalNum}
@@ -526,57 +512,14 @@ export default async function LessonPage({ params }: LessonPageProps) {
             />
           </section>
 
-          {/* Prev / Next Navigation Controls */}
-          <div
-            style={{
-              marginTop: '40px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '12px',
-              paddingTop: '24px',
-              borderTop: '1px solid var(--rd-border, #E4DFD3)',
-            }}
-          >
-            {prevLessonNum ? (
-              <Link
-                href={`/academy/lesson-${prevLessonNum}`}
-                className="rd-btn-outline-light"
-                style={{ fontSize: '13px', textDecoration: 'none' }}
-              >
-                &larr; Previous: Lesson {String(prevLessonNum).padStart(2, '0')}
-              </Link>
-            ) : (
-              <Link
-                href="/academy"
-                className="rd-btn-outline-light"
-                style={{ fontSize: '13px', textDecoration: 'none' }}
-              >
-                &larr; Back to Academy
-              </Link>
-            )}
-
-            {nextLessonNum ? (
-              <Link
-                href={`/academy/lesson-${nextLessonNum}`}
-                className="rd-btn-gold"
-                style={{ fontSize: '13px', textDecoration: 'none' }}
-              >
-                <span>Next: Lesson {String(nextLessonNum).padStart(2, '0')}</span>
-                <span aria-hidden="true">&rarr;</span>
-              </Link>
-            ) : (
-              <Link
-                href="/academy/syllabus"
-                className="rd-btn-gold"
-                style={{ fontSize: '13px', textDecoration: 'none' }}
-              >
-                <span>View Complete Syllabus</span>
-                <span aria-hidden="true">&rarr;</span>
-              </Link>
-            )}
-          </div>
+          {/* Prev / Next Navigation Controls — Next is locked until exam is passed */}
+          <LessonBottomNav
+            currentLessonNum={lesson.globalNum}
+            prevLessonNum={prevLessonNum}
+            nextLessonNum={nextLessonNum}
+            initialCompleted={initialCompletedLessons}
+            isAdmin={isOwner}
+          />
         </article>
       </CourseProgressGate>
 
