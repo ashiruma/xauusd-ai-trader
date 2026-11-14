@@ -8,7 +8,7 @@ import SectionHeader from '@/components/shared/SectionHeader';
 import CTABand from '@/components/shared/CTABand';
 
 export const metadata: Metadata = {
-  title: 'Trading Technology & Analytical Infrastructure | Velarion Markets',
+  title: 'Trading Technology & Analytical Infrastructure | Velarion Academy',
   description:
     'Discover analytical tools that assist learners in tracking market structure and studying price action in real time — built to support judgement, not replace it.',
   alternates: {

@@ -19,20 +19,20 @@ import CTABand from '@/components/shared/CTABand';
 import styles from './home.module.css';
 
 export const metadata: Metadata = {
-  title: 'Velarion Markets | Forex Education & Trading Development Platform',
+  title: 'Velarion Academy | Forex Education & Trading Development Platform',
   description:
     'Learn Forex trading. Build skills. Trade with discipline. Access our structured 40-lesson Forex curriculum across 5 progressive stages, 4 documented analytical methodologies, and risk management education.',
   openGraph: {
-    title: 'Velarion Markets | Learn Forex Trading. Build Skills. Trade With Discipline.',
+    title: 'Velarion Academy | Learn Forex Trading. Build Skills. Trade With Discipline.',
     description:
       'Start your Forex trading journey with 40 structured lessons across 5 progressive stages, practical market analysis, and risk management education.',
     url: 'https://www.velarion.co.ke/',
     type: 'website',
-    images: [{ url: '/velarion_brand_navy.png', alt: 'Velarion Markets Forex Education' }],
+    images: [{ url: '/velarion_brand_navy.png', alt: 'Velarion Academy Forex Education' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Velarion Markets | Learn Forex Trading. Build Skills. Trade With Discipline.',
+    title: 'Velarion Academy | Learn Forex Trading. Build Skills. Trade With Discipline.',
     description:
       'Start your Forex trading journey with 40 structured lessons across 5 progressive stages, practical market analysis, and risk management education.',
     images: ['/velarion_brand_navy.png'],
@@ -160,7 +160,7 @@ export default function HomePage() {
       <section className={styles.hero} aria-labelledby="hero-heading">
         <div className="rd-container">
           <div className={styles.heroTopBar}>
-            <span className={styles.heroTopLeft}>VELARION MARKETS &mdash; FOREX EDUCATION</span>
+            <span className={styles.heroTopLeft}>VELARION ACADEMY &mdash; FOREX EDUCATION</span>
             <span className={styles.heroTopRight}>STRUCTURED CURRICULUM</span>
           </div>
 
@@ -168,7 +168,7 @@ export default function HomePage() {
             <div className={styles.heroCopy}>
               <div className={styles.heroEyebrow}>
                 <span className={styles.heroEyebrowRule} aria-hidden="true" />
-                <span>VELARION MARKETS | FOREX EDUCATION</span>
+                <span>VELARION ACADEMY | FOREX EDUCATION</span>
               </div>
 
               <h1 id="hero-heading" className={styles.heroHeading}>
@@ -520,7 +520,7 @@ export default function HomePage() {
             id="faq-title"
             eyebrow="08 / QUESTIONS & ANSWERS"
             title="Frequently Asked Questions"
-            intro="Everything you need to know about Velarion Markets, our curriculum, and how our platform operates."
+            intro="Everything you need to know about Velarion Academy, our curriculum, and how our platform operates."
             centered
           />
 

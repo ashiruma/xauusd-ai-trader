@@ -298,7 +298,7 @@ export default function Navbar() {
           <Link
             href="/"
             className="brand-group"
-            aria-label="Velarion Markets Homepage"
+            aria-label="Velarion Academy Homepage"
             style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }}
           >
             <picture>

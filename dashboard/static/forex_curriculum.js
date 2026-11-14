@@ -1,4 +1,4 @@
-// Velarion Markets Forex Training Curriculum (30 Lessons + Glossary)
+// Velarion Academy Forex Training Curriculum (30 Lessons + Glossary)
 // Clean, structured, educational content with zero emojis.
 window.FOREX_CURRICULUM = [
   {

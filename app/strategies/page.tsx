@@ -8,11 +8,11 @@ import ModelCard from '@/components/shared/ModelCard';
 import CTABand from '@/components/shared/CTABand';
 
 export const metadata: Metadata = {
-  title: 'Trading Strategies | Four Documented Models | Velarion Markets',
+  title: 'Trading Strategies | Four Documented Models | Velarion Academy',
   description:
     'Develop a structured trading approach. Explore the four documented analytical models taught at Velarion: Trend Pullback, Session Breakout, Liquidity Sweep, and Mean Reversion.',
   openGraph: {
-    title: 'Trading Strategies | Four Documented Models | Velarion Markets',
+    title: 'Trading Strategies | Four Documented Models | Velarion Academy',
     description:
       'Explore trading methodologies that help you understand market structure, identify potential opportunities and approach market analysis systematically.',
     url: 'https://www.velarion.co.ke/strategies',

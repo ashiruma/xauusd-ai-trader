@@ -5,7 +5,7 @@ export default function FinancialProductSchema() {
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'Velarion Markets',
+    name: 'Velarion Academy',
     url: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke',
     applicationCategory: 'FinanceApplication',
     operatingSystem: 'Web',

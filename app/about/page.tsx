@@ -8,9 +8,9 @@ import SectionHeader from '@/components/shared/SectionHeader';
 import CTABand from '@/components/shared/CTABand';
 
 export const metadata: Metadata = {
-  title: 'About Velarion Markets | Mission & Operating Model',
+  title: 'About Velarion Academy | Mission & Operating Model',
   description:
-    'Velarion Markets is an independent Forex education and trading development platform providing a 40-lesson curriculum, trading strategy documentation, and analytical tools.',
+    'Velarion Academy is an independent Forex education and trading development platform providing a 40-lesson curriculum, trading strategy documentation, and analytical tools.',
   alternates: {
     canonical: '/about',
   },
@@ -24,7 +24,7 @@ export default function AboutPage() {
         eyebrowLeft="About Velarion"
         eyebrowRight="Mission & Operating Model"
         title="Understanding Markets Before Risking Capital"
-        description="Velarion Markets is an independent Forex education and trading development platform. We provide structured learning resources, trading strategy documentation, and analytical tools to help individuals understand financial markets and trade with discipline."
+        description="Velarion Academy is an independent Forex education and trading development platform. We provide structured learning resources, trading strategy documentation, and analytical tools to help individuals understand financial markets and trade with discipline."
         actions={[
           {
             label: 'Explore the Academy',

@@ -10,10 +10,10 @@ import { VoiceReaderProvider } from '@/components/providers/VoiceReaderProvider'
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke'),
   title: {
-    default: 'Velarion Markets | Forex Education & Trading Development Platform',
-    template: '%s | Velarion Markets'
+    default: 'Velarion Academy | Forex Education & Trading Development Platform',
+    template: '%s | Velarion Academy'
   },
-  description: 'Velarion Markets provides a structured 40-lesson Forex Academy across 5 progressive stages, documented analytical methodologies, and risk management education.',
+  description: 'Velarion Academy provides a structured 40-lesson Forex Academy across 5 progressive stages, documented analytical methodologies, and risk management education.',
   keywords: [
     'Forex Education',
     'Learn Forex Trading',
@@ -27,9 +27,9 @@ export const metadata: Metadata = {
     'MetaTrader 5',
     'JustMarkets'
   ],
-  authors: [{ name: 'Velarion Markets' }],
-  creator: 'Velarion Markets',
-  publisher: 'Velarion Markets',
+  authors: [{ name: 'Velarion Academy' }],
+  creator: 'Velarion Academy',
+  publisher: 'Velarion Academy',
   formatDetection: {
     email: false,
     address: false,
@@ -39,21 +39,21 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke',
-    siteName: 'Velarion Markets',
-    title: 'Velarion Markets | Forex Education & Trading Development Platform',
-    description: 'Learn Forex trading from first principles. Master market structure, Smart Money Concepts, and disciplined risk management with Velarion Markets.',
+    siteName: 'Velarion Academy',
+    title: 'Velarion Academy | Forex Education & Trading Development Platform',
+    description: 'Learn Forex trading from first principles. Master market structure, Smart Money Concepts, and disciplined risk management with Velarion Academy.',
     images: [
       {
         url: '/og-preview.png',
         width: 1200,
         height: 630,
-        alt: 'Velarion Markets Forex Education Architecture'
+        alt: 'Velarion Academy Forex Education Architecture'
       }
     ]
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Velarion Markets | Forex Education & Trading Development',
+    title: 'Velarion Academy | Forex Education & Trading Development',
     description: 'Learn Forex trading from first principles. Master market structure, Smart Money Concepts, and disciplined risk management.',
     images: ['/og-preview.png']
   },

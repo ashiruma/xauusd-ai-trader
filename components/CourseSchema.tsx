@@ -9,12 +9,12 @@ export default function CourseSchema() {
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Course',
-    name: 'Velarion Markets Forex Academy (40-Lesson Curriculum)',
+    name: 'Velarion Academy Forex Curriculum (40-Lesson Track)',
     description:
       'Structured 40-lesson Forex education curriculum organized into five progressive stages covering market fundamentals, technical analysis, Smart Money Concepts, trading strategies, and risk psychology.',
     provider: {
       '@type': 'Organization',
-      name: 'Velarion Markets',
+      name: 'Velarion Academy',
       sameAs: 'https://one.justmarkets.link/a/tohstb0d83',
     },
     educationalLevel: 'Beginner to Advanced',

@@ -31,7 +31,7 @@ export default function Footer() {
                 <source srcSet="/velarion_brand_dark.webp" type="image/webp" />
                 <img
                   src="/velarion_brand_dark.png"
-                  alt="Velarion Markets"
+                  alt="Velarion Academy"
                   width={152}
                   height={40}
                   style={{ height: '36px', width: 'auto', display: 'block', objectFit: 'contain' }}
@@ -160,7 +160,7 @@ export default function Footer() {
 
         {/* Bottom Copyright & Links */}
         <div className="rd-footer-bottom">
-          <span>&copy; {new Date().getFullYear()} Velarion Markets. All rights reserved.</span>
+          <span>&copy; {new Date().getFullYear()} Velarion Academy. All rights reserved.</span>
           <div className="rd-footer-bottom-links">
             <Link href="/legal/risk-disclosure">Risk Disclosure</Link>
             <Link href="/legal/ib-disclosure">Affiliate Disclosure</Link>

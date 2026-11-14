@@ -497,8 +497,8 @@ export interface FaqItem {
 
 export const HOME_FAQS: FaqItem[] = [
   {
-    q: 'What is Velarion Markets?',
-    a: 'Velarion Markets is an independent Forex education and trading development platform. We provide structured learning resources, trading strategy documentation, and analytical tools to help individuals understand financial markets and trade with discipline.',
+    q: 'What is Velarion Academy?',
+    a: 'Velarion Academy is an independent Forex education and trading development platform. We provide structured learning resources, trading strategy documentation, and analytical tools to help individuals understand financial markets and trade with discipline.',
   },
   {
     q: 'Is Velarion suitable for beginners?',

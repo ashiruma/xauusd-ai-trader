@@ -9,7 +9,7 @@ import SectionHeader from '@/components/shared/SectionHeader';
 import CTABand from '@/components/shared/CTABand';
 
 export const metadata: Metadata = {
-  title: 'How It Works | The Learner Journey | Velarion Markets',
+  title: 'How It Works | The Learner Journey | Velarion Academy',
   description:
     'Velarion is built around a single sequence: understand the market, study the method, practise without capital, then decide. Explore the 6-step learner pathway.',
   alternates: {

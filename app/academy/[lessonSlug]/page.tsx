@@ -108,7 +108,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
     isAccessibleForFree: true,
     provider: {
       '@type': 'Organization',
-      name: 'Velarion Markets',
+      name: 'Velarion Academy',
       url: process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion.co.ke',
     },
   };

@@ -11,7 +11,7 @@ import { isStaffAdmin } from '@/lib/admin';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Live Trading Terminal | Analytical Workspace & Charting | Velarion Markets',
+  title: 'Live Trading Terminal | Analytical Workspace & Charting | Velarion Academy',
   description:
     'Velarion live trading terminal and real-time analytical workspace with JustMarkets MT5 connectivity, telemetry, and execution safety governors.',
   alternates: {
