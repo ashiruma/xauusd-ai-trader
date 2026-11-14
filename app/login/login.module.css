@@ -540,3 +540,35 @@
     grid-template-columns: 1fr;
   }
 }
+
+:global(html[data-theme="dark"]) .shell {
+  background-color: #0F1E18;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:global(html[data-theme="dark"]) .input {
+  background: #08120E;
+  color: #F4F2EA;
+  border-color: #243E30;
+}
+
+:global(html[data-theme="dark"]) .input:hover,
+:global(html[data-theme="dark"]) .input:focus {
+  border-color: #D4A03C;
+}
+
+:global(html[data-theme="dark"]) .switchMode {
+  background-color: #152A20;
+  border-color: #243E30;
+  color: #F4F2EA;
+}
+
+:global(html[data-theme="dark"]) .switchMode:hover {
+  background-color: #1A3428;
+  border-color: #D4A03C;
+}
+
+:global(html[data-theme="dark"]) .progressCard {
+  background: #12241C;
+  border-color: #243E30;
+}

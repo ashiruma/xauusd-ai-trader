@@ -74,6 +74,19 @@
   --rd-radius-sm: 4px;
   --rd-radius-lg: 6px;
 
+  /* Editorial Theme Aliases */
+  --rd-bg-ivory: #FDFBF6;
+  --rd-text-dark: #141E19;
+  --rd-text-body: #3B443E;
+
+  /* Capability Status Badges */
+  --rd-badge-active-bg: #E3EFE8;
+  --rd-badge-active-color: #1E5E3E;
+  --rd-badge-active-border: #B8D8C5;
+  --rd-badge-exp-bg: #F5ECD7;
+  --rd-badge-exp-color: #8A6218;
+  --rd-badge-exp-border: #E2CA96;
+
   /* Spacing Scale */
   --space-xs: 4px;
   --space-sm: 8px;
@@ -100,6 +113,10 @@ html[data-theme="dark"] {
   --bg-card: #0c241a;
   --bg-card-hover: #163b2a;
   --bg-input: #071d14;
+
+  --rd-bg-ivory: #08120E;
+  --rd-text-dark: #F4F2EA;
+  --rd-text-body: #C2CDC6;
 
   --border-subtle: #35583f;
   --border-default: #49634c;
@@ -2761,6 +2778,19 @@ html[data-theme="dark"] {
   --rd-border: rgba(255, 255, 255, 0.14);
   --rd-border-subtle: rgba(255, 255, 255, 0.08);
   --rd-border-strong: rgba(212, 160, 60, 0.45);
+
+  /* Editorial Theme Aliases in Dark Mode */
+  --rd-bg-ivory: #08120E;
+  --rd-text-dark: #F4F2EA;
+  --rd-text-body: #C2CDC6;
+
+  /* Capability Status Badges in Dark Mode */
+  --rd-badge-active-bg: rgba(34, 197, 94, 0.16);
+  --rd-badge-active-color: #4ADE80;
+  --rd-badge-active-border: rgba(34, 197, 94, 0.35);
+  --rd-badge-exp-bg: rgba(212, 160, 60, 0.16);
+  --rd-badge-exp-color: #E2B861;
+  --rd-badge-exp-border: rgba(212, 160, 60, 0.35);
 }
 
 /* Top Navbar - Readdy Slim Centred Layout */
@@ -2945,13 +2975,15 @@ html[data-theme="dark"] {
   }
 }
 
-.rd-section {
+.rd-section,
+.rd-section-ivory {
   background: var(--rd-bg);
   padding: 76px 0;
   border-bottom: 1px solid var(--rd-border-subtle);
 }
 
-.rd-section-alt {
+.rd-section-alt,
+.rd-section-cream {
   background: var(--rd-bg-alt);
   padding: 76px 0;
   border-bottom: 1px solid var(--rd-border);
@@ -2967,14 +2999,17 @@ html[data-theme="dark"] {
 
 @media (max-width: 768px) {
   .rd-section,
+  .rd-section-ivory,
   .rd-section-alt,
+  .rd-section-cream,
   .rd-section-dark {
     padding: 52px 0;
   }
 }
 
 /* Readdy Eyebrow & Section Headers */
-.rd-eyebrow {
+.rd-eyebrow,
+.rd-section-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -2988,12 +3023,14 @@ html[data-theme="dark"] {
 }
 
 .rd-section-dark .rd-eyebrow,
+.rd-section-dark .rd-section-eyebrow,
 .rd-hero .rd-eyebrow,
 .rd-cta-band .rd-eyebrow {
   color: var(--rd-gold);
 }
 
-.rd-eyebrow-rule {
+.rd-eyebrow-rule,
+.rd-section-eyebrow-rule {
   width: 18px;
   height: 1.5px;
   background: var(--rd-gold);
@@ -3020,7 +3057,8 @@ html[data-theme="dark"] {
   margin: 0 auto 40px;
 }
 
-.rd-h2 {
+.rd-h2,
+.rd-section-title {
   font-family: var(--font-serif);
   font-size: clamp(26px, 3vw, 35px);
   font-weight: 400;
@@ -3030,7 +3068,8 @@ html[data-theme="dark"] {
   margin: 0 0 12px;
 }
 
-.rd-section-dark .rd-h2 {
+.rd-section-dark .rd-h2,
+.rd-section-dark .rd-section-title {
   color: var(--rd-text-on-dark);
 }
 

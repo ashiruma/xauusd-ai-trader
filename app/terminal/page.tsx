@@ -74,25 +74,16 @@ export default async function TerminalPage() {
   const accountId = resolved.accountNumber || adminDefault;
 
   return (
-    <div style={{ backgroundColor: 'var(--rd-bg-ivory, #FDFBF6)', color: 'var(--rd-text-dark, #141A16)' }}>
+    <div style={{ backgroundColor: 'var(--rd-bg, #FDFBF6)', color: 'var(--rd-text, #141A16)', minHeight: '100vh' }}>
       {/* LIVE ANALYTICAL TERMINAL WORKSPACE (IMMEDIATELY VISIBLE ABOVE THE FOLD) */}
       <section
         id="analytical-workspace"
         style={
           {
-            '--bg-base': '#F6F2EA',
-            '--bg-card': '#FFFFFF',
-            '--bg-surface-2': '#FFFFFF',
-            '--border-default': '#E5DEC9',
-            '--text-primary': '#141A16',
-            '--text-secondary': '#3B443E',
-            '--text-muted': '#6E7670',
-            '--accent-gold': '#9A6F1A',
-            '--accent-green': '#1E6B47',
-            backgroundColor: '#F6F2EA',
-            color: '#141A16',
+            backgroundColor: 'var(--rd-bg-alt, #F6F2EA)',
+            color: 'var(--rd-text, #141A16)',
             padding: '28px 24px 56px',
-            borderBottom: '1px solid #E5DEC9',
+            borderBottom: '1px solid var(--rd-border, #E5DEC9)',
           } as React.CSSProperties
         }
       >
@@ -115,7 +106,7 @@ export default async function TerminalPage() {
                     fontWeight: 600,
                     letterSpacing: '-0.02em',
                     lineHeight: 1.2,
-                    color: 'var(--text-primary, #E7F0EB)',
+                    color: 'var(--rd-text, #141A16)',
                     margin: 0,
                     fontFamily: 'var(--font-serif)',
                   }}
@@ -126,11 +117,11 @@ export default async function TerminalPage() {
                   style={{
                     fontSize: '12px',
                     fontWeight: 500,
-                    color: '#1E6B47',
-                    background: '#EBF4EF',
+                    color: 'var(--rd-badge-active-color, #1E6B47)',
+                    background: 'var(--rd-badge-active-bg, #EBF4EF)',
                     padding: '3px 10px',
                     borderRadius: '4px',
-                    border: '1px solid #BDD8C9',
+                    border: '1px solid var(--rd-badge-active-border, #BDD8C9)',
                     fontFamily: 'var(--font-sans)',
                     lineHeight: 1.3,
                   }}
@@ -140,9 +131,9 @@ export default async function TerminalPage() {
                 <span
                   style={{
                     fontSize: '12px',
-                    color: 'var(--text-secondary, #A1B5AA)',
-                    background: 'var(--bg-surface-2, #12271E)',
-                    border: '1px solid var(--border-default, #203C30)',
+                    color: 'var(--rd-text-secondary, #A1B5AA)',
+                    background: 'var(--rd-bg-card, #FFFFFF)',
+                    border: '1px solid var(--rd-border, #E5DEC9)',
                     padding: '3px 10px',
                     borderRadius: '6px',
                     display: 'inline-flex',
@@ -150,12 +141,12 @@ export default async function TerminalPage() {
                     gap: '6px',
                   }}
                 >
-                  <span style={{ color: 'var(--text-muted, #72877B)', fontWeight: 500 }}>
+                  <span style={{ color: 'var(--rd-text-muted, #72877B)', fontWeight: 500 }}>
                     JustMarkets MT5
                   </span>
                   <strong
                     style={{
-                      color: 'var(--accent-gold, #D6B46A)',
+                      color: 'var(--rd-gold-text, #9A6F1A)',
                       fontFamily: 'var(--font-mono, monospace)',
                       fontWeight: 600,
                     }}
@@ -168,7 +159,7 @@ export default async function TerminalPage() {
                 style={{
                   margin: 0,
                   fontSize: '13px',
-                  color: 'var(--text-muted, #72877B)',
+                  color: 'var(--rd-text-muted, #72877B)',
                   fontFamily: 'var(--font-sans)',
                 }}
               >
@@ -185,9 +176,9 @@ export default async function TerminalPage() {
                   gap: '6px',
                   height: '36px',
                   padding: '0 14px',
-                  background: 'var(--bg-surface-2, #12271E)',
-                  color: 'var(--text-primary, #E7F0EB)',
-                  border: '1px solid var(--border-default, #203C30)',
+                  background: 'var(--rd-bg-card, #FFFFFF)',
+                  color: 'var(--rd-text, #141A16)',
+                  border: '1px solid var(--rd-border, #E5DEC9)',
                   borderRadius: '6px',
                   fontSize: '13px',
                   fontWeight: 500,
@@ -196,7 +187,7 @@ export default async function TerminalPage() {
                 }}
               >
                 <span>Technology Documentation</span>
-                <span aria-hidden="true" style={{ color: 'var(--text-muted, #72877B)' }}>
+                <span aria-hidden="true" style={{ color: 'var(--rd-text-muted, #72877B)' }}>
                   &rarr;
                 </span>
               </Link>
@@ -208,9 +199,9 @@ export default async function TerminalPage() {
                   gap: '6px',
                   height: '36px',
                   padding: '0 14px',
-                  background: 'var(--bg-surface-2, #12271E)',
-                  color: 'var(--text-primary, #E7F0EB)',
-                  border: '1px solid var(--border-default, #203C30)',
+                  background: 'var(--rd-bg-card, #FFFFFF)',
+                  color: 'var(--rd-text, #141A16)',
+                  border: '1px solid var(--rd-border, #E5DEC9)',
                   borderRadius: '6px',
                   fontSize: '13px',
                   fontWeight: 500,
@@ -219,7 +210,7 @@ export default async function TerminalPage() {
                 }}
               >
                 <span>Forex Academy (40 Lessons)</span>
-                <span aria-hidden="true" style={{ color: 'var(--text-muted, #72877B)' }}>
+                <span aria-hidden="true" style={{ color: 'var(--rd-text-muted, #72877B)' }}>
                   &rarr;
                 </span>
               </Link>
@@ -232,9 +223,9 @@ export default async function TerminalPage() {
                     gap: '6px',
                     height: '36px',
                     padding: '0 14px',
-                    background: '#F6EFE0',
-                    color: '#9A6F1A',
-                    border: '1px solid #DFC99B',
+                    background: 'var(--rd-gold-subtle, #F6EFE0)',
+                    color: 'var(--rd-gold-text, #9A6F1A)',
+                    border: '1px solid var(--rd-border-strong, #DFC99B)',
                     borderRadius: '4px',
                     fontSize: '13px',
                     fontWeight: 600,
@@ -256,17 +247,17 @@ export default async function TerminalPage() {
               style={{
                 maxWidth: '640px',
                 margin: '24px auto',
-                background: 'var(--bg-card, #0E2119)',
-                border: '1px solid var(--border-default, #203C30)',
+                background: 'var(--rd-bg-card, #FFFFFF)',
+                border: '1px solid var(--rd-border, #E5DEC9)',
                 borderRadius: '6px',
                 padding: '32px 28px',
                 textAlign: 'center',
               }}
             >
-              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '24px', fontWeight: 500, margin: '0 0 10px' }}>
+              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '24px', fontWeight: 500, margin: '0 0 10px', color: 'var(--rd-text, #141A16)' }}>
                 Sign in to open the live terminal
               </h2>
-              <p style={{ fontSize: '14px', color: 'var(--text-secondary, #A1B5AA)', lineHeight: 1.6, margin: '0 0 20px' }}>
+              <p style={{ fontSize: '14px', color: 'var(--rd-text-secondary, #3B443E)', lineHeight: 1.6, margin: '0 0 20px' }}>
                 Live MT5 telemetry is only shown to signed-in accounts. The 40-lesson academy stays free without an account.
               </p>
               <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>

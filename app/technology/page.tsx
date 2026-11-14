@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function TechnologyPage() {
   return (
-    <div style={{ backgroundColor: 'var(--rd-bg-ivory, #FDFBF6)', color: 'var(--rd-text-dark, #141A16)' }}>
+    <div style={{ backgroundColor: 'var(--rd-bg, #FDFBF6)', color: 'var(--rd-text, #141A16)', minHeight: '100vh' }}>
       {/* Risk Notice Strip */}
       <RiskNoticeStrip />
 
@@ -46,7 +46,7 @@ export default function TechnologyPage() {
       </div>
 
       {/* 01 / THE TOOLKIT */}
-      <section className="rd-section rd-section-ivory">
+      <section className="rd-section">
         <div className="rd-container">
           <SectionHeader
             eyebrow="01 / THE TOOLKIT"
@@ -65,7 +65,7 @@ export default function TechnologyPage() {
               <article
                 key={card.title}
                 style={{
-                  background: '#FAF7F0',
+                  background: 'var(--rd-bg-card, #FFFFFF)',
                   border: '1px solid var(--rd-border, #E5DEC9)',
                   borderRadius: '6px',
                   padding: '28px 26px',
@@ -83,9 +83,9 @@ export default function TechnologyPage() {
                       fontWeight: 700,
                       letterSpacing: '0.1em',
                       textTransform: 'uppercase',
-                      color: '#9A6F1A',
-                      background: '#F6EFE0',
-                      border: '1px solid #DFC99B',
+                      color: 'var(--rd-gold-text, #9A6F1A)',
+                      background: 'var(--rd-gold-subtle, #F6EFE0)',
+                      border: '1px solid var(--rd-border-strong, #DFC99B)',
                       borderRadius: '3px',
                     }}
                   >
@@ -97,7 +97,7 @@ export default function TechnologyPage() {
                     fontFamily: 'var(--font-serif)',
                     fontSize: '21px',
                     fontWeight: 500,
-                    color: 'var(--rd-text-dark, #141A16)',
+                    color: 'var(--rd-text, #141A16)',
                     margin: 0,
                   }}
                 >
@@ -106,7 +106,7 @@ export default function TechnologyPage() {
                 <p
                   style={{
                     fontSize: '13.5px',
-                    color: 'var(--rd-text-body, #3B443E)',
+                    color: 'var(--rd-text-secondary, #3B443E)',
                     lineHeight: 1.65,
                     margin: 0,
                   }}
@@ -120,7 +120,7 @@ export default function TechnologyPage() {
       </section>
 
       {/* 02 / DESIGN PHILOSOPHY */}
-      <section className="rd-section rd-section-cream">
+      <section className="rd-section-alt">
         <div className="rd-container">
           <div
             style={{
@@ -279,7 +279,7 @@ export default function TechnologyPage() {
               <p
                 style={{
                   fontSize: '14.5px',
-                  color: 'var(--rd-text-body, #3B443E)',
+                  color: 'var(--rd-text-secondary, #3B443E)',
                   lineHeight: 1.7,
                   margin: '0 0 24px',
                   maxWidth: '520px',
@@ -311,7 +311,7 @@ export default function TechnologyPage() {
                       alignItems: 'center',
                       gap: '12px',
                       fontSize: '13.5px',
-                      color: 'var(--rd-text-dark, #141A16)',
+                      color: 'var(--rd-text, #141A16)',
                       fontWeight: 500,
                     }}
                   >
@@ -339,7 +339,7 @@ export default function TechnologyPage() {
       </section>
 
       {/* 03 / PUBLISHED STATUS */}
-      <section className="rd-section rd-section-ivory">
+      <section className="rd-section">
         <div className="rd-container">
           <SectionHeader
             eyebrow="03 / PUBLISHED STATUS"
@@ -379,9 +379,9 @@ export default function TechnologyPage() {
                         letterSpacing: '0.1em',
                         textTransform: 'uppercase',
                         borderRadius: '3px',
-                        backgroundColor: isActive ? '#E3EFE8' : '#F5ECD7',
-                        color: isActive ? '#1E5E3E' : '#8A6218',
-                        border: isActive ? '1px solid #B8D8C5' : '1px solid #E2CA96',
+                        backgroundColor: isActive ? 'var(--rd-badge-active-bg, #E3EFE8)' : 'var(--rd-badge-exp-bg, #F5ECD7)',
+                        color: isActive ? 'var(--rd-badge-active-color, #1E5E3E)' : 'var(--rd-badge-exp-color, #8A6218)',
+                        border: isActive ? '1px solid var(--rd-badge-active-border, #B8D8C5)' : '1px solid var(--rd-badge-exp-border, #E2CA96)',
                         minWidth: '86px',
                         textAlign: 'center',
                       }}
@@ -393,7 +393,7 @@ export default function TechnologyPage() {
                         fontFamily: 'var(--font-serif)',
                         fontSize: '16px',
                         fontWeight: 500,
-                        color: 'var(--rd-text-dark, #141A16)',
+                        color: 'var(--rd-text, #F4F2EA)',
                       }}
                     >
                       {row.capability}
@@ -404,7 +404,7 @@ export default function TechnologyPage() {
                     role="cell"
                     style={{
                       fontSize: '13.5px',
-                      color: 'var(--rd-text-body, #3B443E)',
+                      color: 'var(--rd-text-secondary, #C2CDC6)',
                       lineHeight: 1.6,
                     }}
                   >

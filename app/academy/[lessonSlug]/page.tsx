@@ -63,14 +63,14 @@ export default async function LessonPage({ params }: LessonPageProps) {
           maxWidth: '760px',
           margin: '72px auto',
           padding: '0 24px',
-          color: 'var(--rd-text-dark, #141A16)',
+          color: 'var(--rd-text, #141E19)',
         }}
       >
         <span className="section-eyebrow">Curriculum preview</span>
         <h1 style={{ fontSize: '30px', margin: '12px 0', fontFamily: 'var(--font-serif)' }}>
           Full lessons are not available yet.
         </h1>
-        <p style={{ color: 'var(--rd-text-body, #3B443E)', lineHeight: 1.6 }}>
+        <p style={{ color: 'var(--rd-text-secondary, #4A5850)', lineHeight: 1.6 }}>
           Velarion currently offers a curriculum preview. No broker account, MT5 ID, or deposit is
           needed to view it.
         </p>

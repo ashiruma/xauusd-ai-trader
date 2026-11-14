@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <div style={{ backgroundColor: 'var(--rd-bg-ivory, #FDFBF6)', color: 'var(--rd-text-dark, #141A16)' }}>
+    <div style={{ backgroundColor: 'var(--rd-bg, #FDFBF6)', color: 'var(--rd-text, #141A16)' }}>
       {/* Hero */}
       <PageHero
         eyebrowLeft="About Velarion"
@@ -73,7 +73,7 @@ export default function AboutPage() {
                   flexDirection: 'column',
                   gap: '16px',
                   fontSize: '14px',
-                  color: 'var(--rd-text-body, #3B443E)',
+                  color: 'var(--rd-text-secondary, #3B443E)',
                   lineHeight: 1.75,
                   maxWidth: '520px',
                 }}
@@ -223,7 +223,7 @@ export default function AboutPage() {
                     fontFamily: 'var(--font-serif)',
                     fontStyle: 'italic',
                     fontSize: '15.5px',
-                    color: 'var(--rd-text-dark, #141A16)',
+                    color: 'var(--rd-text, #141A16)',
                     lineHeight: 1.5,
                     marginBottom: '6px',
                   }}
@@ -267,7 +267,7 @@ export default function AboutPage() {
               <article
                 key={fact.num}
                 style={{
-                  backgroundColor: '#FAF7F0',
+                  backgroundColor: 'var(--rd-bg-card, #FAF7F0)',
                   border: '1px solid var(--rd-border, #E5DEC9)',
                   borderRadius: '6px',
                   padding: '28px 30px',
@@ -287,7 +287,7 @@ export default function AboutPage() {
                       fontFamily: 'var(--font-serif)',
                       fontSize: '18px',
                       fontWeight: 500,
-                      color: 'var(--rd-text-dark, #141A16)',
+                      color: 'var(--rd-text, #141A16)',
                       margin: 0,
                     }}
                   >
@@ -308,7 +308,7 @@ export default function AboutPage() {
                 <p
                   style={{
                     fontSize: '13.5px',
-                    color: 'var(--rd-text-body, #3B443E)',
+                    color: 'var(--rd-text-secondary, #3B443E)',
                     lineHeight: 1.65,
                     margin: 0,
                   }}

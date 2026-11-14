@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function HowItWorksPage() {
   return (
-    <div style={{ backgroundColor: 'var(--rd-bg-ivory, #FDFBF6)', color: 'var(--rd-text-dark, #141A16)' }}>
+    <div style={{ backgroundColor: 'var(--rd-bg, #FDFBF6)', color: 'var(--rd-text, #141A16)' }}>
       {/* Hero */}
       <PageHero
         eyebrowLeft="How It Works"
@@ -111,7 +111,7 @@ export default function HowItWorksPage() {
                 {/* Step Card */}
                 <article
                   style={{
-                    backgroundColor: '#FAF7F0',
+                    backgroundColor: 'var(--rd-bg-card, #FAF7F0)',
                     border: '1px solid var(--rd-border, #E5DEC9)',
                     borderRadius: '6px',
                     padding: '24px 28px',
@@ -148,7 +148,7 @@ export default function HowItWorksPage() {
                         fontFamily: 'var(--font-serif)',
                         fontSize: '18px',
                         fontWeight: 500,
-                        color: 'var(--rd-text-dark, #141A16)',
+                        color: 'var(--rd-text, #141A16)',
                         margin: 0,
                       }}
                     >
@@ -159,7 +159,7 @@ export default function HowItWorksPage() {
                   <p
                     style={{
                       fontSize: '13.5px',
-                      color: 'var(--rd-text-body, #3B443E)',
+                      color: 'var(--rd-text-secondary, #3B443E)',
                       lineHeight: 1.65,
                       margin: 0,
                       maxWidth: '680px',
@@ -200,7 +200,7 @@ export default function HowItWorksPage() {
               <p
                 style={{
                   fontSize: '14px',
-                  color: 'var(--rd-text-body, #3B443E)',
+                  color: 'var(--rd-text-secondary, #3B443E)',
                   lineHeight: 1.7,
                   margin: 0,
                   maxWidth: '420px',
@@ -239,7 +239,7 @@ export default function HowItWorksPage() {
                       fontWeight: 700,
                       letterSpacing: '0.11em',
                       textTransform: 'uppercase',
-                      color: 'var(--rd-text-dark, #141A16)',
+                      color: 'var(--rd-text, #141A16)',
                     }}
                   >
                     {row.label}
@@ -248,7 +248,7 @@ export default function HowItWorksPage() {
                     role="cell"
                     style={{
                       fontSize: '13.5px',
-                      color: 'var(--rd-text-body, #3B443E)',
+                      color: 'var(--rd-text-secondary, #3B443E)',
                       lineHeight: 1.6,
                     }}
                   >
@@ -271,7 +271,7 @@ export default function HowItWorksPage() {
               border: '1px solid var(--rd-border, #E5DEC9)',
               borderRadius: '6px',
               overflow: 'hidden',
-              backgroundColor: '#FAF7F0',
+              backgroundColor: 'var(--rd-bg-card, #FAF7F0)',
             }}
           >
             {/* Left Light Pane */}
@@ -293,7 +293,7 @@ export default function HowItWorksPage() {
                   fontFamily: 'var(--font-serif)',
                   fontSize: 'clamp(24px, 3vw, 30px)',
                   fontWeight: 400,
-                  color: 'var(--rd-text-dark, #141A16)',
+                  color: 'var(--rd-text, #141A16)',
                   margin: '0 0 14px',
                   lineHeight: 1.2,
                 }}
@@ -303,7 +303,7 @@ export default function HowItWorksPage() {
               <p
                 style={{
                   fontSize: '14px',
-                  color: 'var(--rd-text-body, #3B443E)',
+                  color: 'var(--rd-text-secondary, #3B443E)',
                   lineHeight: 1.7,
                   margin: '0 0 26px',
                 }}
