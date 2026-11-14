@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const text = (body.text || '').trim();
-    const voice = body.voice || 'teacher'; // en-US-GuyNeural educational teacher voice
+    const voice = body.voice || 'teacher'; // en-US-AndrewNeural educational teacher voice
 
     if (!text) {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });

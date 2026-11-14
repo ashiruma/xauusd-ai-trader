@@ -31,13 +31,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CURRICULUM_PATH = PROJECT_ROOT / "lib" / "curriculum-data.json"
 OUTPUT_DIR = PROJECT_ROOT / "public" / "audio" / "lessons"
 
-# Teacher Voice Configuration
-VOICE = "en-US-GuyNeural"  # Clear, natural, articulate educational instructor
+# Teacher Voice Configuration (Natural Fluid Andrew Neural)
+VOICE = "en-US-AndrewNeural"  # Fluid, natural conversational educator with lifelike inflection
 RATE = "+0%"
 PITCH = "+0Hz"
 
 def clean_for_speech(raw: str) -> str:
-    """Strip all HTML tags, illustrations, diagrams, markdown, and format financial terms for natural speech."""
+    """Strip all HTML tags, illustrations, diagrams, markdown, and format financial terms for natural speech with human cadence."""
     if not raw:
         return ""
     # Remove script, style, svg, iframe elements completely
@@ -45,9 +45,9 @@ def clean_for_speech(raw: str) -> str:
     # Remove figure / illustration / diagram placeholders
     t = re.sub(r"\[(Diagram|Illustration|Figure|Chart|Teaser)[^\]]*\]", "", t, flags=re.IGNORECASE)
     t = re.sub(r"Figure\s+\d+[:\.\-][^\.\n]*[\.\n]", "", t, flags=re.IGNORECASE)
-    # Convert block tags to clean sentence breaks
-    t = re.sub(r"</(p|h\d|li|tr|div|blockquote)>", ". ", t, flags=re.IGNORECASE)
-    t = re.sub(r"<br\s*/?>", ". ", t, flags=re.IGNORECASE)
+    # Convert block tags to clean sentence breaks with breathing room
+    t = re.sub(r"</(p|h\d|li|tr|div|blockquote)>", "... ", t, flags=re.IGNORECASE)
+    t = re.sub(r"<br\s*/?>", ", ", t, flags=re.IGNORECASE)
     # Strip all remaining HTML tags (like <strong>, <em>, <span>, <code>)
     t = re.sub(r"<[^>]+>", " ", t)
     # Decode HTML entities
@@ -116,14 +116,16 @@ def apply_teacher_mastering(input_path: Path, output_path: Path):
     """
     Applies clean educational vocal mastering:
     - 80Hz rumble cut
-    - 2.5kHz presence for intelligible educational diction
-    - Transparent dynamic compression
+    - 220Hz chest warmth (+1.5dB) for natural vocal body
+    - 6000Hz gentle de-essing cut (-2.0dB) to eliminate synthetic harshness
+    - Transparent dynamic vocal leveling
     - EBU R128 broadcast/audiobook loudness normalization
     """
     filter_graph = ",".join([
         "highpass=f=80",
-        "equalizer=f=2500:width_type=o:width=1.0:g=1.2",
-        "acompressor=threshold=-15.0dB:ratio=2.2:attack=10:release=100:makeup=1.5dB",
+        "equalizer=f=220:width_type=o:width=1.2:g=1.5",
+        "equalizer=f=6000:width_type=o:width=1.0:g=-2.0",
+        "acompressor=threshold=-16.0dB:ratio=2.0:attack=15:release=120:makeup=1.5dB",
         "loudnorm=I=-16:LRA=8:TP=-1.5",
     ])
     temp_out = output_path.parent / f"{output_path.stem}_tmp.mp3"

@@ -28,7 +28,7 @@ class EdgeTTS:
     """Microsoft Edge TTS - Free, high quality"""
 
     VOICES = {
-        "teacher": "en-US-GuyNeural",        # Clear, warm, articulate educational instructor
+        "teacher": "en-US-AndrewNeural",        # Fluid, natural conversational educator with lifelike inflection
         "teacher_alt": "en-US-ChristopherNeural", # Patient male educator
         "teacher_female": "en-US-JennyNeural",   # Articulate female educator
         "lume": "en-GB-RyanNeural",          # Lume-style measured true crime
