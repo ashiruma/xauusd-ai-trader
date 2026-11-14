@@ -306,24 +306,14 @@ export default function LessonVoicePlayer({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
               fontFamily: 'var(--font-mono, monospace)',
-              fontSize: '10.5px',
+              fontSize: '11px',
               fontWeight: 700,
               color: '#D8B45E',
-              letterSpacing: '0.7px',
+              letterSpacing: '0.8px',
               textTransform: 'uppercase',
             }}
           >
-            <span
-              style={{
-                width: '6px',
-                height: '6px',
-                borderRadius: '50%',
-                backgroundColor: isPlaying ? '#00A879' : '#7E9184',
-                boxShadow: isPlaying ? '0 0 8px rgba(0, 168, 121, 0.6)' : 'none',
-              }}
-            />
             {lessonNumberDisplay ? `LESSON ${lessonNumberDisplay}` : 'AUDIO BRIEF'}
           </span>
         </div>
