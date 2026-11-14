@@ -80,10 +80,12 @@ export async function POST(request: Request) {
     const adminToken = cookieStore.get('velarion_admin_token')?.value;
     const isOwner = Boolean((adminSecret && adminToken === adminSecret) || isAdmin);
     const isLinked = Boolean(isOwner || mt5AccountId || cookieStore.get('velarion_mt5_account')?.value);
+    const isAuthenticated = Boolean(isOwner || mt5AccountId || cookieStore.get('velarion_session')?.value || cookieStore.get('sb-access-token')?.value || isLinked);
 
     const firewall = evaluateLessonAccess({
       lessonNum: cleanNum,
       completedLessons,
+      isAuthenticated,
       isLinked,
       isFunded,
       isAdmin: isOwner,

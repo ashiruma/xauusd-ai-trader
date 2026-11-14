@@ -850,16 +850,16 @@ export default function LessonQuiz({
 
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', background: 'var(--accent-gold-subtle)', border: '1px solid var(--border-accent)', borderRadius: 'var(--radius-xs, 2px)', marginBottom: '20px' }}>
               <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-gold)', fontFamily: 'var(--font-mono, monospace)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                MILESTONE 2 / FOUNDATION GRADUATION
+                MILESTONE 2 / FOUNDATION GRADUATION CHECKPOINT
               </span>
             </div>
 
             <h2 id="milestone-2-title" style={{ fontSize: '25px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '14px', letterSpacing: '-0.4px', lineHeight: 1.25 }}>
-              Unlock Advanced SMC Curriculum & AI Terminal
+              Fund Your Account to Unlock Advanced Modules &amp; Finish School
             </h2>
 
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '20px' }}>
-              Congratulations on mastering Lessons 1 to 5! All 40 lessons in the curriculum are free to study. You can also optionally link a JustMarkets account if you wish to explore analytical terminal features.
+              Congratulations on mastering Lessons 1 to 5! To unlock the remaining advanced curriculum (Lessons 6 through 40) and finish school, fund your linked JustMarkets account (minimum deposit from $10 on Standard Cent or $50 on Standard).
             </p>
 
             {/* 4 Compelling Value Drivers */}
@@ -878,11 +878,11 @@ export default function LessonQuiz({
             }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Full Curriculum Access:</strong> All 40 lessons across 5 progressive stages available for free study.</span>
+                <span><strong>Full Curriculum Access:</strong> Lessons 6 to 40 unlocked, covering institutional order blocks, FVGs, liquidity sweeps, and multi-session models.</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Autonomous AI Signals:</strong> Real-time London & NY overlap momentum streamed to charts.</span>
+                <span><strong>Autonomous AI Signals:</strong> Real-time London &amp; NY overlap momentum streamed to charts.</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
@@ -902,15 +902,15 @@ export default function LessonQuiz({
                 className="btn btn-primary"
                 style={{ padding: '13px 24px', fontSize: '14px', fontWeight: 700 }}
               >
-                Fund JustMarkets Account ($50 Min) &rarr;
+                Fund JustMarkets Account ($10 Cent / $50 Standard) &rarr;
               </a>
 
               <Link
-                href="/academy/lesson-6"
+                href="/accounts?redirect=/academy/lesson-6"
                 className="btn btn-outline-gold"
                 style={{ padding: '11px 20px', fontSize: '13px' }}
               >
-                Continue to Lesson 6 &rarr;
+                Verify Funding at Accounts Desk &rarr;
               </Link>
             </div>
           </div>

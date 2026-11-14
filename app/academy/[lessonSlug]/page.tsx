@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { getLessonById } from '@/lib/curriculum';
 import LessonQuiz from '@/components/LessonQuiz';
 import CourseProgressGate from '@/components/CourseProgressGate';
@@ -15,6 +16,10 @@ import {
 } from '@/components/academy/TradingDiagrams';
 import { getQuizForLesson, getCheatSheetData } from '@/lib/quizData';
 import { RELEASE_POLICY } from '@/lib/release-policy';
+import { createClient } from '@/lib/supabase/server';
+import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
+import { isStaffAdmin } from '@/lib/admin';
+import { parseCourseProgress } from '@/lib/courseProgress';
 import PageHero from '@/components/shared/PageHero';
 import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
 import CTABand from '@/components/shared/CTABand';
@@ -55,6 +60,58 @@ export default async function LessonPage({ params }: LessonPageProps) {
   if (!lesson) {
     notFound();
   }
+
+  const cookieStore = await cookies();
+
+  // 1. Check Supabase Auth
+  let supabaseUser: { id: string; email?: string } | null = null;
+  let profileMt5Id: string | null = null;
+  let isAdmin = false;
+  let isFunded = false;
+
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      supabaseUser = data.user;
+      isAdmin = isStaffAdmin(data.user.email);
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('is_admin, mt5_account_id, is_funded')
+        .eq('id', data.user.id)
+        .maybeSingle();
+
+      isAdmin = Boolean(profile?.is_admin) || isAdmin;
+      profileMt5Id = profile?.mt5_account_id || null;
+      isFunded = Boolean(profile?.is_funded) || isAdmin;
+    }
+  } catch {
+    // fallback
+  }
+
+  // 2. Check legacy session / admin secret
+  const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+  const session = token ? await verifySession(token) : null;
+  const adminSecret = process.env.ADMIN_MASTER_SECRET;
+  const adminToken = cookieStore.get('velarion_admin_token')?.value;
+  const isOwner = Boolean(
+    (adminSecret && adminToken === adminSecret) ||
+    session?.role === 'admin' ||
+    isAdmin
+  );
+
+  const isAuthenticated = Boolean(
+    supabaseUser ||
+    session ||
+    isOwner ||
+    cookieStore.get('velarion_session')?.value ||
+    cookieStore.get('sb-access-token')?.value
+  );
+  const isLinked = Boolean(isOwner || profileMt5Id || cookieStore.get('velarion_mt5_account')?.value);
+
+  // Read initial completed lessons from cookie
+  const completedCookie = cookieStore.get('velarion_completed_lessons')?.value || null;
+  const initialCompletedLessons = parseCourseProgress(completedCookie);
 
   if (!RELEASE_POLICY.courseDeliveryEnabled) {
     return (
@@ -190,7 +247,14 @@ export default async function LessonPage({ params }: LessonPageProps) {
 
       <RiskNoticeStrip />
 
-      <CourseProgressGate lessonNum={lesson.globalNum}>
+      <CourseProgressGate
+        lessonNum={lesson.globalNum}
+        isAuthenticated={isAuthenticated}
+        isLinked={isLinked}
+        isFunded={isFunded}
+        isAdmin={isOwner}
+        initialCompletedLessons={initialCompletedLessons}
+      >
         <article
           className="lesson-content"
           style={{
