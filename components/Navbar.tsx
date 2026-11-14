@@ -538,7 +538,7 @@ export default function Navbar() {
 
                 {!isTerminalPage && (
                   <Link href="/terminal" className="rd-nav-btn-gold">
-                    Open Terminal &rarr;
+                    Terminal
                   </Link>
                 )}
 
