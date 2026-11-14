@@ -44,10 +44,11 @@
   --accent-red-border: rgba(185, 28, 28, 0.30);
 
   /* Typography System */
-  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Azeret Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
-  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-display: 'Playfair Display', 'Newsreader', Georgia, serif;
+  --font-serif: 'Playfair Display', 'Newsreader', Georgia, serif;
+  --font-editorial: 'Playfair Display', Georgia, serif;
 
   /* Readdy Editorial Design System Tokens */
   --rd-bg: #FDFBF6;
@@ -106,38 +107,50 @@
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --bg-base: #0c241a;
-  --bg-surface-1: #082218;
-  --bg-surface-2: #163726;
-  --bg-surface-3: #224b35;
-  --bg-card: #0c241a;
-  --bg-card-hover: #163b2a;
-  --bg-input: #071d14;
+  /* Velarion Premium Forest Green x Warm Ivory x Champagne Gold Design Tokens */
+  --bg-base: #0B1511;
+  --bg-surface-1: #101D17;
+  --bg-surface-2: #172820;
+  --bg-surface-3: #1D3228;
+  --bg-card: #101D17;
+  --bg-card-hover: #172820;
+  --bg-input: #0B1511;
 
-  --rd-bg-ivory: #08120E;
-  --rd-text-dark: #F4F2EA;
-  --rd-text-body: #C2CDC6;
+  /* Signature Warm Ivory Tokens */
+  --ivory-base: #F1EBDD;
+  --ivory-secondary: #D8D5C9;
+  --ivory-text-dark: #14241C;
+  --ivory-text-muted: #287C5B;
 
-  --border-subtle: #35583f;
-  --border-default: #49634c;
-  --border-hover: #638566;
-  --border-accent: rgba(225, 196, 124, 0.35);
+  --rd-bg-ivory: #F1EBDD;
+  --rd-text-dark: #14241C;
+  --rd-text-body: #1D3228;
 
-  --text-primary: #eef2e7;
-  --text-secondary: #bcd1bf;
-  --text-muted: #b4c9b8;
-  --text-gold: #e1c47c;
+  /* Forest Green Borders & Accents */
+  --border-subtle: #1C3328;
+  --border-default: #2A4035;
+  --border-hover: #3B574A;
+  --border-accent: rgba(216, 180, 94, 0.40);
 
-  --accent-gold: #e1c47c;
-  --accent-gold-hover: #f0db9f;
-  --accent-gold-subtle: rgba(225, 196, 124, 0.12);
+  /* Sophisticated Typography Hierarchy */
+  --text-primary: #E9EEE9;
+  --text-secondary: #A9B7AD;
+  --text-muted: #7E9184;
+  --text-gold: #D8B45E;
 
-  --bullion-gold: #d8b86c;
-  --bullion-gold-bright: #e1c47c;
+  /* Champagne Gold */
+  --accent-gold: #D8B45E;
+  --accent-gold-hover: #E4C578;
+  --accent-gold-subtle: rgba(216, 180, 94, 0.12);
 
-  --accent-green: #22c55e;
-  --accent-green-subtle: rgba(34, 197, 94, 0.12);
-  --accent-green-border: rgba(34, 197, 94, 0.35);
+  --bullion-gold: #D8B45E;
+  --bullion-gold-bright: #E4C578;
+
+  /* Primary & Muted Emerald */
+  --accent-green: #00A879;
+  --accent-green-muted: #287C5B;
+  --accent-green-subtle: rgba(0, 168, 121, 0.12);
+  --accent-green-border: rgba(0, 168, 121, 0.35);
 
   --accent-red: #ef4444;
   --accent-red-subtle: rgba(239, 68, 68, 0.12);
@@ -2767,30 +2780,33 @@ html[data-theme="dark"] .footer .btn-primary:hover {
    ========================================================================= */
 
 html[data-theme="dark"] {
-  --rd-bg: #08120E;
-  --rd-bg-alt: #0B1712;
-  --rd-bg-card: #0F1E18;
-  --rd-bg-subtle: #13251D;
-  --rd-text: #F4F2EA;
-  --rd-text-secondary: #C2CDC6;
-  --rd-text-muted: #8FA096;
-  --rd-gold-text: #E2B861;
-  --rd-border: rgba(255, 255, 255, 0.14);
-  --rd-border-subtle: rgba(255, 255, 255, 0.08);
-  --rd-border-strong: rgba(212, 160, 60, 0.45);
+  --rd-bg: #0B1511;
+  --rd-bg-alt: #101D17;
+  --rd-bg-card: #101D17;
+  --rd-bg-subtle: #172820;
+  --rd-text: #E9EEE9;
+  --rd-text-secondary: #A9B7AD;
+  --rd-text-muted: #7E9184;
+  --rd-gold: #D8B45E;
+  --rd-gold-text: #D8B45E;
+  --rd-gold-hover: #E4C578;
+  --rd-gold-subtle: rgba(216, 180, 94, 0.12);
+  --rd-border: #2A4035;
+  --rd-border-subtle: #1C3328;
+  --rd-border-strong: #3B574A;
 
-  /* Editorial Theme Aliases in Dark Mode */
-  --rd-bg-ivory: #08120E;
-  --rd-text-dark: #F4F2EA;
-  --rd-text-body: #C2CDC6;
+  /* Signature Warm Ivory Tokens in Dark Mode */
+  --rd-bg-ivory: #F1EBDD;
+  --rd-text-dark: #14241C;
+  --rd-text-body: #1D3228;
 
   /* Capability Status Badges in Dark Mode */
-  --rd-badge-active-bg: rgba(34, 197, 94, 0.16);
-  --rd-badge-active-color: #4ADE80;
-  --rd-badge-active-border: rgba(34, 197, 94, 0.35);
-  --rd-badge-exp-bg: rgba(212, 160, 60, 0.16);
-  --rd-badge-exp-color: #E2B861;
-  --rd-badge-exp-border: rgba(212, 160, 60, 0.35);
+  --rd-badge-active-bg: rgba(0, 168, 121, 0.16);
+  --rd-badge-active-color: #00A879;
+  --rd-badge-active-border: rgba(0, 168, 121, 0.35);
+  --rd-badge-exp-bg: rgba(216, 180, 94, 0.16);
+  --rd-badge-exp-color: #D8B45E;
+  --rd-badge-exp-border: rgba(216, 180, 94, 0.35);
 }
 
 /* Top Navbar - Readdy Slim Centred Layout */
@@ -3949,4 +3965,135 @@ html[data-theme="dark"] .lesson-example-body strong {
 html[data-theme="dark"] .lesson-content section {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
+
+/* =========================================================================
+   VELARION SIGNATURE IVORY & EDITORIAL HIGHLIGHT PANELS
+   Forest Green x Warm Ivory (#F1EBDD) x Champagne Gold (#D8B45E)
+   ========================================================================= */
+
+/* 1. Important Concept Ivory Panels */
+.velarion-panel-ivory {
+  background: #F1EBDD !important;
+  color: #14241C !important;
+  border: 1px solid #D8D5C9 !important;
+  border-radius: 6px;
+  padding: 24px 28px;
+  position: relative;
+}
+
+.velarion-panel-ivory h2,
+.velarion-panel-ivory h3,
+.velarion-panel-ivory h4 {
+  font-family: var(--font-display);
+  color: #14241C !important;
+  margin-top: 0;
+}
+
+.velarion-panel-ivory p,
+.velarion-panel-ivory li {
+  color: #1D3228 !important;
+  line-height: 1.7;
+}
+
+.velarion-panel-ivory strong,
+.velarion-panel-ivory b {
+  color: #10261D !important;
+  font-weight: 700;
+}
+
+.velarion-panel-ivory .panel-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #287C5B !important;
+}
+
+/* 2. Key Takeaway Emerald Elevated Panels */
+.velarion-panel-takeaway {
+  background: #172820 !important;
+  color: #E9EEE9 !important;
+  border: 1px solid #2A4035 !important;
+  border-left: 4px solid #00A879 !important;
+  border-radius: 6px;
+  padding: 22px 26px;
+}
+
+.velarion-panel-takeaway h3,
+.velarion-panel-takeaway h4 {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 700;
+  color: #E9EEE9 !important;
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.velarion-panel-takeaway p,
+.velarion-panel-takeaway li {
+  color: #A9B7AD !important;
+  line-height: 1.65;
+}
+
+.velarion-panel-takeaway strong {
+  color: #00A879 !important;
+}
+
+/* 3. Subtle Editorial Section Dividers */
+.velarion-divider-gold {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(216, 180, 94, 0.4), transparent);
+  border: none;
+  margin: 36px 0;
+}
+
+/* 4. Editorial Headings Typography Utility */
+.editorial-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 4.5vw, 48px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.editorial-h2 {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.2vw, 34px);
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.editorial-h3 {
+  font-family: var(--font-display);
+  font-size: clamp(19px, 2.2vw, 22px);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+/* 5. Risk Disclosure Bar (Subtle amber-tinted dark surface) */
+.velarion-risk-strip {
+  background: #121915;
+  border-top: 1px solid #2A4035;
+  border-bottom: 1px solid #2A4035;
+  padding: 14px 24px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #A9B7AD;
+}
+
+.velarion-risk-strip strong {
+  color: #D8B45E;
+}
+
+.velarion-risk-strip a {
+  color: #D8B45E;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 

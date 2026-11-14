@@ -366,25 +366,18 @@ export default async function LessonPage({ params }: LessonPageProps) {
             />
           </div>
 
-          {/* Core Learning Objectives */}
+          {/* Core Learning Objectives (Warm Ivory Highlight Panel) */}
           {lesson.objectives && lesson.objectives.length > 0 && (
             <section
               aria-label="Core Learning Objectives"
+              className="velarion-panel-ivory"
               style={{
-                background: 'var(--rd-bg-card, #FAF7F0)',
-                border: '1px solid var(--rd-border, #E4DFD3)',
-                borderRadius: '6px',
-                padding: '24px 28px',
                 marginBottom: '32px',
               }}
             >
               <div
+                className="panel-eyebrow"
                 style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  color: 'var(--rd-gold-text, #9A6F1B)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.14em',
                   marginBottom: '12px',
                 }}
               >
@@ -394,8 +387,8 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 style={{
                   margin: 0,
                   paddingLeft: '18px',
-                  fontSize: '14px',
-                  color: 'var(--rd-text, #141E19)',
+                  fontSize: '14.5px',
+                  color: '#1D3228',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
@@ -413,25 +406,25 @@ export default async function LessonPage({ params }: LessonPageProps) {
           <section
             aria-label="Key Concept & Core Theory"
             style={{
-              background: 'var(--rd-bg-card, #FFFFFF)',
-              border: '1px solid var(--rd-border, #E4DFD3)',
+              background: 'var(--bg-surface-1, #101D17)',
+              border: '1px solid var(--border-default, #2A4035)',
               borderRadius: '6px',
               padding: '32px',
               lineHeight: 1.8,
-              fontSize: '15px',
-              color: 'var(--rd-text, #141E19)',
+              fontSize: '15.5px',
+              color: 'var(--text-primary, #E9EEE9)',
               marginBottom: '32px',
             }}
           >
             <div
               style={{
-                fontSize: '10px',
+                fontSize: '11px',
                 fontWeight: 700,
-                color: 'var(--rd-gold-text, #9A6F1B)',
+                color: 'var(--accent-gold, #D8B45E)',
                 textTransform: 'uppercase',
                 letterSpacing: '0.14em',
                 marginBottom: '16px',
-                borderBottom: '1px solid var(--rd-border-subtle, #EDE9DE)',
+                borderBottom: '1px solid var(--border-subtle, #1C3328)',
                 paddingBottom: '10px',
               }}
             >
@@ -463,29 +456,23 @@ export default async function LessonPage({ params }: LessonPageProps) {
             {renderTechnicalDiagram()}
           </section>
 
-          {/* Section 3: Real Market Example */}
+          {/* Section 3: Real Market Example & Key Takeaways */}
           {lesson.example && (
             <section
               aria-label="Real Market Example"
+              className="velarion-panel-takeaway"
               style={{
-                background: 'var(--rd-bg-subtle, #FAF7F0)',
-                borderLeft: '3px solid var(--rd-gold, #D4A03C)',
-                borderTop: '1px solid var(--rd-border, #E4DFD3)',
-                borderRight: '1px solid var(--rd-border, #E4DFD3)',
-                borderBottom: '1px solid var(--rd-border, #E4DFD3)',
-                padding: '24px 28px',
-                borderRadius: '0 6px 6px 0',
                 marginBottom: '32px',
               }}
             >
               <div
                 style={{
-                  fontSize: '10px',
+                  fontSize: '11px',
                   fontWeight: 700,
-                  color: 'var(--rd-gold-text, #9A6F1B)',
+                  color: 'var(--accent-gold, #D8B45E)',
                   textTransform: 'uppercase',
                   letterSpacing: '0.14em',
-                  marginBottom: '8px',
+                  marginBottom: '10px',
                 }}
               >
                 04 / Real Market Example &bull; Practical Application
@@ -493,9 +480,9 @@ export default async function LessonPage({ params }: LessonPageProps) {
               <div
                 className="lesson-example-body"
                 style={{
-                  fontSize: '14px',
-                  color: 'var(--rd-text-secondary, #4A5850)',
-                  lineHeight: 1.7,
+                  fontSize: '14.5px',
+                  color: '#A9B7AD',
+                  lineHeight: 1.75,
                 }}
                 dangerouslySetInnerHTML={{ __html: lesson.example }}
               />

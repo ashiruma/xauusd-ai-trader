@@ -586,13 +586,12 @@ export default function AcademyPage() {
             </div>
           </div>
 
-          {/* Below: Suggested Study Plan */}
+          {/* Below: Suggested Study Plan (Signature Ivory Spotlight Panel) */}
           <div
+            className="velarion-panel-ivory"
             style={{
-              background: 'var(--rd-bg-card)',
-              border: '1px solid var(--rd-border)',
               borderRadius: 'var(--rd-radius)',
-              padding: '24px 26px',
+              padding: '28px 30px',
             }}
           >
             <div
@@ -632,16 +631,16 @@ export default function AcademyPage() {
                   <h3
                     style={{
                       fontFamily: 'var(--font-serif)',
-                      fontSize: '16px',
-                      fontWeight: 500,
-                      color: 'var(--rd-text)',
+                      fontSize: '18px',
+                      fontWeight: 600,
+                      color: '#14241C',
                       margin: 0,
                     }}
                   >
                     Suggested Study Plan
                   </h3>
                 </div>
-                <p style={{ fontSize: '12px', color: 'var(--rd-text-secondary)', margin: 0, lineHeight: 1.55 }}>
+                <p style={{ fontSize: '12.5px', color: '#1D3228', margin: 0, lineHeight: 1.55 }}>
                   Your saved stages, spread across consecutive weeks. This is a suggested rhythm, not a deadline &mdash; change the pace whenever your week changes.
                 </p>
               </div>
