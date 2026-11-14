@@ -93,9 +93,9 @@ export default function HowItWorksPage() {
                     width: '28px',
                     height: '28px',
                     borderRadius: '50%',
-                    backgroundColor: '#FDFBF6',
-                    border: '1.5px solid #D4A03C',
-                    color: '#9A6F1A',
+                    backgroundColor: 'var(--rd-bg, #FDFBF6)',
+                    border: '1.5px solid var(--rd-gold, #D4A03C)',
+                    color: 'var(--rd-gold-text, #9A6F1A)',
                     fontSize: '11px',
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -327,11 +327,11 @@ export default function HowItWorksPage() {
                     alignItems: 'center',
                     gap: '6px',
                     padding: '9px 14px',
-                    backgroundColor: '#F3EDE0',
-                    border: '1px solid #DFC99B',
+                    backgroundColor: 'var(--rd-badge-exp-bg, #F3EDE0)',
+                    border: '1px solid var(--rd-badge-exp-border, #DFC99B)',
                     borderRadius: '4px',
                     fontSize: '12px',
-                    color: '#5C4616',
+                    color: 'var(--rd-badge-exp-color, #5C4616)',
                   }}
                 >
                   <span>Partner Code:</span>

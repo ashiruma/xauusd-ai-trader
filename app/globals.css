@@ -3845,3 +3845,104 @@ html[data-theme="dark"] .rd-risk-strip {
   }
 }
 
+/* =========================================================================
+   Academy Lesson Typography & Legibility (Light and Dark Themes)
+   ========================================================================= */
+
+.lesson-prose {
+  color: var(--rd-text);
+  line-height: 1.8;
+  font-size: 15px;
+}
+
+.lesson-prose h3 {
+  font-family: var(--font-display, var(--font-serif));
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--rd-text);
+  margin-top: 28px;
+  margin-bottom: 12px;
+  line-height: 1.35;
+}
+
+.lesson-prose h3:first-child {
+  margin-top: 0;
+}
+
+.lesson-prose p {
+  color: var(--rd-text);
+  margin-bottom: 16px;
+  line-height: 1.8;
+}
+
+.lesson-prose strong,
+.lesson-prose b {
+  color: var(--rd-text);
+  font-weight: 700;
+}
+
+html[data-theme="dark"] .lesson-prose strong,
+html[data-theme="dark"] .lesson-prose b {
+  color: #FFFFFF;
+}
+
+.lesson-prose ul,
+.lesson-prose ol {
+  padding-left: 22px;
+  margin-bottom: 18px;
+  color: var(--rd-text);
+}
+
+.lesson-prose li {
+  margin-bottom: 8px;
+  line-height: 1.7;
+}
+
+.lesson-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--rd-bg-subtle);
+  color: var(--rd-gold-text);
+  border: 1px solid var(--rd-border-subtle);
+}
+
+.lesson-prose pre {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 14px 16px;
+  border-radius: 4px;
+  background: var(--rd-bg-subtle);
+  border: 1px solid var(--rd-border);
+  color: var(--rd-text);
+  margin: 18px 0;
+  overflow-x: auto;
+}
+
+.lesson-example-body {
+  color: var(--rd-text-secondary);
+  line-height: 1.75;
+  font-size: 14.5px;
+}
+
+.lesson-example-body p {
+  color: var(--rd-text-secondary);
+  margin-bottom: 12px;
+}
+
+.lesson-example-body strong {
+  color: var(--rd-text);
+  font-weight: 700;
+}
+
+html[data-theme="dark"] .lesson-example-body strong {
+  color: #FFFFFF;
+}
+
+/* Ensure all lesson cards retain strong contrast in dark mode */
+html[data-theme="dark"] .lesson-content section {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+

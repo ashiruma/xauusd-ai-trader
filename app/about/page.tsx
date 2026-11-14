@@ -104,7 +104,7 @@ export default function AboutPage() {
             <figure
               style={{
                 margin: 0,
-                backgroundColor: '#FAF7F0',
+                backgroundColor: 'var(--rd-bg-card, #FAF7F0)',
                 border: '1px solid var(--rd-border, #E5DEC9)',
                 borderRadius: '6px',
                 overflow: 'hidden',
@@ -113,7 +113,7 @@ export default function AboutPage() {
               <div
                 aria-hidden="true"
                 style={{
-                  backgroundColor: '#D6BE9B',
+                  backgroundColor: 'var(--rd-bg-alt, #D6BE9B)',
                   borderBottom: '1px solid var(--rd-border, #E5DEC9)',
                 }}
               >

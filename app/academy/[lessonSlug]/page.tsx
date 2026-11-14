@@ -241,9 +241,9 @@ export default async function LessonPage({ params }: LessonPageProps) {
                   textTransform: 'uppercase',
                   padding: '3px 9px',
                   borderRadius: '3px',
-                  backgroundColor: '#E3EFE8',
-                  color: '#1E5E3E',
-                  border: '1px solid #B8D8C5',
+                  backgroundColor: 'var(--rd-badge-active-bg, #E3EFE8)',
+                  color: 'var(--rd-badge-active-color, #1E5E3E)',
+                  border: '1px solid var(--rd-badge-active-border, #B8D8C5)',
                 }}
               >
                 100% Free Access
@@ -257,9 +257,9 @@ export default async function LessonPage({ params }: LessonPageProps) {
                     textTransform: 'uppercase',
                     padding: '3px 9px',
                     borderRadius: '3px',
-                    backgroundColor: '#F5ECD7',
-                    color: '#8A6218',
-                    border: '1px solid #E2CA96',
+                    backgroundColor: 'var(--rd-badge-exp-bg, #F5ECD7)',
+                    color: 'var(--rd-badge-exp-color, #8A6218)',
+                    border: '1px solid var(--rd-badge-exp-border, #E2CA96)',
                   }}
                 >
                   Draft Placeholder
@@ -275,11 +275,11 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 marginBottom: '28px',
                 padding: '16px 20px',
                 borderRadius: '5px',
-                border: '1px solid #DFC99B',
-                background: '#F6EFE0',
+                border: '1px solid var(--rd-badge-exp-border, #DFC99B)',
+                background: 'var(--rd-badge-exp-bg, #F6EFE0)',
                 fontSize: '13.5px',
                 lineHeight: 1.6,
-                color: '#5C4616',
+                color: 'var(--rd-badge-exp-color, #5C4616)',
               }}
             >
               <strong>DRAFT PLACEHOLDER &mdash; CONTENT TO BE SUPPLIED:</strong> This lesson route (
@@ -311,7 +311,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
             <section
               aria-label="Core Learning Objectives"
               style={{
-                background: '#FAF7F0',
+                background: 'var(--rd-bg-card, #FAF7F0)',
                 border: '1px solid var(--rd-border, #E4DFD3)',
                 borderRadius: '6px',
                 padding: '24px 28px',
@@ -353,7 +353,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
           <section
             aria-label="Key Concept & Core Theory"
             style={{
-              background: '#FFFFFF',
+              background: 'var(--rd-bg-card, #FFFFFF)',
               border: '1px solid var(--rd-border, #E4DFD3)',
               borderRadius: '6px',
               padding: '32px',
@@ -378,6 +378,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
               02 / Core Concept &bull; Theoretical Foundation
             </div>
             <div
+              className="lesson-prose"
               style={{ whiteSpace: 'pre-line' }}
               dangerouslySetInnerHTML={{
                 __html: lesson.content.replace(/\n\n/g, '<br /><br />'),
@@ -407,7 +408,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
             <section
               aria-label="Real Market Example"
               style={{
-                background: '#FAF7F0',
+                background: 'var(--rd-bg-subtle, #FAF7F0)',
                 borderLeft: '3px solid var(--rd-gold, #D4A03C)',
                 borderTop: '1px solid var(--rd-border, #E4DFD3)',
                 borderRight: '1px solid var(--rd-border, #E4DFD3)',
@@ -430,6 +431,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 04 / Real Market Example &bull; Practical Application
               </div>
               <div
+                className="lesson-example-body"
                 style={{
                   fontSize: '14px',
                   color: 'var(--rd-text-secondary, #4A5850)',
