@@ -4,48 +4,91 @@ import React, { useState, useRef } from 'react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 
-const SAMPLES = [
+interface VoiceSample {
+  id: string;
+  name: string;
+  category: string;
+  badge: string;
+  description: string;
+  src: string;
+  tone: string;
+  isRecommended?: boolean;
+}
+
+const SAMPLES: VoiceSample[] = [
   {
-    id: 'christopher_mastered',
-    name: 'Christopher (Warm Analog Mastered)',
-    description: 'De-sibilized high frequencies, boosted chest resonance at 220Hz, and smoothed out mechanical harshness to make Christopher sound like a real person in a studio.',
-    src: '/audio/samples/sample_christopher_mastered.mp3',
-    tone: 'Humanized, Warm, Natural',
+    id: 'kokoro_michael',
+    name: 'Michael (Kokoro Neural · ICT Emulation)',
+    category: 'Local Open-Source Neural (Zero API Keys)',
+    badge: 'ICT Style Mentor',
+    description: 'Deep American mentor baritone running 100% locally on CPU with zero API costs. Features natural human breath pauses, vocal gravity, and deliberate cadences specifically emulating Michael J. Huddleston (Inner Circle Trader).',
+    src: '/audio/samples/kokoro_michael_ict.mp3',
+    tone: 'Deep Baritone, Deliberate Cadence',
+    isRecommended: true,
   },
   {
-    id: 'christopher_natural',
-    name: 'Christopher (Unmodified Speed & Pitch)',
-    description: 'Christopher at natural 100% cadence without the artificial pitch drop that caused digital robotic artifacts in the first sample.',
-    src: '/audio/samples/sample_christopher_natural.mp3',
-    tone: 'Natural Cadence, Conversational',
+    id: 'kokoro_george',
+    name: 'George (Kokoro Neural · Photon Trading Style)',
+    category: 'Local Open-Source Neural (Zero API Keys)',
+    badge: 'Photon Trading Style',
+    description: 'Calm, conversational British male voice with natural cadence variations and relaxed inflection, emulating the mechanical price action breakdown style of Photon Trading.',
+    src: '/audio/samples/kokoro_george_photon.mp3',
+    tone: 'Conversational British, Mechanical Precision',
+    isRecommended: true,
+  },
+  {
+    id: 'kokoro_lewis',
+    name: 'Lewis (Kokoro Neural · British Institutional)',
+    category: 'Local Open-Source Neural (Zero API Keys)',
+    badge: 'Institutional Clarity',
+    description: 'Crisp British male delivery with authoritative pacing, optimal for execution mechanics, broker spreads, and order routing lessons.',
+    src: '/audio/samples/kokoro_lewis_photon.mp3',
+    tone: 'Articulate British, Institutional Delivery',
+  },
+  {
+    id: 'ryan_photon_paced',
+    name: 'Ryan (Photon Paced British)',
+    category: 'Edge Neural Paced Engine',
+    badge: 'British Mentor',
+    description: 'British cadence with structured punctuation pacing and measured, conversational delivery.',
+    src: '/audio/samples/sample_ryan_photon_paced.mp3',
+    tone: 'British Mentor, Paced Delivery',
+  },
+  {
+    id: 'thomas_photon_paced',
+    name: 'Thomas (Photon Paced Analytical)',
+    category: 'Edge Neural Paced Engine',
+    badge: 'Analytical British',
+    description: 'Analytical British delivery with deliberate phrase pauses for technical breakdowns.',
+    src: '/audio/samples/sample_thomas_photon_paced.mp3',
+    tone: 'British Analytical, Structured',
+  },
+  {
+    id: 'brian_mentor_paced',
+    name: 'Brian (Deep Mentor Paced)',
+    category: 'Edge Neural Paced Engine',
+    badge: 'American Mentor',
+    description: 'Resonant American baritone with natural pauses and warm, authoritative tone.',
+    src: '/audio/samples/sample_brian_mentor_paced.mp3',
+    tone: 'American Baritone, Paced',
   },
   {
     id: 'andrew',
-    name: 'Andrew (Very Fluid, Conversational US)',
-    description: 'One of the newest neural models with realistic human breathing inflection and warm sentence cadence. Extremely low robotic feel.',
+    name: 'Andrew (Conversational US Neural)',
+    category: 'Edge Neural Standard',
+    badge: 'Fluid US',
+    description: 'Clean US neural model with smooth, conversational flow.',
     src: '/audio/samples/sample_andrew.mp3',
-    tone: 'Fluid, Lifelike, Relaxed',
+    tone: 'Fluid, US Accent',
   },
   {
-    id: 'eric',
-    name: 'Eric (Deep Warm Baritone)',
-    description: 'Smooth, natural low-pitch voice with organic cadence and warm presence.',
-    src: '/audio/samples/sample_eric.mp3',
-    tone: 'Deep, Resonant, Warm',
-  },
-  {
-    id: 'roger',
-    name: 'Roger (Mature, Sophisticated Mentor)',
-    description: 'Older, distinguished conversational professor tone. Very human cadence.',
-    src: '/audio/samples/sample_roger.mp3',
-    tone: 'Distinguished, Mature, Clear',
-  },
-  {
-    id: 'ryan',
-    name: 'Ryan (Refined British)',
-    description: 'British cadence, high clarity and diction.',
-    src: '/audio/samples/sample_ryan.mp3',
-    tone: 'Articulate, Eloquent',
+    id: 'christopher_mastered',
+    name: 'Christopher (Warm Analog Mastered)',
+    category: 'Edge Neural Mastered',
+    badge: 'Analog Mastered',
+    description: 'De-sibilized high frequencies, boosted chest resonance at 220Hz, and smoothed out mechanical harshness.',
+    src: '/audio/samples/sample_christopher_mastered.mp3',
+    tone: 'Humanized, Warm, Natural',
   },
 ];
 
@@ -69,39 +112,88 @@ export default function VoiceSamplesPage() {
   };
 
   return (
-    <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
+    <div style={{ backgroundColor: '#0B1511', minHeight: '100vh', color: '#E9EEE9' }}>
       <Navbar />
-      <main style={{ maxWidth: '840px', margin: '0 auto', padding: '60px 24px 100px' }}>
-        <div style={{ marginBottom: '36px', textAlign: 'center' }}>
+      <main style={{ maxWidth: '920px', margin: '0 auto', padding: '60px 24px 100px' }}>
+        <div style={{ marginBottom: '40px', textAlign: 'center' }}>
           <div
             style={{
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-mono, monospace)',
               fontSize: '11px',
               fontWeight: 700,
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              color: 'var(--bullion-gold)',
-              marginBottom: '8px',
+              color: '#D8B45E',
+              marginBottom: '10px',
             }}
           >
-            Velarion Forex Academy Narration Review
+            Velarion Forex Academy · Narration Engine Audition
           </div>
           <h1
             style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '32px',
-              fontWeight: 500,
-              color: 'var(--text-primary)',
-              margin: '0 0 12px',
+              fontFamily: 'var(--font-serif, "Playfair Display", serif)',
+              fontSize: '34px',
+              fontWeight: 600,
+              color: '#F1EBDD',
+              margin: '0 0 14px',
+              letterSpacing: '-0.02em',
             }}
           >
             Humanized Teacher Voice Audition
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '620px', margin: '0 auto' }}>
-            We removed the artificial pitch downshift that created robotic digital buzz, and applied analog vocal mastering (removing synthetic sibilance, adding chest resonance). Compare Christopher against the most lifelike alternative neural voices:
+          <p style={{ color: '#A9B7AD', fontSize: '15px', maxWidth: '680px', margin: '0 auto', lineHeight: 1.6 }}>
+            Listen to our free, open-source neural voices running locally on CPU with zero API costs.
+            Compare the <strong style={{ color: '#F1EBDD' }}>Michael</strong> (ICT style mentor) and <strong style={{ color: '#F1EBDD' }}>George</strong> (Photon Trading style mentor) against edge neural models.
           </p>
         </div>
 
+        {/* Highlight Feature Card for Michael and George */}
+        <div
+          style={{
+            background: '#172820',
+            border: '1px solid #D8B45E',
+            borderRadius: '10px',
+            padding: '24px',
+            marginBottom: '32px',
+            boxShadow: '0 12px 30px rgba(0,0,0,0.3)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono, monospace)',
+                fontSize: '11px',
+                fontWeight: 700,
+                color: '#0B1511',
+                background: '#D8B45E',
+                padding: '4px 10px',
+                borderRadius: '4px',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+              }}
+            >
+              Recommended · Zero API Key Local Neural TTS
+            </span>
+            <span style={{ fontSize: '12px', color: '#A9B7AD', fontFamily: 'var(--font-mono, monospace)' }}>
+              Kokoro ONNX Engine · 82M Parameters
+            </span>
+          </div>
+          <h2
+            style={{
+              fontFamily: 'var(--font-serif, "Playfair Display", serif)',
+              fontSize: '20px',
+              color: '#F1EBDD',
+              margin: '0 0 8px',
+            }}
+          >
+            Zero-Cost Institutional Audio Synthesis
+          </h2>
+          <p style={{ fontSize: '13.5px', color: '#A9B7AD', lineHeight: 1.6, margin: 0 }}>
+            Because you do not have an ElevenLabs key, we deployed the state-of-the-art open-source <strong>Kokoro ONNX</strong> neural synthesis model directly in the Velarion engine. It runs locally on CPU, producing high-fidelity human vocal weight and natural breath cadences with zero external fees.
+          </p>
+        </div>
+
+        {/* Voice Samples List */}
         <div style={{ display: 'grid', gap: '16px' }}>
           {SAMPLES.map((sample) => {
             const isCurrent = activeSample === sample.id;
@@ -109,8 +201,8 @@ export default function VoiceSamplesPage() {
               <div
                 key={sample.id}
                 style={{
-                  background: isCurrent ? 'var(--bg-card-hover)' : 'var(--bg-card)',
-                  border: isCurrent ? '2px solid var(--accent-gold)' : '1px solid var(--border-default)',
+                  background: isCurrent ? '#1D3228' : '#101D17',
+                  border: isCurrent ? '2px solid #D8B45E' : sample.isRecommended ? '1px solid rgba(216, 180, 94, 0.4)' : '1px solid #2A4035',
                   borderRadius: '8px',
                   padding: '20px 24px',
                   display: 'flex',
@@ -121,27 +213,30 @@ export default function VoiceSamplesPage() {
                   transition: 'all 0.2s ease',
                 }}
               >
-                <div style={{ flex: '1', minWidth: '240px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                    <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                <div style={{ flex: '1', minWidth: '260px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                    <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: '#F1EBDD' }}>
                       {sample.name}
                     </h3>
                     <span
                       style={{
-                        fontSize: '10.5px',
-                        fontFamily: 'var(--font-mono)',
-                        fontWeight: 600,
+                        fontSize: '11px',
+                        fontFamily: 'var(--font-mono, monospace)',
+                        fontWeight: 700,
                         padding: '2px 8px',
                         borderRadius: '4px',
-                        background: 'var(--accent-gold-subtle)',
-                        color: 'var(--text-gold)',
-                        border: '1px solid var(--border-accent)',
+                        background: sample.isRecommended ? 'rgba(216, 180, 94, 0.15)' : 'rgba(0, 168, 121, 0.15)',
+                        color: sample.isRecommended ? '#D8B45E' : '#00A879',
+                        border: sample.isRecommended ? '1px solid rgba(216, 180, 94, 0.4)' : '1px solid rgba(0, 168, 121, 0.4)',
                       }}
                     >
-                      {sample.tone}
+                      {sample.badge}
                     </span>
                   </div>
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: '12px', color: '#D8B45E', marginBottom: '6px', fontFamily: 'var(--font-mono, monospace)' }}>
+                    {sample.category} · {sample.tone}
+                  </div>
+                  <p style={{ fontSize: '13px', color: '#A9B7AD', margin: 0, lineHeight: 1.55 }}>
                     {sample.description}
                   </p>
                 </div>
@@ -154,15 +249,15 @@ export default function VoiceSamplesPage() {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '8px',
-                      padding: '10px 20px',
+                      padding: '11px 22px',
                       borderRadius: '6px',
                       fontSize: '13px',
                       fontWeight: 700,
                       cursor: 'pointer',
                       border: 'none',
-                      background: isCurrent ? 'var(--accent-green)' : 'var(--bullion-gold)',
-                      color: isCurrent ? '#ffffff' : '#0A1410',
-                      transition: 'background 0.2s ease',
+                      background: isCurrent ? '#00A879' : '#D8B45E',
+                      color: isCurrent ? '#ffffff' : '#0B1511',
+                      transition: 'background 0.2s ease, transform 0.1s ease',
                     }}
                   >
                     {isCurrent ? (
