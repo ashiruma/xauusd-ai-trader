@@ -730,7 +730,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
                       {acc.server}
                     </td>
                     <td className={styles.td}>
-                      <span className={styles.statusPending}>
+                      <span className={acc.status === 'ACTIVE' || acc.status === 'ACTIVE_LIVE' ? styles.statusActive : styles.statusPending}>
                         {acc.status}
                       </span>
                     </td>
