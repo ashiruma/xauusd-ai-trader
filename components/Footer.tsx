@@ -108,7 +108,10 @@ export default function Footer() {
                 <Link href="/strategies">Trading Strategies</Link>
               </li>
               <li>
-                <Link href="/terminal">Trading Technology</Link>
+                <Link href="/technology">Trading Technology</Link>
+              </li>
+              <li>
+                <Link href="/terminal">Trading Terminal</Link>
               </li>
               <li>
                 <Link href="/how-it-works">How Velarion Works</Link>

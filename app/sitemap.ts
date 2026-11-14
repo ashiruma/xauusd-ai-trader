@@ -11,6 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/academy/syllabus',
     '/academy/glossary',
     '/strategies',
+    '/technology',
     '/terminal',
     '/how-it-works',
     '/about',

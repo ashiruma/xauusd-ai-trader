@@ -307,7 +307,7 @@ export default function HomePage() {
                 Discover Velarion&apos;s analytical tools and trading technology designed to support structured market analysis and systematic trading.
               </p>
 
-              <Link href="/terminal" className={styles.offeringTextLink}>
+              <Link href="/technology" className={styles.offeringTextLink}>
                 <span>Explore Technology</span>
                 <ArrowRightIcon />
               </Link>

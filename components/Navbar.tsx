@@ -1,17 +1,138 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import AuthModal from './AuthModal';
 import TerminalAccountStatus from './TerminalAccountStatus';
 import { resolveMt5AccountDisplay } from '@/lib/account-utils';
+import styles from './Navbar.module.css';
+
+interface SubNavItem {
+  href: string;
+  label: string;
+  description: string;
+  icon: React.ReactNode;
+}
+
+interface DropdownGroup {
+  id: string;
+  label: string;
+  items: SubNavItem[];
+}
+
+const PLATFORM_DROPDOWN: DropdownGroup = {
+  id: 'platform',
+  label: 'Platform',
+  items: [
+    {
+      href: '/technology',
+      label: 'Trading Technology',
+      description: 'Analytical tools, live data & architecture',
+      icon: (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="17" x2="12" y2="21" />
+        </svg>
+      ),
+    },
+    {
+      href: '/strategies',
+      label: 'Trading Strategies',
+      description: '4 systematic quantitative execution frameworks',
+      icon: (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 17 12 22 22 17" />
+          <polyline points="2 12 12 17 22 12" />
+        </svg>
+      ),
+    },
+    {
+      href: '/terminal',
+      label: 'Live Terminal',
+      description: 'Real-time charting & JustMarkets MT5 workspace',
+      icon: (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        </svg>
+      ),
+    },
+    {
+      href: '/risk-and-performance',
+      label: 'Risk & Performance',
+      description: 'Audit reports & governor telemetry',
+      icon: (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      ),
+    },
+    {
+      href: '/tools/growth-calculator',
+      label: 'Growth Calculator',
+      description: 'Compounding model & position risk calculator',
+      icon: (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="4" y="2" width="16" height="20" rx="2" />
+          <line x1="8" y1="6" x2="16" y2="6" />
+          <line x1="16" y1="14" x2="16" y2="18" />
+          <path d="M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01" />
+        </svg>
+      ),
+    },
+  ],
+};
+
+const ABOUT_DROPDOWN: DropdownGroup = {
+  id: 'about',
+  label: 'About',
+  items: [
+    {
+      href: '/how-it-works',
+      label: 'How Velarion Works',
+      description: 'Step-by-step 4-stage learner journey',
+      icon: (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+      ),
+    },
+    {
+      href: '/about',
+      label: 'About Velarion',
+      description: 'Non-custodial standards & educational mission',
+      icon: (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="16" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12.01" y2="8" />
+        </svg>
+      ),
+    },
+    {
+      href: '/why-gold',
+      label: 'Why Gold (XAUUSD)',
+      description: 'Macro dynamics, liquidity & market structure',
+      icon: (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+      ),
+    },
+  ],
+};
 
 export default function Navbar() {
   const pathname = usePathname();
   const isTerminalPage = pathname === '/terminal' || pathname.startsWith('/terminal/');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const navRef = useRef<HTMLDivElement | null>(null);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [session, setSession] = useState<{
     verified: boolean;
     mt5Account?: string;
@@ -78,21 +199,61 @@ export default function Navbar() {
       });
   }, [pathname, isTerminalPage]);
 
-  // Close mobile menu on route change
+  // Close dropdowns and mobile menu on route change
   useEffect(() => {
+    setOpenDropdown(null);
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  // Handle escape key to close mobile menu
+  // Handle escape key to close dropdown or mobile menu
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && mobileMenuOpen) {
+      if (e.key === 'Escape') {
         setMobileMenuOpen(false);
+        setOpenDropdown(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileMenuOpen]);
+  }, []);
+
+  // Handle click outside to close desktop dropdown
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, []);
+
+  const handleMouseEnter = (id: string) => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setOpenDropdown(id);
+  };
+
+  const handleMouseLeave = () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => {
+      setOpenDropdown(null);
+    }, 150);
+  };
+
+  const handleTriggerClick = (id: string) => {
+    setOpenDropdown((prev) => (prev === id ? null : id));
+  };
+
+  const isPlatformActive = PLATFORM_DROPDOWN.items.some(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+  );
+  const isAboutActive = ABOUT_DROPDOWN.items.some(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+  );
 
   const handleLogout = async () => {
     try {
@@ -110,15 +271,6 @@ export default function Navbar() {
     accountId: session?.accountId,
     isAdmin: session?.isAdmin,
   });
-
-  const navLinks = [
-    { href: '/', label: 'Home' },
-    { href: '/academy', label: 'Forex Academy' },
-    { href: '/strategies', label: 'Strategies' },
-    { href: '/terminal', label: 'Technology' },
-    { href: '/how-it-works', label: 'How It Works' },
-    { href: '/about', label: 'About' },
-  ];
 
   const isMemberPortalPage =
     pathname.startsWith('/overview') ||
@@ -195,24 +347,135 @@ export default function Navbar() {
             )}
           </Link>
 
-          {/* Desktop Navigation - Slim Centred Links */}
-          <nav className="nav-desktop" aria-label="Main Navigation">
-            {navLinks.map((item) => {
-              const isActive =
-                item.href === '/'
-                  ? pathname === '/'
-                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`nav-link-item ${isActive ? 'active' : ''}`}
-                  aria-current={isActive ? 'page' : undefined}
+          {/* Desktop Navigation - Minimal Directions with Dropdown Menus */}
+          <nav className="nav-desktop" ref={navRef} aria-label="Main Navigation">
+            <Link
+              href="/"
+              className={`nav-link-item ${pathname === '/' ? 'active' : ''}`}
+              aria-current={pathname === '/' ? 'page' : undefined}
+            >
+              Home
+            </Link>
+
+            <Link
+              href="/academy"
+              className={`nav-link-item ${pathname === '/academy' || pathname.startsWith('/academy/') ? 'active' : ''}`}
+              aria-current={pathname === '/academy' ? 'page' : undefined}
+            >
+              Forex Academy
+            </Link>
+
+            {/* Platform Dropdown */}
+            <div
+              className={styles.dropdownGroup}
+              onMouseEnter={() => handleMouseEnter('platform')}
+              onMouseLeave={handleMouseLeave}
+            >
+              <button
+                type="button"
+                onClick={() => handleTriggerClick('platform')}
+                className={`${styles.dropdownTrigger} ${isPlatformActive ? styles.triggerActive : ''}`}
+                aria-expanded={openDropdown === 'platform'}
+                aria-haspopup="true"
+              >
+                <span>Platform</span>
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`${styles.chevron} ${openDropdown === 'platform' ? styles.chevronOpen : ''}`}
+                  aria-hidden="true"
                 >
-                  {item.label}
-                </Link>
-              );
-            })}
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {openDropdown === 'platform' && (
+                <div className={styles.dropdownMenu} role="menu" aria-label="Platform options">
+                  {PLATFORM_DROPDOWN.items.map((sub) => {
+                    const isSubActive = pathname === sub.href || pathname.startsWith(`${sub.href}/`);
+                    return (
+                      <Link
+                        key={sub.href}
+                        href={sub.href}
+                        onClick={() => setOpenDropdown(null)}
+                        className={`${styles.dropdownItem} ${isSubActive ? styles.itemActive : ''}`}
+                        role="menuitem"
+                      >
+                        <span className={styles.itemIcon} aria-hidden="true">
+                          {sub.icon}
+                        </span>
+                        <div className={styles.itemContent}>
+                          <span className={styles.itemTitle}>{sub.label}</span>
+                          <span className={styles.itemDescription}>{sub.description}</span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* About Dropdown */}
+            <div
+              className={styles.dropdownGroup}
+              onMouseEnter={() => handleMouseEnter('about')}
+              onMouseLeave={handleMouseLeave}
+            >
+              <button
+                type="button"
+                onClick={() => handleTriggerClick('about')}
+                className={`${styles.dropdownTrigger} ${isAboutActive ? styles.triggerActive : ''}`}
+                aria-expanded={openDropdown === 'about'}
+                aria-haspopup="true"
+              >
+                <span>About</span>
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`${styles.chevron} ${openDropdown === 'about' ? styles.chevronOpen : ''}`}
+                  aria-hidden="true"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {openDropdown === 'about' && (
+                <div className={styles.dropdownMenu} role="menu" aria-label="About options">
+                  {ABOUT_DROPDOWN.items.map((sub) => {
+                    const isSubActive = pathname === sub.href || pathname.startsWith(`${sub.href}/`);
+                    return (
+                      <Link
+                        key={sub.href}
+                        href={sub.href}
+                        onClick={() => setOpenDropdown(null)}
+                        className={`${styles.dropdownItem} ${isSubActive ? styles.itemActive : ''}`}
+                        role="menuitem"
+                      >
+                        <span className={styles.itemIcon} aria-hidden="true">
+                          {sub.icon}
+                        </span>
+                        <div className={styles.itemContent}>
+                          <span className={styles.itemTitle}>{sub.label}</span>
+                          <span className={styles.itemDescription}>{sub.description}</span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
 
           {/* Right Action Group */}
@@ -354,8 +617,29 @@ export default function Navbar() {
             aria-label="Mobile Navigation"
             style={{ background: 'var(--bg-base)', borderBottom: '1px solid var(--border-default)' }}
           >
-            {navLinks.map((item) => {
-              const isActive = pathname === item.href;
+            <Link
+              href="/"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`mobile-nav-link ${pathname === '/' ? 'active' : ''}`}
+              aria-current={pathname === '/' ? 'page' : undefined}
+              style={{ color: pathname === '/' ? 'var(--accent-gold)' : 'var(--text-primary)', fontWeight: pathname === '/' ? 700 : 500 }}
+            >
+              <span>Home</span>
+            </Link>
+
+            <Link
+              href="/academy"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`mobile-nav-link ${pathname.startsWith('/academy') ? 'active' : ''}`}
+              aria-current={pathname.startsWith('/academy') ? 'page' : undefined}
+              style={{ color: pathname.startsWith('/academy') ? 'var(--accent-gold)' : 'var(--text-primary)', fontWeight: pathname.startsWith('/academy') ? 700 : 500 }}
+            >
+              <span>Forex Academy</span>
+            </Link>
+
+            <div className={styles.mobileGroupTitle}>Platform &amp; Tools</div>
+            {PLATFORM_DROPDOWN.items.map((item) => {
+              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
@@ -363,8 +647,45 @@ export default function Navbar() {
                   onClick={() => setMobileMenuOpen(false)}
                   className={`mobile-nav-link ${isActive ? 'active' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
-                  style={{ color: isActive ? 'var(--accent-gold)' : 'var(--text-primary)', fontWeight: isActive ? 700 : 500 }}
+                  style={{
+                    color: isActive ? 'var(--accent-gold)' : 'var(--text-primary)',
+                    fontWeight: isActive ? 700 : 500,
+                    paddingLeft: '20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
                 >
+                  <span style={{ color: isActive ? 'var(--accent-gold)' : 'var(--text-muted)' }}>
+                    {item.icon}
+                  </span>
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+
+            <div className={styles.mobileGroupTitle}>About Velarion</div>
+            {ABOUT_DROPDOWN.items.map((item) => {
+              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`mobile-nav-link ${isActive ? 'active' : ''}`}
+                  aria-current={isActive ? 'page' : undefined}
+                  style={{
+                    color: isActive ? 'var(--accent-gold)' : 'var(--text-primary)',
+                    fontWeight: isActive ? 700 : 500,
+                    paddingLeft: '20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
+                >
+                  <span style={{ color: isActive ? 'var(--accent-gold)' : 'var(--text-muted)' }}>
+                    {item.icon}
+                  </span>
                   <span>{item.label}</span>
                 </Link>
               );
