@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     const isBot = Boolean(body.isBot);
     const botName = body.botName || 'Diagnostic Telemetry Probe';
 
-    const recorded = recordAnalyticsEvent({
+    const recorded = await recordAnalyticsEvent({
       path: targetPath,
       referrer: body.referrer || 'https://velarion.co.ke/control',
       userAgent: isBot ? `${botName} (Diagnostic)` : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0',

@@ -129,6 +129,25 @@ export default function WebsiteAnalyticsDashboard() {
     return () => clearInterval(interval);
   }, [autoRefresh, fetchStats]);
 
+  const handlePurge = async () => {
+    if (typeof window !== 'undefined' && !window.confirm('Clear all stored telemetry and reset to pure live hits from zero?')) {
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch('/api/analytics/reset', { method: 'POST' });
+      if (res.ok) {
+        setNotice('Telemetry reset confirmed. System is now displaying pure live hits from real visitors.');
+        fetchStats(true);
+      }
+    } catch {
+      setNotice('Failed to reset analytics');
+    } finally {
+      setLoading(false);
+      setTimeout(() => setNotice(null), 8000);
+    }
+  };
+
   const handleDiagnosticPing = async () => {
     setPingSending(true);
     setNotice(null);
@@ -246,6 +265,16 @@ export default function WebsiteAnalyticsDashboard() {
               <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
             </svg>
             {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+
+          <button
+            type="button"
+            className={styles.btnSecondary}
+            onClick={handlePurge}
+            title="Reset telemetry to pure live data starting from zero"
+            style={{ fontSize: '11px', color: '#F43F5E', borderColor: 'rgba(244, 63, 94, 0.3)' }}
+          >
+            Reset to Pure Live
           </button>
         </div>
       </div>

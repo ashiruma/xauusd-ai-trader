@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     : '7d';
 
   try {
-    const summary = getAnalyticsSummary(timeframe);
+    const summary = await getAnalyticsSummary(timeframe);
     return NextResponse.json({
       success: true,
       timeframe,

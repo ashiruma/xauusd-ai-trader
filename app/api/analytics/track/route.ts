@@ -42,7 +42,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, ignored: true });
     }
 
-    const recorded = recordAnalyticsEvent({
+    const recorded = await recordAnalyticsEvent({
       path,
       referrer: body.referrer || headers.get('referer') || '',
       userAgent,

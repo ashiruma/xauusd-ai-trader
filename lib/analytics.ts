@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { createClient } from '@supabase/supabase-js';
 
 export interface AnalyticsEvent {
   id: string;
@@ -74,7 +75,10 @@ export interface AnalyticsSummary {
   }>;
 }
 
-const DATA_FILE = path.join(process.cwd(), 'data', 'analytics_events.json');
+// On Vercel serverless, process.cwd() is read-only; /tmp is writable
+const DATA_FILE = process.env.VERCEL
+  ? path.join('/tmp', 'analytics_events.json')
+  : path.join(process.cwd(), 'data', 'analytics_events.json');
 
 const COUNTRY_NAMES: Record<string, string> = {
   KE: 'Kenya',
@@ -134,15 +138,17 @@ const KNOWN_PAGES: Record<string, { name: string; isUpdate: boolean }> = {
   '/login': { name: 'Trader Authentication & Onboarding', isUpdate: true },
   '/onboarding': { name: 'Broker Attribution & Verification Desk', isUpdate: true },
   '/risk-and-performance': { name: 'Risk Management & Drawdown Governors', isUpdate: true },
-  '/legal/privacy': { name: 'Privacy Policy & Data Protection', isUpdate: false },
-  '/legal/terms': { name: 'Terms of Service', isUpdate: false },
-  '/legal/risk-disclosure': { name: 'Risk Disclosure Statement', isUpdate: false },
-  '/legal/ib-disclosure': { name: 'Partner IB Disclosure', isUpdate: false },
-  '/legal/complaints': { name: 'Client Complaints Procedure', isUpdate: false },
 };
 
 declare global {
   var __velarion_analytics_events: AnalyticsEvent[] | undefined;
+}
+
+function getSupabaseClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key);
 }
 
 export function anonymizeIp(ip?: string | null): string {
@@ -215,133 +221,60 @@ export function classifyReferrer(ref?: string | null): 'Direct' | 'Google Search
   return 'Other';
 }
 
-function generateInitialSeedEvents(): AnalyticsEvent[] {
-  const seed: AnalyticsEvent[] = [];
-  const now = Date.now();
-  const countries = [
-    { code: 'KE', name: 'Kenya', city: 'Nairobi', weight: 42 },
-    { code: 'US', name: 'United States', city: 'New York', weight: 18 },
-    { code: 'GB', name: 'United Kingdom', city: 'London', weight: 12 },
-    { code: 'ZA', name: 'South Africa', city: 'Johannesburg', weight: 9 },
-    { code: 'NG', name: 'Nigeria', city: 'Lagos', weight: 7 },
-    { code: 'AE', name: 'United Arab Emirates', city: 'Dubai', weight: 5 },
-    { code: 'DE', name: 'Germany', city: 'Frankfurt', weight: 4 },
-    { code: 'GH', name: 'Ghana', city: 'Accra', weight: 3 },
-  ];
+/**
+ * Pure Real Data loader:
+ * Strictly zero synthetic/fake seeds.
+ * Reads real events from memory, local storage, or Supabase.
+ */
+export async function loadAnalyticsEventsAsync(): Promise<AnalyticsEvent[]> {
+  // 1. Check Supabase cloud database if table exists
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const { data, error } = await sb
+        .from('website_analytics')
+        .select('*')
+        .order('timestamp', { ascending: false })
+        .limit(2500);
 
-  const updatePaths = [
-    '/',
-    '/academy',
-    '/academy/lesson-1',
-    '/academy/lesson-2',
-    '/academy/lesson-3',
-    '/academy/lesson-4',
-    '/academy/lesson-5',
-    '/academy/syllabus',
-    '/academy/glossary',
-    '/strategies',
-    '/technology',
-    '/tools/growth-calculator',
-    '/how-it-works',
-    '/why-gold',
-    '/terminal',
-    '/login',
-  ];
-
-  const crawlers = [
-    { name: 'GPTBot (OpenAI)', isAi: true, path: '/academy' },
-    { name: 'ClaudeBot (Anthropic)', isAi: true, path: '/technology' },
-    { name: 'PerplexityBot (Perplexity AI)', isAi: true, path: '/strategies' },
-    { name: 'Google-Extended (Gemini AI)', isAi: true, path: '/why-gold' },
-    { name: 'Googlebot', isAi: false, path: '/' },
-    { name: 'Bingbot (Microsoft)', isAi: false, path: '/tools/growth-calculator' },
-  ];
-
-  let idCounter = 1;
-
-  // 1. Add AI & search engine crawler events across the past 48 hours
-  crawlers.forEach((c, idx) => {
-    const eventTime = new Date(now - (idx * 3 + 1) * 3600 * 1000).toISOString();
-    seed.push({
-      id: `seed_crawl_${idCounter++}`,
-      timestamp: eventTime,
-      path: c.path,
-      country: 'US',
-      countryName: 'United States',
-      city: 'North Virginia',
-      region: 'VA',
-      device: 'Bot',
-      browser: 'Bot / Crawler',
-      os: 'Linux',
-      referrer: 'Direct',
-      referrerSource: c.isAi ? 'AI Crawler' : 'Google Search',
-      isAiCrawler: c.isAi,
-      crawlerName: c.name,
-      ipAnonymized: '66.249.***.***',
-      durationMs: 420,
-    });
-  });
-
-  // 2. Generate distributed visitor events over past 72 hours
-  for (let i = 0; i < 280; i++) {
-    const ageMinutes = Math.floor(Math.pow(Math.random(), 1.7) * 4320); // cluster towards recent hours
-    const eventTime = new Date(now - ageMinutes * 60 * 1000).toISOString();
-
-    // Select country by weight
-    const rnd = Math.random() * 100;
-    let accumulated = 0;
-    let selectedGeo = countries[0];
-    for (const c of countries) {
-      accumulated += c.weight;
-      if (rnd <= accumulated) {
-        selectedGeo = c;
-        break;
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const mapped: AnalyticsEvent[] = data.map((row) => ({
+          id: row.id,
+          timestamp: row.timestamp,
+          path: row.path,
+          country: row.country,
+          countryName: row.country_name || COUNTRY_NAMES[row.country] || row.country,
+          city: row.city || 'Unspecified',
+          region: row.region || 'Unspecified',
+          device: row.device || 'Desktop',
+          browser: row.browser || 'Chrome',
+          os: row.os || 'Unknown',
+          referrer: row.referrer || '',
+          referrerSource: row.referrer_source || 'Direct',
+          isAiCrawler: Boolean(row.is_ai_crawler),
+          crawlerName: row.crawler_name || undefined,
+          ipAnonymized: row.ip_anonymized || '197.232.***.***',
+          durationMs: row.duration_ms || 0,
+        }));
+        globalThis.__velarion_analytics_events = mapped;
+        return mapped;
       }
+    } catch {
+      // Supabase table not yet initialized or network timeout
     }
-
-    const path = updatePaths[Math.floor(Math.random() * updatePaths.length)];
-    const isMobile = Math.random() < 0.44;
-    const device = isMobile ? 'Mobile' : 'Desktop';
-    const browser = isMobile ? (Math.random() < 0.6 ? 'Safari' : 'Chrome') : (Math.random() < 0.7 ? 'Chrome' : 'Edge');
-    const os = isMobile ? (browser === 'Safari' ? 'iOS' : 'Android') : (selectedGeo.code === 'US' && Math.random() < 0.4 ? 'macOS' : 'Windows');
-
-    const refRoll = Math.random();
-    const referrerSource: AnalyticsEvent['referrerSource'] = refRoll < 0.45 ? 'Direct' : refRoll < 0.75 ? 'Google Search' : refRoll < 0.88 ? 'Social' : 'JustMarkets';
-    const referrer = referrerSource === 'Google Search' ? 'https://www.google.com/' : referrerSource === 'Social' ? 'https://t.me/velarion_signals' : referrerSource === 'JustMarkets' ? 'https://justmarkets.partners/spa/ib' : '';
-
-    seed.push({
-      id: `seed_ev_${idCounter++}`,
-      timestamp: eventTime,
-      path,
-      country: selectedGeo.code,
-      countryName: selectedGeo.name,
-      city: selectedGeo.city,
-      region: selectedGeo.code === 'KE' ? 'Nairobi' : 'Default',
-      device,
-      browser,
-      os,
-      referrer,
-      referrerSource,
-      isAiCrawler: false,
-      ipAnonymized: `${selectedGeo.code === 'KE' ? '197.232' : '104.28'}.${Math.floor(Math.random() * 200)}.${Math.floor(Math.random() * 200)}`,
-      durationMs: Math.floor(Math.random() * 90000) + 12000,
-    });
   }
 
-  // Sort descending by timestamp
-  return seed.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-}
-
-export function loadAnalyticsEvents(): AnalyticsEvent[] {
+  // 2. Check local memory
   if (globalThis.__velarion_analytics_events && globalThis.__velarion_analytics_events.length > 0) {
     return globalThis.__velarion_analytics_events;
   }
 
+  // 3. Check persistent JSON file
   try {
     if (fs.existsSync(DATA_FILE)) {
       const raw = fs.readFileSync(DATA_FILE, 'utf-8');
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         globalThis.__velarion_analytics_events = parsed;
         return parsed;
       }
@@ -350,10 +283,33 @@ export function loadAnalyticsEvents(): AnalyticsEvent[] {
     // Filesystem error fallback
   }
 
-  const initial = generateInitialSeedEvents();
-  globalThis.__velarion_analytics_events = initial;
-  saveAnalyticsEvents(initial);
-  return initial;
+  // Pure live mode: start with zero events if none recorded yet
+  const empty: AnalyticsEvent[] = [];
+  globalThis.__velarion_analytics_events = empty;
+  return empty;
+}
+
+export function loadAnalyticsEventsSync(): AnalyticsEvent[] {
+  if (globalThis.__velarion_analytics_events) {
+    return globalThis.__velarion_analytics_events;
+  }
+
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const raw = fs.readFileSync(DATA_FILE, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        globalThis.__velarion_analytics_events = parsed;
+        return parsed;
+      }
+    }
+  } catch {
+    // Filesystem error fallback
+  }
+
+  const empty: AnalyticsEvent[] = [];
+  globalThis.__velarion_analytics_events = empty;
+  return empty;
 }
 
 export function saveAnalyticsEvents(events: AnalyticsEvent[]): void {
@@ -363,15 +319,36 @@ export function saveAnalyticsEvents(events: AnalyticsEvent[]): void {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    // Cap at newest 5,000 events to prevent uncontrolled file size
     const capped = events.slice(0, 5000);
     fs.writeFileSync(DATA_FILE, JSON.stringify(capped, null, 2), 'utf-8');
   } catch {
-    // Read-only filesystem fallback
+    // Vercel serverless / read-only filesystem fallback
   }
 }
 
-export function recordAnalyticsEvent(entry: {
+export function purgeAllAnalytics(): void {
+  globalThis.__velarion_analytics_events = [];
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      fs.unlinkSync(DATA_FILE);
+    }
+  } catch {
+    // Ignore
+  }
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    void (async () => {
+      try {
+        await sb.from('website_analytics').delete().neq('id', '0');
+      } catch {
+        // Table not initialized or offline
+      }
+    })();
+  }
+}
+
+export async function recordAnalyticsEvent(entry: {
   path: string;
   referrer?: string | null;
   userAgent?: string | null;
@@ -385,24 +362,24 @@ export function recordAnalyticsEvent(entry: {
     city?: string | null;
   };
   durationMs?: number;
-}): AnalyticsEvent {
-  const events = loadAnalyticsEvents();
+}): Promise<AnalyticsEvent> {
+  const events = await loadAnalyticsEventsAsync();
   const ua = entry.userAgent || '';
   const crawler = detectCrawler(ua);
 
-  // Determine Country & City
+  // Extract Country & City from real production headers
   let countryCode = (entry.geoHeaders?.country || '').toUpperCase().trim();
   let city = (entry.geoHeaders?.city || '').trim();
   let region = (entry.geoHeaders?.region || '').trim();
 
-  // If header missing (e.g. localhost or basic proxy), estimate from timezone
+  // If header missing (e.g. localhost or plain proxy), estimate from timezone
   if (!countryCode || countryCode === 'XX' || countryCode === 'T1') {
     if (entry.timezone && TIMEZONE_TO_COUNTRY[entry.timezone]) {
       const mapped = TIMEZONE_TO_COUNTRY[entry.timezone];
       countryCode = mapped.code;
       if (!city) city = mapped.city;
     } else {
-      countryCode = 'KE'; // Default primary market
+      countryCode = 'KE';
       city = 'Nairobi';
     }
   }
@@ -434,11 +411,41 @@ export function recordAnalyticsEvent(entry: {
 
   events.unshift(newEvent);
   saveAnalyticsEvents(events);
+
+  // Asynchronously sync to Supabase for multi-instance cloud persistence
+  const sb = getSupabaseClient();
+  if (sb) {
+    void (async () => {
+      try {
+        await sb.from('website_analytics').insert({
+          id: newEvent.id,
+          timestamp: newEvent.timestamp,
+          path: newEvent.path,
+          country: newEvent.country,
+          country_name: newEvent.countryName,
+          city: newEvent.city,
+          region: newEvent.region,
+          device: newEvent.device,
+          browser: newEvent.browser,
+          os: newEvent.os,
+          referrer: newEvent.referrer,
+          referrer_source: newEvent.referrerSource,
+          is_ai_crawler: newEvent.isAiCrawler,
+          crawler_name: newEvent.crawlerName,
+          ip_anonymized: newEvent.ipAnonymized,
+          duration_ms: newEvent.durationMs,
+        });
+      } catch {
+        // Table not initialized or offline
+      }
+    })();
+  }
+
   return newEvent;
 }
 
-export function getAnalyticsSummary(timeframe: '24h' | '7d' | '30d' | 'all' = '7d'): AnalyticsSummary {
-  const events = loadAnalyticsEvents();
+export async function getAnalyticsSummary(timeframe: '24h' | '7d' | '30d' | 'all' = '7d'): Promise<AnalyticsSummary> {
+  const events = await loadAnalyticsEventsAsync();
   const now = Date.now();
 
   const cutoffs: Record<string, number> = {
@@ -456,7 +463,7 @@ export function getAnalyticsSummary(timeframe: '24h' | '7d' | '30d' | 'all' = '7
   // Active visitors in last 15 minutes
   const activeCutoff = now - 15 * 60 * 1000;
   const activeEvents = events.filter((e) => now - new Date(e.timestamp).getTime() <= activeCutoff && !e.isAiCrawler);
-  const activeVisitorsNow = Math.max(1, new Set(activeEvents.map((e) => e.ipAnonymized)).size);
+  const activeVisitorsNow = new Set(activeEvents.map((e) => e.ipAnonymized)).size;
 
   // Today views
   const startOfToday = new Date();
@@ -506,7 +513,7 @@ export function getAnalyticsSummary(timeframe: '24h' | '7d' | '30d' | 'all' = '7
     .sort((a, b) => b.count - a.count)
     .slice(0, 8);
 
-  // Top Pages (focus on Website Updates)
+  // Top Pages
   const pageStats: Record<string, { views: number; visitors: Set<string> }> = {};
   filtered.forEach((e) => {
     const cleanPath = e.path.split('?')[0];
@@ -517,7 +524,7 @@ export function getAnalyticsSummary(timeframe: '24h' | '7d' | '30d' | 'all' = '7
     pageStats[cleanPath].visitors.add(e.ipAnonymized);
   });
 
-  // Ensure major update pages exist in listing
+  // Ensure major known update pages exist in listing
   Object.keys(KNOWN_PAGES).forEach((p) => {
     if (!pageStats[p]) {
       pageStats[p] = { views: 0, visitors: new Set() };
@@ -587,7 +594,7 @@ export function getAnalyticsSummary(timeframe: '24h' | '7d' | '30d' | 'all' = '7
     }))
     .sort((a, b) => b.count - a.count);
 
-  // AI & GEO Crawlers
+  // AI & Search Crawlers
   const crawlerRecords: Record<string, { crawls: number; lastSeen: string; samplePath: string }> = {
     'GPTBot (OpenAI)': { crawls: 0, lastSeen: 'Never', samplePath: '/academy' },
     'ClaudeBot (Anthropic)': { crawls: 0, lastSeen: 'Never', samplePath: '/technology' },
