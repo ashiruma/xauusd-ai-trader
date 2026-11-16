@@ -5,6 +5,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import CookieConsent from '@/components/CookieConsent';
 import FinancialProductSchema from '@/components/FinancialProductSchema';
+import InstitutionalGeoSchema from '@/components/InstitutionalGeoSchema';
 import AiAssistantWidget from '@/components/AiAssistantWidget';
 import AnalyticsTracker from '@/components/common/AnalyticsTracker';
 import { VoiceReaderProvider } from '@/components/providers/VoiceReaderProvider';
@@ -130,6 +131,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <FinancialProductSchema />
+        <InstitutionalGeoSchema />
       </head>
       <body style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <VoiceReaderProvider>

@@ -41,11 +41,11 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
   }
 
   return {
-    title: `Lesson ${String(lesson.globalNum).padStart(2, '0')}: ${lesson.title} | Velarion Forex Academy`,
-    description: lesson.summary,
+    title: `Lesson ${String(lesson.globalNum).padStart(2, '0')}: ${lesson.title} | Velarion Gold & Forex Academy`,
+    description: `${lesson.summary} Master Spot Gold (XAU/USD) institutional trading mechanics with Velarion Academy.`,
     openGraph: {
-      title: `Lesson ${String(lesson.globalNum).padStart(2, '0')}: ${lesson.title} | Velarion Forex Academy`,
-      description: lesson.summary,
+      title: `Lesson ${String(lesson.globalNum).padStart(2, '0')}: ${lesson.title} | Velarion Gold & Forex Academy`,
+      description: `${lesson.summary} Master Spot Gold (XAU/USD) institutional trading mechanics with Velarion Academy.`,
       url: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion.co.ke'}/academy/lesson-${lesson.globalNum}`,
       type: 'article',
     },

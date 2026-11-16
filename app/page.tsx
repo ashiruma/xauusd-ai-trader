@@ -19,22 +19,32 @@ import CTABand from '@/components/shared/CTABand';
 import styles from './home.module.css';
 
 export const metadata: Metadata = {
-  title: 'Velarion Academy | Forex Education & Trading Development Platform',
+  title: 'Velarion Academy | Institutional Gold (XAU/USD) Forex Trading Academy',
   description:
-    'Learn Forex trading. Build skills. Trade with discipline. Access our structured 40-lesson Forex curriculum across 5 progressive stages, 4 documented analytical methodologies, and risk management education.',
+    'Master Spot Gold (XAU/USD) and institutional forex trading with Velarion. Access our structured 40-lesson curriculum covering Smart Money Concepts, ICT liquidity sweeps, Photon mechanics, and quantitative risk discipline.',
+  keywords: [
+    'gold trading academy',
+    'XAUUSD trading course',
+    'forex academy gold',
+    'institutional price action gold',
+    'smart money concepts gold',
+    'ICT gold trading',
+    'forex mentorship kenya',
+    'spot gold execution',
+  ],
   openGraph: {
-    title: 'Velarion Academy | Learn Forex Trading. Build Skills. Trade With Discipline.',
+    title: 'Velarion Academy | Institutional Gold (XAU/USD) Forex Trading Academy',
     description:
-      'Start your Forex trading journey with 40 structured lessons across 5 progressive stages, practical market analysis, and risk management education.',
+      'Master Spot Gold (XAU/USD) with 40 structured lessons covering Smart Money Concepts, institutional order flow, session expansions, and disciplined risk management.',
     url: 'https://www.velarion.co.ke/',
     type: 'website',
-    images: [{ url: '/velarion_brand_navy.png', alt: 'Velarion Academy Forex Education' }],
+    images: [{ url: '/velarion_brand_navy.png', alt: 'Velarion Academy Gold Trading Education' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Velarion Academy | Learn Forex Trading. Build Skills. Trade With Discipline.',
+    title: 'Velarion Academy | Institutional Gold (XAU/USD) Forex Trading Academy',
     description:
-      'Start your Forex trading journey with 40 structured lessons across 5 progressive stages, practical market analysis, and risk management education.',
+      'Master Spot Gold (XAU/USD) with 40 structured lessons covering Smart Money Concepts, institutional order flow, session expansions, and disciplined risk management.',
     images: ['/velarion_brand_navy.png'],
   },
 };

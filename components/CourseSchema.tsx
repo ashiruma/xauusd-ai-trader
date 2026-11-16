@@ -9,13 +9,27 @@ export default function CourseSchema() {
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Course',
-    name: 'Velarion Academy Forex Curriculum (40-Lesson Track)',
+    name: 'Velarion Academy: Institutional Gold (XAU/USD) & Forex Curriculum (40-Lesson Track)',
     description:
-      'Structured 40-lesson Forex education curriculum organized into five progressive stages covering market fundamentals, technical analysis, Smart Money Concepts, trading strategies, and risk psychology.',
+      'The definitive institutional Forex education curriculum specializing in Spot Gold (XAU/USD) trading, Smart Money Concepts (SMC), ICT liquidity mechanics, and risk management.',
+    about: [
+      'Spot Gold Trading',
+      'XAU/USD Market Microstructure',
+      'Institutional Order Flow',
+      'Smart Money Concepts',
+      'ICT Liquidity Sweeps',
+      'Photon Trading Frameworks',
+    ],
+    teaches: [
+      'Spot Gold pip valuation and execution mechanics',
+      'Institutional liquidity sweeps and fair value gaps in XAU/USD',
+      'London and New York session timing for Gold',
+      'Strict 3% daily drawdown risk governor and position sizing',
+    ],
     provider: {
-      '@type': 'Organization',
+      '@type': 'EducationalOrganization',
       name: 'Velarion Academy',
-      sameAs: 'https://one.justmarkets.link/a/tohstb0d83',
+      sameAs: 'https://www.velarion.co.ke',
     },
     educationalLevel: 'Beginner to Advanced',
     isAccessibleForFree: true,
