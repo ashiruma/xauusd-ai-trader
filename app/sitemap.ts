@@ -3,11 +3,12 @@ import { MetadataRoute } from 'next';
 import { CURRICULUM_TOTAL_LESSONS } from '@/lib/site-data';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion.co.ke';
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke';
 
   const staticPages = [
     '',
     '/academy',
+    '/academy/hierarchy',
     '/academy/syllabus',
     '/academy/glossary',
     '/strategies',

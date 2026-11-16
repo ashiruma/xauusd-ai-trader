@@ -11,13 +11,17 @@ import AnalyticsTracker from '@/components/common/AnalyticsTracker';
 import { VoiceReaderProvider } from '@/components/providers/VoiceReaderProvider';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion.co.ke'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke'),
   title: {
     default: 'Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship',
     template: '%s | Velarion'
   },
   description: 'Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship.',
   keywords: [
+    'velarion',
+    'velarion academy',
+    'velarion forex',
+    'velarion gold',
     'forex academy',
     'gold trading course',
     'XAUUSD education',
@@ -27,7 +31,7 @@ export const metadata: Metadata = {
     'trading academy kenya'
   ],
   alternates: {
-    canonical: 'https://velarion.co.ke/'
+    canonical: 'https://www.velarion.co.ke/'
   },
   authors: [{ name: 'Velarion' }],
   creator: 'Velarion',
@@ -40,13 +44,13 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://velarion.co.ke/',
+    url: 'https://www.velarion.co.ke/',
     siteName: 'Velarion',
     title: 'Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship',
     description: 'Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship.',
     images: [
       {
-        url: 'https://velarion.co.ke/assets/og-cover.jpg',
+        url: 'https://www.velarion.co.ke/assets/og-cover.jpg',
         width: 1200,
         height: 630,
         alt: 'Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship'
@@ -57,7 +61,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship',
     description: 'Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship.',
-    images: ['https://velarion.co.ke/assets/og-cover.jpg']
+    images: ['https://www.velarion.co.ke/assets/og-cover.jpg']
   },
   robots: {
     index: true,
