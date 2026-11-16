@@ -4,9 +4,6 @@ import { createServerClient } from '@supabase/ssr';
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (path === '/admin' || path.startsWith('/admin/') || path.startsWith('/admin-secure-x9f8k2')) {
-    return new NextResponse('Not Found', { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
-  }
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -26,7 +23,13 @@ export async function proxy(request: NextRequest) {
       await supabase.auth.getUser();
     } catch { /* A failed refresh leaves the visitor signed out. */ }
   }
-  if (path.startsWith('/api/') || path.startsWith('/auth/') || ['/login', '/onboarding', '/control'].includes(path)) {
+  if (
+    path.startsWith('/api/') ||
+    path.startsWith('/auth/') ||
+    path.startsWith('/admin') ||
+    path.startsWith('/admin-secure-x9f8k2') ||
+    ['/login', '/onboarding', '/control'].includes(path)
+  ) {
     response.headers.set('Cache-Control', 'private, no-store, max-age=0');
     response.headers.set('Referrer-Policy', 'no-referrer');
   }

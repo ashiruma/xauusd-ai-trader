@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import CookieConsent from '@/components/CookieConsent';
 import FinancialProductSchema from '@/components/FinancialProductSchema';
 import AiAssistantWidget from '@/components/AiAssistantWidget';
+import AnalyticsTracker from '@/components/common/AnalyticsTracker';
 import { VoiceReaderProvider } from '@/components/providers/VoiceReaderProvider';
 
 export const metadata: Metadata = {
@@ -131,6 +133,9 @@ export default function RootLayout({
       </head>
       <body style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <VoiceReaderProvider>
+          <Suspense fallback={null}>
+            <AnalyticsTracker />
+          </Suspense>
           <Navbar />
           <main style={{ flex: 1 }}>
             {children}

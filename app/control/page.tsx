@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
 import { setStatus, setTicketStatus } from './actions';
 import BackendTradingDashboard from '@/components/admin/BackendTradingDashboard';
+import WebsiteAnalyticsDashboard from '@/components/admin/WebsiteAnalyticsDashboard';
 import { isStaffAdmin } from '@/lib/admin';
 import styles from './control.module.css';
 
@@ -151,6 +152,23 @@ export default async function Control({ searchParams }: { searchParams: Promise<
           Trading Engine &amp; Fleet Telemetry
         </Link>
         <Link
+          href="/control?tab=analytics"
+          style={{
+            padding: '9px 18px',
+            borderRadius: 'var(--radius-sm, 4px)',
+            fontSize: '13px',
+            fontWeight: 700,
+            textDecoration: 'none',
+            letterSpacing: '0.02em',
+            border: activeTab === 'analytics' ? '1px solid var(--border-accent)' : '1px solid var(--border-default)',
+            backgroundColor: activeTab === 'analytics' ? 'var(--accent-gold-subtle)' : 'var(--bg-surface-1)',
+            color: activeTab === 'analytics' ? 'var(--text-gold)' : 'var(--text-secondary)',
+            transition: 'all 0.2s ease',
+          }}
+        >
+          Website Analytics &amp; GEO
+        </Link>
+        <Link
           href="/control?tab=members"
           style={{
             padding: '9px 18px',
@@ -190,6 +208,13 @@ export default async function Control({ searchParams }: { searchParams: Promise<
       {activeTab === 'trading' && (
         <section style={{ marginBottom: '32px' }}>
           <BackendTradingDashboard isAdmin={isAdmin} />
+        </section>
+      )}
+
+      {/* View: Website Analytics & GEO Intelligence */}
+      {activeTab === 'analytics' && (
+        <section style={{ marginBottom: '32px' }}>
+          <WebsiteAnalyticsDashboard />
         </section>
       )}
 
