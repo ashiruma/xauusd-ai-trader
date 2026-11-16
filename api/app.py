@@ -694,24 +694,40 @@ def get_account_info():
     # 1. Prioritize real MetaTrader 5 broker session if available on host
     if coordinator.mt5_adapter.is_connected():
         acc = coordinator.mt5_adapter.get_account_info()
-        balance = float(acc.get("balance", 0.0))
-        equity = float(acc.get("equity", balance))
-        margin_free = float(acc.get("margin_free", 0.0))
+        raw_balance = float(acc.get("raw_balance", acc.get("balance", 0.0)))
+        raw_equity = float(acc.get("raw_equity", acc.get("equity", raw_balance)))
+        raw_margin_free = float(acc.get("raw_margin_free", acc.get("margin_free", 0.0)))
+        currency = str(acc.get("currency") or "USD").upper()
+        is_cent = bool(
+            acc.get("is_cent_account")
+            or currency in ("USC", "EUCH", "GBCH", "CENT")
+            or "CENT" in str(acc.get("server") or "").upper()
+            or ".c" in str(coordinator.mt5_adapter._symbol).lower()
+        )
+        balance = float(acc.get("converted_balance_usd", raw_balance / 100.0 if is_cent else raw_balance))
+        equity = float(acc.get("converted_equity_usd", raw_equity / 100.0 if is_cent else raw_equity))
+        margin_free = float(acc.get("converted_margin_free_usd", raw_margin_free / 100.0 if is_cent else raw_margin_free))
         login = acc.get("login")
         server = acc.get("server")
+        min_dep = 10.0 if is_cent else settings.risk.min_deposit_onboarding_usd
         return {
             "login": login,
             "server": server,
             "company": acc.get("company", "Just Global Markets Ltd."),
-            "symbol": coordinator.mt5_adapter._symbol or "XAUUSD.m",
-            "is_connected": True,
-            "status": "CONNECTED",
-            "trading_mode": settings.trading_mode.value,
+            "symbol": coordinator.mt5_adapter._symbol or ("XAUUSD.c" if is_cent else "XAUUSD.m"),
+            "currency": currency,
+            "is_cent_account": is_cent,
+            "raw_balance": raw_balance,
+            "raw_equity": raw_equity,
+            "raw_margin_free": raw_margin_free,
             "balance": balance,
             "equity": equity,
             "margin_free": margin_free,
-            "min_deposit_required": settings.risk.min_guest_deposit_usd,
-            "deposit_compliant": (equity >= settings.risk.min_guest_deposit_usd)
+            "is_connected": True,
+            "status": "CONNECTED",
+            "trading_mode": settings.trading_mode.value,
+            "min_deposit_required": min_dep,
+            "deposit_compliant": (equity >= min_dep)
         }
 
     is_live = (settings.trading_mode == TradingMode.LIVE)
@@ -2123,9 +2139,9 @@ def get_client_daily_report(date: Optional[str] = None, format: str = "json"):
     report_date = date.strip() if date else now_utc.strftime("%Y-%m-%d")
 
     # 1. Gather account details from MT5 if available or config
-    login = 1200533810
-    server = "JustMarkets-Demo3"
-    currency = "USD"
+    login = int(getattr(settings.mt5, "login", None) or 1200084818)
+    server = str(getattr(settings.mt5, "server", None) or "JustMarkets-Live3")
+    currency = "USC" if bool(getattr(settings.contract, "symbol", "") == "XAUUSD.c") else "USD"
     starting_equity = 50.00
     ending_equity = 50.00
 

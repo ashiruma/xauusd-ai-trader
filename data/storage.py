@@ -975,7 +975,7 @@ class DatabaseStorage:
                 SELECT user_id, full_name, justmarkets_account_id 
                 FROM users 
                 WHERE status != 'KICKED_INACTIVE'
-                  AND justmarkets_account_id NOT IN (?, '1200533810')
+                  AND justmarkets_account_id NOT IN (?, '1200533810', '1200558082', '1200084818')
                   AND (last_login_at < ? OR equity <= 0)
             """, (admin_acc, cutoff))
             candidates = [dict(row) for row in cursor.fetchall()]

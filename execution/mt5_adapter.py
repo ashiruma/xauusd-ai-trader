@@ -201,6 +201,19 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             if initialized:
                 acc = mt5.account_info()
                 if acc and getattr(acc, "login", 0) > 0:
+                    if settings.mt5.login and getattr(acc, "login", 0) != int(settings.mt5.login):
+                        login_kwargs = {"login": int(settings.mt5.login)}
+                        if settings.mt5.server:
+                            login_kwargs["server"] = settings.mt5.server
+                        if settings.mt5.password:
+                            login_kwargs["password"] = settings.mt5.password
+                        try:
+                            if mt5.login(**login_kwargs):
+                                refreshed_acc = mt5.account_info()
+                                if refreshed_acc:
+                                    acc = refreshed_acc
+                        except Exception as e:
+                            logger.debug(f"MT5 auto-switch account note: {e}")
                     self._detect_and_select_symbol_locked()
                     term = mt5.terminal_info()
                     now_inner = time.time()
@@ -352,7 +365,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             return False
 
     def _update_account_cache_from_obj(self, acc: Any) -> Dict[str, Any]:
-        """Convert MT5 account_info object to dict and cache it."""
+        """Convert MT5 account_info object to dict and cache it, normalizing Cent balances."""
         mode_int = getattr(acc, "trade_mode", None)
         if mode_int == 0:
             verified_mode = "DEMO"
@@ -363,15 +376,37 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         else:
             verified_mode = "UNKNOWN"
 
+        currency = str(getattr(acc, "currency", "USD")).upper()
+        server_str = str(getattr(acc, "server", "")).upper()
+        is_cent = (
+            currency in ("USC", "EUCH", "GBCH", "CENT")
+            or "CENT" in server_str
+            or ".c" in str(self._symbol).lower()
+        )
+        raw_balance = round(float(getattr(acc, "balance", 0.0)), 2)
+        raw_equity = round(float(getattr(acc, "equity", 0.0)), 2)
+        raw_margin_free = round(float(getattr(acc, "margin_free", 0.0)), 2)
+
+        converted_balance_usd = round(raw_balance / 100.0, 2) if is_cent else raw_balance
+        converted_equity_usd = round(raw_equity / 100.0, 2) if is_cent else raw_equity
+        converted_margin_free_usd = round(raw_margin_free / 100.0, 2) if is_cent else raw_margin_free
+
         data = {
-            "balance": round(float(getattr(acc, "balance", 0.0)), 2),
-            "equity": round(float(getattr(acc, "equity", 0.0)), 2),
-            "margin_free": round(float(getattr(acc, "margin_free", 0.0)), 2),
+            "balance": converted_balance_usd if is_cent else raw_balance,
+            "equity": converted_equity_usd if is_cent else raw_equity,
+            "margin_free": converted_margin_free_usd if is_cent else raw_margin_free,
+            "raw_balance": raw_balance,
+            "raw_equity": raw_equity,
+            "raw_margin_free": raw_margin_free,
+            "converted_balance_usd": converted_balance_usd,
+            "converted_equity_usd": converted_equity_usd,
+            "converted_margin_free_usd": converted_margin_free_usd,
+            "is_cent_account": is_cent,
             "login": getattr(acc, "login", None),
             "server": getattr(acc, "server", None),
             "company": getattr(acc, "company", "Just Global Markets Ltd."),
             "leverage": getattr(acc, "leverage", 3000),
-            "currency": getattr(acc, "currency", "USD"),
+            "currency": currency,
             "trade_mode": mode_int,
             "verified_account_mode": verified_mode,
             "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
@@ -379,6 +414,85 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         self._account_cache = data
         self._account_cache_ts = time.time()
         return data
+
+    def is_cent_account(self) -> bool:
+        """Return True if connected to a Cent (USC) account or using cent symbol."""
+        if self._account_cache and self._account_cache.get("is_cent_account") is not None:
+            return bool(self._account_cache.get("is_cent_account"))
+        acc = self.get_account_info()
+        curr = str(acc.get("currency") or "").upper()
+        if curr in ("USC", "EUCH", "GBCH", "CENT"):
+            return True
+        if "CENT" in str(acc.get("server") or "").upper():
+            return True
+        if ".c" in str(self._symbol).lower() and curr not in ("USD", "EUR", "GBP"):
+            return True
+        return False
+
+    def get_symbol_specs(self) -> Any:
+        """Dynamically query MT5 for symbol specifications and account leverage."""
+        from risk.account_eligibility import BrokerSymbolSpecs
+        is_cent = self.is_cent_account()
+        now_utc = datetime.now(timezone.utc)
+        default_specs = BrokerSymbolSpecs(
+            symbol=self._symbol or ("XAUUSD.c" if is_cent else "XAUUSD.m"),
+            contract_size=1.0 if is_cent else 100.0,
+            point_size=0.01,
+            tick_size=0.01,
+            tick_value=1.0,
+            min_volume=0.01,
+            max_volume=100.0,
+            volume_step=0.01,
+            leverage=500.0,
+            currency="USC" if is_cent else "USD",
+            is_cent_account=is_cent,
+            quote_timestamp=now_utc
+        )
+        if not MT5_AVAILABLE or not self.is_connected():
+            return default_specs
+
+        def _fetch_specs():
+            info = mt5.symbol_info(self._symbol)
+            acc = mt5.account_info()
+            if not info:
+                return None
+            currency = str(getattr(acc, "currency", "USC" if is_cent else "USD")).upper()
+            cs = float(getattr(info, "trade_contract_size", 1.0 if is_cent else 100.0) or (1.0 if is_cent else 100.0))
+            pts = float(getattr(info, "point", 0.01) or 0.01)
+            min_v = float(getattr(info, "volume_min", 0.01) or 0.01)
+            max_v = float(getattr(info, "volume_max", 100.0) or 100.0)
+            v_step = float(getattr(info, "volume_step", 0.01) or 0.01)
+            lev = float(getattr(acc, "leverage", 500.0) or 500.0)
+            spread = float(getattr(info, "spread", 25.0) or 25.0)
+            stops_lvl = float(getattr(info, "trade_stops_level", 20.0) or 20.0)
+
+            return BrokerSymbolSpecs(
+                symbol=self._symbol,
+                contract_size=cs,
+                point_size=pts,
+                tick_size=pts,
+                tick_value=float(getattr(info, "trade_tick_value", 1.0) or 1.0),
+                min_volume=min_v,
+                max_volume=max_v,
+                volume_step=v_step,
+                stops_level_points=stops_lvl,
+                leverage=lev,
+                currency=currency,
+                is_cent_account=is_cent,
+                quote_timestamp=now_utc,
+                estimated_spread_points=spread,
+                commission_per_lot_usd=0.0,
+                slippage_allowance_points=2.0
+            )
+
+        try:
+            specs = run_on_mt5_thread(_fetch_specs, timeout=1.5)
+            if specs:
+                return specs
+        except Exception as e:
+            logger.debug(f"Error fetching symbol specs: {e}")
+
+        return default_specs
 
     def get_account_info(self) -> Dict[str, Any]:
         now = time.time()
@@ -742,6 +856,8 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                         "entry_rationale": entry_rationale,
                     }
 
+            raw_profit = round(float(getattr(p, "profit", 0.0) or 0.0), 2)
+            floating_pnl = round(raw_profit / 100.0, 2) if self.is_cent_account() else raw_profit
             positions.append(Position(
                 ticket=p.ticket,
                 symbol=p.symbol,
@@ -751,7 +867,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                 current_price=p.price_current,
                 stop_loss=p.sl,
                 take_profit=p.tp,
-                floating_pnl=round(p.profit, 2),
+                floating_pnl=floating_pnl,
                 magic_number=p.magic,
                 open_time=self.broker_ts_to_utc(p.time),
                 signal_id=signal_id,
@@ -839,7 +955,8 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             self.invalidate_positions_cache()
             exit_price = result.price if result.price > 0 else price
             side = OrderSide.BUY if p.type == getattr(mt5, "ORDER_TYPE_BUY", 0) else OrderSide.SELL
-            pnl = (exit_price - p.price_open) * p.volume * 100 if side == OrderSide.BUY else (p.price_open - exit_price) * p.volume * 100
+            contract_sz = 1.0 if (self.is_cent_account() or ".c" in str(p.symbol).lower()) else 100.0
+            pnl = (exit_price - p.price_open) * p.volume * contract_sz if side == OrderSide.BUY else (p.price_open - exit_price) * p.volume * contract_sz
 
             trade = TradeRecord(
                 trade_id=str(uuid.uuid4())[:8],
@@ -936,7 +1053,10 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
 
                 if exit_deal:
                     side = "BUY" if (entry_deal and entry_deal.type == 0) or (not entry_deal and exit_deal.type == 1) else "SELL"
-                    net_pnl = round(float(exit_deal.profit) + float(exit_deal.commission) + float(exit_deal.swap), 2)
+                    deal_symbol = str(exit_deal.symbol if exit_deal else (entry_deal.symbol if entry_deal else self._symbol))
+                    raw_net_pnl = round(float(exit_deal.profit) + float(exit_deal.commission) + float(exit_deal.swap), 2)
+                    is_cent = self.is_cent_account() and not deal_symbol.lower().endswith(".m")
+                    net_pnl = round(raw_net_pnl / 100.0, 2) if is_cent else raw_net_pnl
                     entry_price = round(entry_deal.price, 2) if entry_deal else round(exit_deal.price, 2)
                     exit_price = round(exit_deal.price, 2)
                     lots = round(entry_deal.volume, 2) if entry_deal else round(exit_deal.volume, 2)
@@ -966,6 +1086,7 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                         "entry_price": entry_price,
                         "exit_price": exit_price,
                         "pnl": net_pnl,
+                        "raw_pnl": raw_net_pnl,
                         "pips": pips,
                         "entry_time": self.broker_ts_to_utc(entry_time_ts).isoformat(),
                         "exit_time": self.broker_ts_to_utc(exit_deal.time).isoformat(),

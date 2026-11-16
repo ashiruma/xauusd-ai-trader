@@ -26,7 +26,7 @@ export function resolveMt5AccountDisplay(params: {
   accountId?: string | null;
   isAdmin?: boolean;
 }): Mt5DisplayResult {
-  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
+  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
 
   const cleanMt5 = params.mt5Account?.trim().replace(/^[#]/, '') || '';
   if (cleanMt5 && !isUuid(cleanMt5) && cleanMt5 !== 'UNLINKED') {

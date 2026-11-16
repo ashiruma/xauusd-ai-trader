@@ -61,7 +61,7 @@ export default async function TerminalPage() {
       isAdmin
   );
 
-  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
+  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
   const rawCookieAcc = cookieStore.get('velarion_mt5_account')?.value;
   const resolved = resolveMt5AccountDisplay({
     mt5Account: mt5AccountFromProfile || legacySession?.mt5Account || rawCookieAcc,

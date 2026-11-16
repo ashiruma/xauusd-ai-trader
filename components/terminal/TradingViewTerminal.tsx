@@ -101,7 +101,7 @@ const clearClientTunnelCache = () => {
 };
 
 export default function TradingViewTerminal({
-  accountId = '1200533810',
+  accountId = '1200084818',
   isOwner = false,
 }: {
   accountId?: string;
@@ -131,7 +131,7 @@ export default function TradingViewTerminal({
   const [closedTrades, setClosedTrades] = useState<ClosedTradeItem[]>([]);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
+  const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
   const initialAccount = !accountId ? defaultAdmin : accountId;
   const [liveAccountNumber, setLiveAccountNumber] = useState<string>(initialAccount);
   const [brokerGatewayName, setBrokerGatewayName] = useState<string>('JustMarkets Ltd (Raw ECN)');

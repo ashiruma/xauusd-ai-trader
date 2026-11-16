@@ -61,7 +61,7 @@ export default async function AccountsPage() {
   const envCookie = cookieStore.get('velarion_account_env')?.value;
   const activeEnvironment = envCookie ? (envCookie === 'LIVE' ? 'LIVE' : 'DEMO') : (isFunded ? 'LIVE' : 'DEMO');
 
-  const adminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
+  const adminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
   const rawAccountId =
     profileMt5Id ||
     session?.mt5Account ||

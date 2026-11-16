@@ -25,8 +25,8 @@ export async function GET(req: Request) {
       report_date: date || new Date().toISOString().split('T')[0],
       generated_at: new Date().toISOString(),
       account_info: {
-        login: 1200533810,
-        server: 'JustMarkets-Demo3',
+        login: 1200084818,
+        server: 'JustMarkets-Live3',
         currency: 'USD',
         starting_equity: 50.0,
         ending_equity: 50.0,
@@ -87,8 +87,8 @@ export async function GET(req: Request) {
     report_date: date || new Date().toISOString().split('T')[0],
     generated_at: new Date().toISOString(),
     account_info: {
-      login: 1200533810,
-      server: 'JustMarkets-Demo3',
+      login: 1200084818,
+      server: 'JustMarkets-Live3',
       currency: 'USD',
       starting_equity: 50.0,
       ending_equity: 50.0,

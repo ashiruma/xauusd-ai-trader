@@ -8,28 +8,27 @@ import AiAssistantWidget from '@/components/AiAssistantWidget';
 import { VoiceReaderProvider } from '@/components/providers/VoiceReaderProvider';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://velarion.co.ke'),
   title: {
-    default: 'Velarion Academy | Forex Education & Trading Development Platform',
-    template: '%s | Velarion Academy'
+    default: 'Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship',
+    template: '%s | Velarion'
   },
-  description: 'Velarion Academy provides a structured 40-lesson Forex Academy across 5 progressive stages, documented analytical methodologies, and risk management education.',
+  description: 'Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship.',
   keywords: [
-    'Forex Education',
-    'Learn Forex Trading',
-    'Forex for Beginners',
-    'Forex Academy',
-    'Smart Money Concepts',
-    'XAUUSD Gold Trading',
-    'Trading Risk Management',
-    'Trading Psychology',
-    'Trading Strategies',
-    'MetaTrader 5',
-    'JustMarkets'
+    'forex academy',
+    'gold trading course',
+    'XAUUSD education',
+    'institutional price action',
+    'forex mentorship',
+    'currency trading strategy',
+    'trading academy kenya'
   ],
-  authors: [{ name: 'Velarion Academy' }],
-  creator: 'Velarion Academy',
-  publisher: 'Velarion Academy',
+  alternates: {
+    canonical: 'https://velarion.co.ke/'
+  },
+  authors: [{ name: 'Velarion' }],
+  creator: 'Velarion',
+  publisher: 'Velarion',
   formatDetection: {
     email: false,
     address: false,
@@ -38,24 +37,24 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke',
-    siteName: 'Velarion Academy',
-    title: 'Velarion Academy | Forex Education & Trading Development Platform',
-    description: 'Learn Forex trading from first principles. Master market structure, Smart Money Concepts, and disciplined risk management with Velarion Academy.',
+    url: 'https://velarion.co.ke/',
+    siteName: 'Velarion',
+    title: 'Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship',
+    description: 'Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship.',
     images: [
       {
-        url: '/og-preview.png',
+        url: 'https://velarion.co.ke/assets/og-cover.jpg',
         width: 1200,
         height: 630,
-        alt: 'Velarion Academy Forex Education Architecture'
+        alt: 'Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship'
       }
     ]
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Velarion Academy | Forex Education & Trading Development',
-    description: 'Learn Forex trading from first principles. Master market structure, Smart Money Concepts, and disciplined risk management.',
-    images: ['/og-preview.png']
+    title: 'Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship',
+    description: 'Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship.',
+    images: ['https://velarion.co.ke/assets/og-cover.jpg']
   },
   robots: {
     index: true,
@@ -90,6 +89,28 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        {/* Primary Meta Tags */}
+        <title>Velarion | Gold (XAU/USD) Forex Trading Academy &amp; Mentorship</title>
+        <meta name="title" content="Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship" />
+        <meta name="description" content="Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship." />
+        <meta name="keywords" content="forex academy, gold trading course, XAUUSD education, institutional price action, forex mentorship, currency trading strategy, trading academy kenya" />
+        <meta name="robots" content="index, follow" />
+        <link rel="canonical" href="https://velarion.co.ke/" />
+
+        {/* Open Graph / Facebook / WhatsApp */}
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://velarion.co.ke/" />
+        <meta property="og:title" content="Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship" />
+        <meta property="og:description" content="Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship." />
+        <meta property="og:image" content="https://velarion.co.ke/assets/og-cover.jpg" />
+
+        {/* Twitter */}
+        <meta property="twitter:card" content="summary_large_image" />
+        <meta property="twitter:url" content="https://velarion.co.ke/" />
+        <meta property="twitter:title" content="Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship" />
+        <meta property="twitter:description" content="Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship." />
+        <meta property="twitter:image" content="https://velarion.co.ke/assets/og-cover.jpg" />
+
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" type="image/png" href="/velarion_emblem_dark.png" />
         <link rel="shortcut icon" href="/favicon.ico" />

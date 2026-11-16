@@ -191,7 +191,15 @@ class RiskConfig(BaseModel):
 
 class XAUUSDContractSpecs(BaseModel):
     symbol: str = "XAUUSD"
-    alternate_symbols: list[str] = ["XAUUSD.m", "GOLD", "XAUUSDm", "XAUUSD.a"]
+    alternate_symbols: list[str] = [
+        "XAUUSD.c",
+        "XAUUSDc",
+        "GOLD_c",
+        "XAUUSD.m",
+        "GOLD",
+        "XAUUSDm",
+        "XAUUSD.a"
+    ]
     contract_size: float = 100.0  # 100 troy oz per 1 standard lot
     point_size: float = 0.01      # 1 point = $0.01 per ounce
     min_lot: float = 0.01

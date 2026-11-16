@@ -167,7 +167,7 @@ export async function GET(req: Request) {
   const rawMt5 = profileMt5Account || verifiedSessionMt5 || cookieStore.get('velarion_mt5_account')?.value || null;
   const cleanMt5Candidate = rawMt5 ? rawMt5.replace(/^[#]/, '').trim() : null;
   const userMt5Account = (cleanMt5Candidate === 'UNLINKED') ? null : cleanMt5Candidate;
-  const defaultAdminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
+  const defaultAdminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
   const userAccountId = userMt5Account || (hasAdmin ? `${defaultAdminAccount} (ADMIN)` : 'UNLINKED');
   const settingsCookie = cookieStore.get('velarion_trading_settings')?.value;
   let userSettings = null;

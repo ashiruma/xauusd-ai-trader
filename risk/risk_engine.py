@@ -289,7 +289,7 @@ class RiskEngine:
         # 15. Dynamic Risk Tiering & Profit Cushion Compounding (Model 2)
         from risk.multi_account_governor import multi_account_governor
 
-        target_acc_id = account_id or getattr(signal, "account_id", None) or "1200533810"
+        target_acc_id = str(account_id or getattr(signal, "account_id", None) or getattr(settings.mt5, "login", None) or "1200084818")
         regime_val = market_state.regime.value if (market_state and market_state.regime) else None
         dyn_risk_pct, cushion_dollar_cap, acc_state, cushion_reason = multi_account_governor.get_account_risk_tier(
             target_acc_id,

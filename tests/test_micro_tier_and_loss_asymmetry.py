@@ -599,3 +599,33 @@ class TestSafetyAndGatingAcceptance:
         assert result.status == OrderStatus.REJECTED
         assert "disconnected" in result.error_message.lower() or "disabled" in result.error_message.lower()
         # Even if LiveTrader is inspected, live broker orders are not sent during automated test execution
+
+    def test_cent_account_adapter_specs_and_normalization(self, monkeypatch):
+        """Verifies MT5ExecutionAdapter normalizes USC currency to USD and builds 1 oz symbol specs."""
+        from execution.mt5_adapter import MT5ExecutionAdapter
+        adapter = MT5ExecutionAdapter()
+
+        class MockAccount:
+            login = 1200558082
+            server = "JustMarkets-Demo3"
+            currency = "USC"
+            balance = 1000.0
+            equity = 1000.0
+            margin_free = 1000.0
+            trade_mode = 0
+            company = "Just Global Markets Ltd."
+            leverage = 3000
+
+        data = adapter._update_account_cache_from_obj(MockAccount())
+        assert data["is_cent_account"] is True
+        assert data["currency"] == "USC"
+        assert data["raw_balance"] == 1000.0
+        assert data["raw_equity"] == 1000.0
+        assert data["balance"] == 10.0
+        assert data["equity"] == 10.0
+        assert data["margin_free"] == 10.0
+        assert adapter.is_cent_account() is True
+
+        specs = adapter.get_symbol_specs()
+        assert specs.contract_size == 1.0
+        assert specs.is_cent_account is True

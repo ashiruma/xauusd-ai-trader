@@ -584,7 +584,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
           <div className={styles.metricRow}>
             <span className={styles.metricLabel}>Master Account:</span>
             <span className={`${styles.metricValue} ${styles.metricMono}`}>
-              #{status?.master_account || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810'}
+              #{status?.master_account || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818'}
             </span>
           </div>
           <div className={styles.metricRow}>

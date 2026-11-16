@@ -80,7 +80,7 @@ export async function GET(req: Request) {
       });
 
     if (accounts.length === 0) {
-      const adminAcc = connectedLogin || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810';
+      const adminAcc = connectedLogin || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
       accounts.push({
         account_id: adminAcc,
         masked_id: `JM-***${adminAcc.slice(-4)}`,

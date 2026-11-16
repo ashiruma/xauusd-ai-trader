@@ -797,6 +797,8 @@ class TradingCoordinator:
 
             if can_proceed:
                 saved_daily_pnl = self.risk_engine.daily_pnl
+                symbol_specs = adapter.get_symbol_specs() if hasattr(adapter, "get_symbol_specs") else None
+                effective_contract_sz = getattr(symbol_specs, "contract_size", settings.contract.contract_size) if symbol_specs else settings.contract.contract_size
                 try:
                     # Never let LegacyRiskEngine lock daily profit while current balance has not cleared yesterday's close
                     if self.yesterday_closing_balance is not None and cur_balance < (self.yesterday_closing_balance + 1.00) and saved_daily_pnl > 0:
@@ -807,7 +809,8 @@ class TradingCoordinator:
                         market_state=self.latest_market_state,
                         account_equity=equity,
                         open_positions_count=len(open_positions),
-                        is_broker_connected=adapter.is_connected()
+                        is_broker_connected=adapter.is_connected(),
+                        symbol_specs=symbol_specs
                     )
                 finally:
                     self.risk_engine.daily_pnl = saved_daily_pnl
@@ -821,7 +824,7 @@ class TradingCoordinator:
                             prot_floor = max(0.50, round(surplus_now * 0.40, 2))
                             avail_risk = round(surplus_now - prot_floor, 2)
                             spread_pts_now = self.latest_market_state.spread_points if self.latest_market_state else 25.0
-                            per_pt_lot = exec_lot * settings.contract.contract_size * point_sz
+                            per_pt_lot = exec_lot * effective_contract_sz * point_sz
                             fric_lot = round(((max(spread_pts_now, 20.0) + 2.0) * per_pt_lot) + (exec_lot * 6.0), 2)
                             pts_at_lot = round((avail_risk - fric_lot) / max(per_pt_lot, 0.0001), 1)
                             if pts_at_lot < 125.0:
@@ -882,12 +885,15 @@ class TradingCoordinator:
                 now=eval_now
             )
             if can_trade_primary:
+                symbol_specs = adapter.get_symbol_specs() if hasattr(adapter, "get_symbol_specs") else None
+                effective_contract_sz = getattr(symbol_specs, "contract_size", settings.contract.contract_size) if symbol_specs else settings.contract.contract_size
                 risk_decision = self.risk_engine.evaluate(
                     signal=self.latest_fused_signal,
                     market_state=self.latest_market_state,
                     account_equity=equity,
                     open_positions_count=len(open_positions),
                     is_broker_connected=adapter.is_connected(),
+                    symbol_specs=symbol_specs,
                     account_id=primary_acc_id
                 )
 
@@ -898,7 +904,7 @@ class TradingCoordinator:
                     primary_session = multi_account_governor.get_or_register_account(primary_acc_id, current_balance=equity)
                     safe_risk_cap_usd = primary_session.get_max_safe_risk_usd()
                     if safe_risk_cap_usd is not None and risk_decision.lot_size > 0:
-                        per_pt_usd = risk_decision.lot_size * settings.contract.contract_size * point_sz
+                        per_pt_usd = risk_decision.lot_size * effective_contract_sz * point_sz
                         if per_pt_usd > 0:
                             shield_max_pts = max(80.0, round(safe_risk_cap_usd / per_pt_usd, 1))
                             max_pts = min(max_pts, shield_max_pts)

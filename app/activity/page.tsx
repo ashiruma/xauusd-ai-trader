@@ -35,7 +35,7 @@ export default async function ActivityPage() {
     redirect('/login?redirect=/activity');
   }
 
-  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810') : 'UNLINKED');
+  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818') : 'UNLINKED');
 
   // Load live trades data dynamically from broker backend
   let positions: any[] = [];

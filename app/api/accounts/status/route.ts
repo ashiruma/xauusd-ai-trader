@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
   const accountId =
     normalizeAccountId(profileMt5Id) ||
     (!userId ? normalizeAccountId(sessionMt5) : null) ||
-    (isOwner ? normalizeAccountId(heartbeatMt5) || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200533810' : null);
+    (isOwner ? normalizeAccountId(heartbeatMt5) || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818' : null);
 
   const environment = cookieStore.get('velarion_account_env')?.value === 'LIVE' ? 'LIVE' : 'DEMO';
 

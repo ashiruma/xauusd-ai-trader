@@ -471,21 +471,21 @@ def test_market_quote_live_updating(client):
     res1 = client.get("/api/market/quote")
     assert res1.status_code == 200
     d1 = res1.json()
-    assert d1["symbol"] in ["XAUUSD", "XAUUSD.m"]
+    assert d1["symbol"] in ["XAUUSD", "XAUUSD.m", "XAUUSD.c"]
     assert d1["broker"] == "JustMarkets MT5"
     assert "timestamp" in d1
 
     res2 = client.get("/api/market/quote")
     assert res2.status_code == 200
     d2 = res2.json()
-    assert d2["symbol"] in ["XAUUSD", "XAUUSD.m"]
+    assert d2["symbol"] in ["XAUUSD", "XAUUSD.m", "XAUUSD.c"]
 
 
 def test_market_ticks_endpoint(client):
     res = client.get("/api/market/ticks")
     assert res.status_code == 200
     data = res.json()
-    assert data["symbol"] in ["XAUUSD", "XAUUSD.m"]
+    assert data["symbol"] in ["XAUUSD", "XAUUSD.m", "XAUUSD.c"]
     assert "ticks" in data
     assert isinstance(data["ticks"], list)
 
