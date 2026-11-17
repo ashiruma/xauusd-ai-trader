@@ -44,7 +44,8 @@ $allowedEnvKeys = @(
     "VELARION_SKIP_CODE_SYNC",
     "ENGINE_PROFILE",
     "EMERGENCY_STOP",
-    "RISK__MAX_OPEN_POSITIONS"
+    "RISK__MAX_OPEN_POSITIONS",
+    "EXPECTED_ACCOUNT_MODE"
 )
 foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
     $envPath = Join-Path $root $envFileName
@@ -84,6 +85,9 @@ $env:TRADING_MODE = "LIVE"
 $env:DATA_MODE = "LIVE_MT5"
 $env:AUTO_DETECT_MT5_ACCOUNT = "true"
 $env:EXECUTION_ENABLED = "true"
+if (-not $env:EXPECTED_ACCOUNT_MODE) {
+    $env:EXPECTED_ACCOUNT_MODE = "REAL"
+}
 if (-not $env:ENGINE_PROFILE) {
     $env:ENGINE_PROFILE = "OCT19_PROVEN"
 }

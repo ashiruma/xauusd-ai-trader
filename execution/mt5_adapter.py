@@ -732,8 +732,11 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             return order
 
         actual_account_mode = self.get_verified_account_mode()
-        expected_account_mode = getattr(settings, "expected_account_mode", "DEMO").upper()
-        required_broker_mode = "REAL" if expected_account_mode in ("LIVE", "REAL") else "DEMO"
+        expected_account_mode = getattr(settings, "expected_account_mode", "REAL").upper()
+        if settings.trading_mode == TradingMode.LIVE and actual_account_mode == "REAL":
+            required_broker_mode = "REAL"
+        else:
+            required_broker_mode = "REAL" if expected_account_mode in ("LIVE", "REAL") else "DEMO"
 
         if actual_account_mode == "UNKNOWN":
             order.status = OrderStatus.REJECTED

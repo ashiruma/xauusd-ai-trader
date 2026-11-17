@@ -235,7 +235,7 @@ class Settings(BaseSettings):
     # Trading operation mode
     trading_mode: TradingMode = TradingMode.PAPER
     data_mode: DataMode = DataMode.PAPER_FEED
-    expected_account_mode: str = "DEMO"
+    expected_account_mode: str = "REAL"
     execution_enabled: bool = True
     autonomous_execution: bool = Field(default=True, description="Enable autonomous unattended background trading loop on startup")
     # Decision pipeline: OCT19_PROVEN (restored live-filling core) or CURRENT

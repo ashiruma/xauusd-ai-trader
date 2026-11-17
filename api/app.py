@@ -1841,7 +1841,7 @@ def get_live_status():
         "symbol": symbol_str,
         "account": acc_info,
         "verified_account_mode": verified_mode,
-        "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
+        "expected_account_mode": getattr(settings, "expected_account_mode", "REAL").upper(),
         "bridge_nonce": BRIDGE_INSTANCE_NONCE,
         "tunnel_url": tunnel_val.strip().rstrip("/") if (tunnel_val and tunnel_val.strip()) else None,
     }
@@ -1882,8 +1882,11 @@ async def start_live_trading():
             detail="Live execution refused: the connected MT5 login and server do not match this worker's configuration.",
         )
     actual_mode = coordinator.mt5_adapter.get_verified_account_mode() if hasattr(coordinator.mt5_adapter, "get_verified_account_mode") else "UNKNOWN"
-    expected_mode = getattr(settings, "expected_account_mode", "DEMO").upper()
-    required_mode = "REAL" if expected_mode in ("LIVE", "REAL") else "DEMO"
+    expected_mode = getattr(settings, "expected_account_mode", "REAL").upper()
+    if settings.trading_mode == TradingMode.LIVE and actual_mode == "REAL":
+        required_mode = "REAL"
+    else:
+        required_mode = "REAL" if expected_mode in ("LIVE", "REAL") else "DEMO"
     if actual_mode != required_mode:
         raise HTTPException(
             status_code=400,
@@ -1897,7 +1900,7 @@ async def start_live_trading():
         "symbol": coordinator.mt5_adapter._symbol if coordinator.mt5_adapter else "XAUUSD",
         "algo_trading_allowed": coordinator.mt5_adapter.is_trade_allowed() if coordinator.mt5_adapter else False,
         "verified_account_mode": coordinator.mt5_adapter.get_verified_account_mode() if (coordinator.mt5_adapter and hasattr(coordinator.mt5_adapter, "get_verified_account_mode")) else "UNKNOWN",
-        "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
+        "expected_account_mode": getattr(settings, "expected_account_mode", "REAL").upper(),
     }
 
 
