@@ -32,8 +32,16 @@ class TrendPullbackStrategy(BaseStrategy):
         # 1. Bullish Setup (TREND_UP)
         if state.regime == MarketRegimeType.TREND_UP:
             if has_candle_ctx:
-                # Prevent buying falling-knife impulse dumps
-                if state.m1_impulse_dollars <= -2.50:
+                # Prevent buying during downward impulse dumps
+                if state.m1_impulse_dollars <= -0.60:
+                    return None
+                # If prior bar was a heavy bear expansion, require price to reclaim above EMA9
+                if (
+                    state.last_candle_open is not None
+                    and state.last_candle_close is not None
+                    and (state.last_candle_open - state.last_candle_close) >= 1.50
+                    and price <= state.ema_9
+                ):
                     return None
 
             pullback_zone_top = max(state.ema_21, state.ema_9) + (0.65 * atr)
@@ -85,8 +93,16 @@ class TrendPullbackStrategy(BaseStrategy):
         # 2. Bearish Setup (TREND_DOWN)
         elif state.regime == MarketRegimeType.TREND_DOWN:
             if has_candle_ctx:
-                # Prevent shorting violent upward spikes
-                if state.m1_impulse_dollars >= 2.50:
+                # Prevent shorting upward momentum expansions
+                if state.m1_impulse_dollars >= 0.60:
+                    return None
+                # If prior bar was a strong bull expansion, require price to reject below EMA9
+                if (
+                    state.last_candle_open is not None
+                    and state.last_candle_close is not None
+                    and (state.last_candle_close - state.last_candle_open) >= 1.50
+                    and price >= state.ema_9
+                ):
                     return None
 
             pullback_zone_bottom = min(state.ema_21, state.ema_9) - (0.65 * atr)

@@ -462,6 +462,13 @@ class TradingCoordinator:
 
         adapter = self.get_active_adapter()
         positions = adapter.get_open_positions()
+        pos_count = len(positions)
+        prev_pos_count = getattr(self, "_last_open_pos_count", 0)
+        self._last_open_pos_count = pos_count
+        if prev_pos_count > 0 and pos_count == 0:
+            self._last_trade_closed_monotonic = time.time()
+            logger.info("Open position closed. Mandatory 180s anti-churn cooldown initiated.")
+
         if not positions:
             return []
 
@@ -746,24 +753,31 @@ class TradingCoordinator:
                     current_balance=cur_balance,
                     current_date=eval_now.date()
                 )
-                # 1. Post-stopout stabilization cooldown (3m) & post-exit breather (20s)
+                # 1. Post-stopout stabilization cooldown (5m) & post-exit breather (3m)
                 if primary_session.last_loss_exit_time is not None:
                     loss_ts = primary_session.last_loss_exit_time
                     if loss_ts.tzinfo is None:
                         loss_ts = loss_ts.replace(tzinfo=timezone.utc)
                     since_loss = (eval_now - loss_ts).total_seconds()
-                    if 0.0 <= since_loss < 180.0:
+                    if 0.0 <= since_loss < 300.0:
                         can_proceed = False
-                        gate_reason = f"Post-stopout stabilization cooldown active ({int(180.0 - since_loss)}s remaining)."
+                        gate_reason = f"Post-stopout stabilization cooldown active ({int(300.0 - since_loss)}s remaining)."
 
                 if can_proceed and primary_session.last_trade_exit_time is not None:
                     exit_ts = primary_session.last_trade_exit_time
                     if exit_ts.tzinfo is None:
                         exit_ts = exit_ts.replace(tzinfo=timezone.utc)
                     since_exit = (eval_now - exit_ts).total_seconds()
-                    if 0.0 <= since_exit < 20.0:
+                    if 0.0 <= since_exit < 180.0:
                         can_proceed = False
-                        gate_reason = f"Post-trade anti-whipsaw breather active ({int(20.0 - since_exit)}s remaining)."
+                        gate_reason = f"Post-trade anti-whipsaw breather active ({int(180.0 - since_exit)}s remaining)."
+
+                # Immediate in-memory position close detector (blocks instant re-entries on MT5 deal latency)
+                if can_proceed:
+                    since_closed_mono = time.time() - getattr(self, "_last_trade_closed_monotonic", 0.0)
+                    if 0.0 <= since_closed_mono < 180.0:
+                        can_proceed = False
+                        gate_reason = f"Mandatory in-memory anti-churn cooldown active ({int(180.0 - since_closed_mono)}s remaining)."
 
                 # 2. Post-boot daily loss circuit breaker
                 if can_proceed and primary_session.starting_balance > 0:
@@ -956,28 +970,28 @@ class TradingCoordinator:
         return result
 
     def _is_zone_mitigated(self, side: OrderSide, entry_price: float, now_utc: datetime) -> bool:
-        """Prevent repeated immediate double-fills at the exact same price tick ($0.50 radius for 3m)."""
-        cutoff_sec = 180.0
+        """Prevent repeated immediate double-fills at the exact same price zone ($1.50 radius for 5m)."""
+        cutoff_sec = 300.0
         kept: List[tuple[datetime, OrderSide, float]] = []
         hit = False
         for z_time, z_side, z_price in self._mitigated_live_zones:
             age = (now_utc - z_time).total_seconds()
             if 0.0 <= age <= cutoff_sec:
                 kept.append((z_time, z_side, z_price))
-                if z_side == side and abs(z_price - entry_price) <= 0.50:
+                if z_side == side and abs(z_price - entry_price) <= 1.50:
                     hit = True
         self._mitigated_live_zones = kept
         if hit:
             return True
 
-        # Check recent MT5 closed deals cache across bridge restarts (avoid re-entering identical stopped price within 3m)
+        # Check recent MT5 closed deals cache across bridge restarts (avoid re-entering identical stopped price within 5m)
         deals_cache = getattr(self.mt5_adapter, "_deals_cache", None)
         if isinstance(deals_cache, list):
             for d in deals_cache:
                 if str(d.get("side") or "").upper() != side.value:
                     continue
                 d_entry = float(d.get("entry_price") or 0.0)
-                if d_entry <= 0 or abs(d_entry - entry_price) > 0.75:
+                if d_entry <= 0 or abs(d_entry - entry_price) > 1.50:
                     continue
                 exit_str = str(d.get("exit_time") or "")
                 try:

@@ -80,16 +80,16 @@ class RiskConfig(BaseModel):
     allow_min_lot_override: bool = Field(default=True, description="Permit 0.01 lot only if worst-case loss does not exceed risk ceiling")
     
     # Active Profit Protection & Trailing Ratchet
-    enable_immediate_positive_lock: bool = Field(default=True, description="Immediately lock in profits the moment market goes positive")
-    positive_lock_trigger_points: float = Field(default=35.0, description="Points in profit above spread to trigger positive lock (35 points = $0.35)")
-    positive_lock_points: float = Field(default=15.0, description="Points above entry to lock in on positive move (15 points = $0.15)")
+    enable_immediate_positive_lock: bool = Field(default=False, description="Do not choke winners at micro-pip moves; let trades develop")
+    positive_lock_trigger_points: float = Field(default=70.0, description="Points in profit above spread to trigger positive lock (70 points = $0.70)")
+    positive_lock_points: float = Field(default=25.0, description="Points above entry to lock in on positive move (25 points = $0.25)")
     enable_break_even: bool = Field(default=True, description="Move SL to Break-Even after trade reaches verified profit threshold")
-    break_even_trigger_points: float = Field(default=80.0, description="Points in profit before moving SL to BE (80 points = $0.80)")
-    break_even_lock_points: float = Field(default=25.0, description="Points above entry to lock in when moving to BE (25 points = $0.25)")
+    break_even_trigger_points: float = Field(default=140.0, description="Points in profit before moving SL to BE (140 points = $1.40)")
+    break_even_lock_points: float = Field(default=35.0, description="Points above entry to lock in when moving to BE (35 points = $0.35)")
     enable_trailing_stop: bool = Field(default=True, description="Enable dynamic trailing stop")
-    launch_trailing_at_break_even: bool = Field(default=True, description="Immediately launch dynamic trailing stop when trade hits the break-even trigger, maintaining SL at or above BE lock")
-    trailing_trigger_points: float = Field(default=150.0, description="Points in profit before activating trailing stop (150 points = $1.50)")
-    trailing_distance_points: float = Field(default=80.0, description="Distance behind current price to maintain trailing SL (80 points = $0.80)")
+    launch_trailing_at_break_even: bool = Field(default=False, description="Allow trade room to breathe toward target before trailing")
+    trailing_trigger_points: float = Field(default=200.0, description="Points in profit before activating trailing stop (200 points = $2.00)")
+    trailing_distance_points: float = Field(default=90.0, description="Distance behind current price to maintain trailing SL (90 points = $0.90)")
 
     # Broker Onboarding & Account Policy
     min_deposit_onboarding_usd: float = Field(default=10.0, description="JustMarkets broker deposit threshold where supported ($10 on Standard and Standard Cent)")
