@@ -83,6 +83,9 @@ export const metadata: Metadata = {
     shortcut: '/favicon.ico',
     apple: '/velarion_emblem_dark.png'
   },
+  verification: {
+    google: '4fYoXIVKyYj55TSJsy5mvhHqquIE-62DIVr5Jw1xtbQ'
+  },
   other: {
     'google-adsense-account': 'ca-pub-4910005578172716'
   }
@@ -102,6 +105,7 @@ export default function RootLayout({
         <meta name="description" content="Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship." />
         <meta name="keywords" content="forex academy, gold trading course, XAUUSD education, institutional price action, forex mentorship, currency trading strategy, trading academy kenya" />
         <meta name="robots" content="index, follow" />
+        <meta name="google-site-verification" content="4fYoXIVKyYj55TSJsy5mvhHqquIE-62DIVr5Jw1xtbQ" />
         <link rel="canonical" href="https://velarion.co.ke/" />
 
         {/* Open Graph / Facebook / WhatsApp */}
