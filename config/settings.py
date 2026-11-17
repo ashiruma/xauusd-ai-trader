@@ -112,10 +112,10 @@ class RiskConfig(BaseModel):
                 "target_pips": "20 - 50 pips ($2.00 - $5.00)",
                 "max_risk_pct": 2.0,
                 "hard_risk_cap_pct": 15.0,
-                "be_trigger_points": 80.0,
-                "be_lock_points": 25.0,
-                "trailing_trigger_points": 150.0,
-                "trailing_distance_points": 80.0,
+                "be_trigger_points": 140.0,
+                "be_lock_points": 35.0,
+                "trailing_trigger_points": 200.0,
+                "trailing_distance_points": 90.0,
                 "runner_enabled": False,
                 "expected_pnl_range": "Target 1.8:1 to 2.5:1 R:R (capital preservation, no profit guarantee)"
             }
