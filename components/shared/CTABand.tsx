@@ -20,7 +20,7 @@ export default function CTABand() {
           </div>
 
           <div className="rd-cta-actions">
-            <Link href="/academy" className="rd-btn-gold">
+            <Link href="/academy" className="rd-btn-vermilion">
               <span>Start Learning Free</span>
               <svg
                 width="13"

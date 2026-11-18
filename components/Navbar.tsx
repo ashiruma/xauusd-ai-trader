@@ -328,6 +328,19 @@ export default function Navbar() {
                 </>
               )}
             </picture>
+            <span
+              className="badge-vermilion"
+              style={{
+                fontSize: '9.5px',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                padding: '2px 8px',
+                borderRadius: '4px',
+              }}
+            >
+              <span className="brand-vermilion-dot" />
+              <span>XAU/USD</span>
+            </span>
             {isTerminalPage && (
               <span
                 style={{
@@ -558,7 +571,7 @@ export default function Navbar() {
                 </Link>
                 <Link
                   href="/academy"
-                  className="rd-nav-btn-gold"
+                  className="rd-nav-btn-vermilion"
                   aria-label="Start Learning Free on Forex Academy"
                 >
                   <span>Start Learning Free</span>

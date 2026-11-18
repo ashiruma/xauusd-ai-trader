@@ -170,8 +170,13 @@ export default function HomePage() {
       <section className={styles.hero} aria-labelledby="hero-heading">
         <div className="rd-container">
           <div className={styles.heroTopBar}>
-            <span className={styles.heroTopLeft}>VELARION ACADEMY &mdash; FOREX EDUCATION</span>
-            <span className={styles.heroTopRight}>STRUCTURED CURRICULUM</span>
+            <span className={styles.heroTopLeft}>
+              <span className="brand-vermilion-dot" style={{ marginRight: '7px' }} />
+              VELARION ACADEMY &mdash; FOREX EDUCATION
+            </span>
+            <span className={styles.heroTopRight}>
+              <span className="badge-vermilion" style={{ fontSize: '9px', padding: '2px 7px' }}>XAU/USD SPECIALIZED</span>
+            </span>
           </div>
 
           <div className={styles.heroMainGrid}>
@@ -183,7 +188,7 @@ export default function HomePage() {
 
               <h1 id="hero-heading" className={styles.heroHeading}>
                 Learn Forex Trading.
-                <span className={styles.headlineGold}>Build Skills.</span>
+                <span className={styles.headlineVermilion}>Build Skills.</span>
                 Trade With Discipline.
               </h1>
 
@@ -192,7 +197,7 @@ export default function HomePage() {
               </p>
 
               <div className={styles.heroActions}>
-                <Link href="/academy" className="rd-btn-gold">
+                <Link href="/academy" className="rd-btn-vermilion">
                   <span>Start Learning Free</span>
                   <ArrowRightIcon />
                 </Link>
@@ -204,7 +209,7 @@ export default function HomePage() {
 
             <div className={styles.heroStatsCol} aria-label="Curriculum overview statistics">
               <div className={styles.heroStatRow}>
-                <span className={styles.heroStatNum}>40</span>
+                <span className={styles.heroStatNum} style={{ color: 'var(--brand-vermilion)' }}>40</span>
                 <span className={styles.heroStatLabel}>STRUCTURED LESSONS</span>
               </div>
               <div className={styles.heroStatRow}>
@@ -271,7 +276,7 @@ export default function HomePage() {
                 Develop your understanding of Forex trading through structured lessons covering market fundamentals, technical analysis, trading concepts and risk management.
               </p>
 
-              <Link href="/academy" className="rd-btn-gold" style={{ width: 'fit-content', marginTop: 'auto' }}>
+              <Link href="/academy" className="rd-btn-vermilion" style={{ width: 'fit-content', marginTop: 'auto' }}>
                 <span>Explore the Academy</span>
                 <ArrowRightIcon />
               </Link>

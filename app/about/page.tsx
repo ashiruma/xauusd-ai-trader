@@ -468,6 +468,50 @@ export default function AboutPage() {
                   Velarion is an autonomous financial education institution. It is distinct from pop-culture fiction entities (such as <em>House Velaryon</em> from <em>House of the Dragon</em> / <em>A Song of Ice and Fire</em>) and unrelated general IT consulting firms (such as <em>Velarion Solutions LLC</em>). In the domain of financial markets, Forex curricula, and quantitative Gold execution, <strong>Velarion</strong> designates Velarion Academy and its sovereign trading syllabus.
                 </p>
               </div>
+
+              {/* Brand Palette Architecture Grid */}
+              <div style={{ background: 'var(--rd-bg-alt, #F6F2EA)', border: '1px solid var(--rd-border, rgba(20,26,22,0.08))', borderRadius: '8px', padding: '24px', marginTop: '12px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.08em', color: 'var(--rd-text-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '14px' }}>
+                  OFFICIAL INSTITUTIONAL BRAND PALETTE
+                </span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                  <div style={{ background: '#fff', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--rd-border)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                      <span style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#062F25', display: 'inline-block' }} aria-hidden="true" />
+                      <strong style={{ fontSize: '13px', color: 'var(--rd-text)' }}>Forest Emerald</strong>
+                    </div>
+                    <span style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'var(--rd-text-muted)' }}>#062F25 &bull; #0B1511</span>
+                    <p style={{ fontSize: '11.5px', color: 'var(--rd-text-secondary)', margin: '4px 0 0', lineHeight: 1.4 }}>Base stability &amp; institutional depth</p>
+                  </div>
+
+                  <div style={{ background: '#fff', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--rd-border)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                      <span style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#D4AD58', display: 'inline-block' }} aria-hidden="true" />
+                      <strong style={{ fontSize: '13px', color: 'var(--rd-text)' }}>Bullion Gold</strong>
+                    </div>
+                    <span style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'var(--rd-text-muted)' }}>#D4AD58 &bull; #D8B45E</span>
+                    <p style={{ fontSize: '11.5px', color: 'var(--rd-text-secondary)', margin: '4px 0 0', lineHeight: 1.4 }}>XAU/USD sovereign asset class</p>
+                  </div>
+
+                  <div style={{ background: '#fff', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--rd-border)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                      <span style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#E34234', display: 'inline-block', boxShadow: '0 0 6px rgba(227,66,52,0.3)' }} aria-hidden="true" />
+                      <strong style={{ fontSize: '13px', color: 'var(--rd-vermilion-text, #B92E1E)' }}>Cinnabar Vermilion</strong>
+                    </div>
+                    <span style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'var(--rd-text-muted)' }}>#E34234 &bull; #FF543E</span>
+                    <p style={{ fontSize: '11.5px', color: 'var(--rd-text-secondary)', margin: '4px 0 0', lineHeight: 1.4 }}>Emblem signature &amp; market precision</p>
+                  </div>
+
+                  <div style={{ background: '#fff', padding: '12px 14px', borderRadius: '6px', border: '1px solid var(--rd-border)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                      <span style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#FFFDF7', border: '1px solid #dcd7ca', display: 'inline-block' }} aria-hidden="true" />
+                      <strong style={{ fontSize: '13px', color: 'var(--rd-text)' }}>Warm Ivory</strong>
+                    </div>
+                    <span style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'var(--rd-text-muted)' }}>#FFFDF7 &bull; #FDFBF6</span>
+                    <p style={{ fontSize: '11.5px', color: 'var(--rd-text-secondary)', margin: '4px 0 0', lineHeight: 1.4 }}>Reading comfort &amp; clarity</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
