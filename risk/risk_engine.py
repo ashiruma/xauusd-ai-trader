@@ -280,6 +280,8 @@ class RiskEngine:
         if settings.risk.session_restrictions_enabled:
             if market_state.session in (SessionName.ROLLOVER_CAUTION, SessionName.OFF_HOURS):
                 return reject("REJECT_SESSION_RESTRICTION", f"Trading barred during illiquid session: {market_state.session.value}")
+            if not getattr(settings.risk, "allow_asian_session", False) and market_state.session == SessionName.ASIAN:
+                return reject("REJECT_SESSION_RESTRICTION", "Trading barred during low-liquidity Asian session (focus on London & NY expansions)")
 
         # 14. High-Impact News Lockout
         news_status, event, news_reason = news_engine.check_news_status(now)

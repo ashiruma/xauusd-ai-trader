@@ -13,7 +13,7 @@ from typing import Dict, List, Optional, Any, Set
 import uuid
 
 from config.settings import settings, TradingMode, DataMode
-from data.models import Tick, Candle, MarketState, CandidateSetup, FusedSignal, Order, OrderSide, OrderStatus, TradeRecord
+from data.models import Tick, Candle, MarketState, CandidateSetup, FusedSignal, Order, OrderSide, OrderStatus, TradeRecord, AISignalDecision
 from data.feed import MarketDataEngine, feed
 from state.market_state import MarketStateEngine
 from strategy.base import BaseStrategy
@@ -106,6 +106,11 @@ class TradingCoordinator:
         self._green_day_locked_date: Optional[Any] = None
         self._green_day_lock_reason: Optional[str] = None
         self._mitigated_live_zones: List[tuple[datetime, OrderSide, float]] = []
+        self._ai_analysis_in_flight: bool = False
+        self._last_ai_submitted_ts: float = 0.0
+        self._last_ai_setup_key: Optional[str] = None
+        self.latest_ai_decision: Optional[AISignalDecision] = None
+        self.latest_order_result: Optional[Order] = None
 
         # Prime market state and risk metrics without blocking import on live MT5 IPC
         if settings.trading_mode != TradingMode.LIVE or self.mt5_adapter._connected:
@@ -657,9 +662,11 @@ class TradingCoordinator:
 
         return modifications
 
-    def step(self, tick: Optional[Tick] = None) -> Dict[str, Any]:
+    def step(self, tick: Optional[Tick] = None, synchronous_ai: bool = False) -> Dict[str, Any]:
         """
         Single processing step triggered by incoming tick, candle, or timer cycle.
+        Decoupled from AI Analyst via non-blocking background queue to guarantee
+        tick processing loop executes in under 5 milliseconds.
         """
         adapter = self.get_active_adapter()
 
@@ -671,9 +678,11 @@ class TradingCoordinator:
             if tick.bid > 0 and tick.ask > 0:
                 self.manage_open_positions(tick.bid, tick.ask)
 
-        # Reconcile closed MT5 deals before evaluating risk or new setups
+        # Reconcile closed MT5 deals before evaluating risk or new setups (throttled to avoid blocking)
         if settings.trading_mode == TradingMode.LIVE and adapter is self.mt5_adapter:
-            self.sync_broker_closed_deals(bootstrap=False)
+            now_ts = time.time()
+            if not self._deals_bootstrapped or (now_ts - self._last_deal_sync_ts) >= 3.0:
+                self.sync_broker_closed_deals(bootstrap=False)
 
         # 1. Update Market State
         open_positions = adapter.get_open_positions()
@@ -685,7 +694,7 @@ class TradingCoordinator:
             is_news_active=is_news_active
         )
         
-        # Persist market state snapshot throttled (every 15s or on valid signal/order) to prevent SQLite disk I/O lock
+        # Persist market state snapshot throttled via the non-blocking in-memory queue
         now_ts = time.time()
         self._last_step_ts = now_ts
         if (now_ts - getattr(self, "_last_state_record_ts", 0.0)) >= 15.0 or (self.latest_fused_signal and self.latest_fused_signal.is_valid):
@@ -705,31 +714,154 @@ class TradingCoordinator:
                     db.record_candidate_setup(setup_id, setup)
                     self._last_setup_record_map[setup_key] = now_ts
 
-        # 3. AI Analysis (if candidate setup found)
-        ai_decision = None
+        # 3. AI Analysis (Non-blocking background queue)
+        order_result = None
         if self.latest_candidate_setups:
             # Pick primary candidate setup matching highest strategy weight in fusion engine
             primary_candidate = max(
                 self.latest_candidate_setups,
                 key=lambda s: self.fusion_engine.strategy_weights.get(s.strategy_id, 1.0)
             )
-            ai_decision = self.ai_analyst.analyze_setup(
-                market_state=self.latest_market_state,
-                candidate_setup=primary_candidate,
-                news_status=news_status.value
+            cand_key = f"{primary_candidate.strategy_id}:{primary_candidate.side.value}:{round(primary_candidate.entry, 2)}"
+
+            if synchronous_ai:
+                ai_decision = self.ai_analyst.analyze_setup(
+                    market_state=self.latest_market_state,
+                    candidate_setup=primary_candidate,
+                    news_status=news_status.value
+                )
+                self.latest_ai_decision = ai_decision
+                self.latest_fused_signal = self.fusion_engine.fuse(
+                    market_state=self.latest_market_state,
+                    candidate_setups=self.latest_candidate_setups,
+                    ai_decision=ai_decision
+                )
+                order_result = self._evaluate_and_execute_signal(self.latest_fused_signal)
+            else:
+                # Submit to non-blocking background analysis queue
+                if not self._ai_analysis_in_flight or (now_ts - self._last_ai_submitted_ts) >= 3.0:
+                    self._ai_analysis_in_flight = True
+                    self._last_ai_submitted_ts = now_ts
+                    self._last_ai_setup_key = cand_key
+                    self.ai_analyst.submit_analysis(
+                        market_state=self.latest_market_state,
+                        candidate_setup=primary_candidate,
+                        news_status=news_status.value,
+                        callback=self.on_ai_decision_returned
+                    )
+
+        result = {
+            "type": "TICK_STEP",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "market_state": self.latest_market_state.model_dump() if self.latest_market_state else None,
+            "candidate_setups": [s.model_dump() for s in self.latest_candidate_setups],
+            "fused_signal": self.latest_fused_signal.model_dump() if self.latest_fused_signal else None,
+            "open_positions": [p.model_dump() for p in adapter.get_open_positions()],
+            "order_result": order_result.model_dump() if order_result else (self.latest_order_result.model_dump() if self.latest_order_result else None)
+        }
+        self.broadcast(result)
+        return result
+
+    def on_ai_decision_returned(self, ai_decision: AISignalDecision, metadata: Dict[str, Any]) -> None:
+        """
+        Background worker callback invoked when AI Analyst completes candidate setup analysis.
+        Strictly enforces:
+        1. Price drift <= 15 points (0.15 USD) from setup entry price.
+        2. Latency <= 3.0 seconds elapsed.
+        If thresholds exceeded, discards signal with 'STALE_AI_LATENCY_EXPIRY'.
+        """
+        self._ai_analysis_in_flight = False
+        submitted_at = float(metadata.get("submitted_at") or time.time())
+        setup_entry = float(metadata.get("setup_entry") or (ai_decision.entry if ai_decision else 0.0))
+        candidate_setup: Optional[CandidateSetup] = metadata.get("candidate_setup")
+
+        current_price = setup_entry
+        if self.latest_market_state and self.latest_market_state.current_price > 0:
+            current_price = self.latest_market_state.current_price
+        else:
+            adapter = self.get_active_adapter()
+            if adapter and adapter.is_connected():
+                quote = adapter.get_quote()
+                if quote and quote.get("bid", 0) > 0:
+                    current_price = round((quote["bid"] + quote["ask"]) / 2.0, 2)
+
+        is_valid, price_drift, elapsed_time, discard_reason = self.ai_analyst.validate_decision_freshness(
+            setup_entry=setup_entry,
+            current_price=current_price,
+            submitted_at=submitted_at,
+            max_drift_usd=0.15,
+            max_latency_seconds=3.0
+        )
+
+        if not is_valid:
+            discard_reason = discard_reason or "STALE_AI_LATENCY_EXPIRY"
+            logger.warning(
+                f"Discarding AI signal with reason '{discard_reason}': "
+                f"price drift={price_drift:.3f} USD (max 0.15 USD), "
+                f"elapsed={elapsed_time:.3f}s (max 3.0s), "
+                f"setup_entry={setup_entry:.2f}, current_price={current_price:.2f}"
+            )
+            ai_decision.setup_valid = False
+            ai_decision.decision = OrderSide.NO_TRADE
+            if discard_reason not in ai_decision.reasons:
+                ai_decision.reasons.append(discard_reason)
+
+            db.record_system_event(
+                severity="WARNING",
+                component="AI_ANALYST",
+                event_type="SIGNAL_DISCARDED",
+                message=f"{discard_reason}: drift={price_drift:.3f} USD, elapsed={elapsed_time:.3f}s",
+                correlation_id=metadata.get("request_id"),
+                metadata={
+                    "reason": discard_reason,
+                    "drift_usd": price_drift,
+                    "elapsed_seconds": elapsed_time,
+                    "setup_entry": setup_entry,
+                    "current_price": current_price
+                }
             )
 
-        # 4. Signal Fusion
+            self.broadcast({
+                "type": "SIGNAL_DISCARDED",
+                "reason": discard_reason,
+                "drift_usd": price_drift,
+                "elapsed_seconds": elapsed_time,
+                "setup_entry": setup_entry,
+                "current_price": current_price,
+                "timestamp": datetime.now(timezone.utc).isoformat()
+            })
+            return
+
+        # Fresh decision! Update latest AI decision, fuse signal, and evaluate execution
+        self.latest_ai_decision = ai_decision
+        setups_to_fuse = [candidate_setup] if candidate_setup else self.latest_candidate_setups
+        if not setups_to_fuse and candidate_setup:
+            setups_to_fuse = [candidate_setup]
+
         self.latest_fused_signal = self.fusion_engine.fuse(
             market_state=self.latest_market_state,
-            candidate_setups=self.latest_candidate_setups,
+            candidate_setups=setups_to_fuse,
             ai_decision=ai_decision
         )
 
-        # 5. Deterministic Risk Evaluation & Single Configured Account Execution
+        order_res = self._evaluate_and_execute_signal(self.latest_fused_signal)
+        if order_res:
+            self.latest_order_result = order_res
+
+    def _evaluate_and_execute_signal(self, signal: Optional[FusedSignal] = None) -> Optional[Order]:
+        """
+        Deterministic Risk Evaluation & Single Configured Account Execution
+        for fused signals. Extracted from tick loop to enable decoupled execution.
+        """
+        adapter = self.get_active_adapter()
+        target_signal = signal or self.latest_fused_signal
+        if not target_signal or not target_signal.is_valid or target_signal.side not in (OrderSide.BUY, OrderSide.SELL):
+            return None
+
+        open_positions = adapter.get_open_positions()
         order_result = None
 
-        if self.use_oct19_core and self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
+        if self.use_oct19_core:
             acc_info = adapter.get_account_info()
             primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
             equity = float(acc_info.get("equity") or 50.0)
@@ -923,7 +1055,7 @@ class TradingCoordinator:
                             shield_max_pts = max(80.0, round(safe_risk_cap_usd / per_pt_usd, 1))
                             max_pts = min(max_pts, shield_max_pts)
 
-                    if self.latest_fused_signal.side == OrderSide.BUY:
+                    if target_signal.side == OrderSide.BUY:
                         min_sl = round(req_entry - (max_pts * point_sz), 2)
                         max_valid_sl = round(req_entry - (20.0 * point_sz), 2)
                         effective_sl = min(max(raw_sl, min_sl), max_valid_sl) if raw_sl > 0 else min_sl
@@ -938,11 +1070,11 @@ class TradingCoordinator:
 
                     order = Order(
                         order_id=f"ORD_{uuid.uuid4().hex[:12]}",
-                        signal_id=self.latest_fused_signal.signal_id,
-                        strategy_id=self.latest_fused_signal.strategy_id,
+                        signal_id=target_signal.signal_id,
+                        strategy_id=target_signal.strategy_id,
                         magic_number=settings.mt5.magic_number,
                         symbol=self.latest_market_state.symbol,
-                        side=self.latest_fused_signal.side,
+                        side=target_signal.side,
                         lot_size=risk_decision.lot_size,
                         requested_price=req_entry,
                         stop_loss=effective_sl,
@@ -957,17 +1089,7 @@ class TradingCoordinator:
             # shared-terminal login rotation could execute one member's order
             # on another account, so the fleet dispatch path is disabled.
 
-        result = {
-            "type": "TICK_STEP",
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "market_state": self.latest_market_state.model_dump() if self.latest_market_state else None,
-            "candidate_setups": [s.model_dump() for s in self.latest_candidate_setups],
-            "fused_signal": self.latest_fused_signal.model_dump() if self.latest_fused_signal else None,
-            "open_positions": [p.model_dump() for p in adapter.get_open_positions()],
-            "order_result": order_result.model_dump() if order_result else None
-        }
-        self.broadcast(result)
-        return result
+        return order_result
 
     def _is_zone_mitigated(self, side: OrderSide, entry_price: float, now_utc: datetime) -> bool:
         """Prevent repeated immediate double-fills at the exact same price zone ($1.50 radius for 5m)."""

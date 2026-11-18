@@ -72,6 +72,7 @@ class RiskConfig(BaseModel):
     min_stop_distance_points: float = Field(default=15.0, description="Minimum stop loss distance ($0.15 on XAUUSD)")
     max_stop_distance_points: float = Field(default=3000.0, description="Maximum stop loss distance ($30.00 on XAUUSD)")
     session_restrictions_enabled: bool = Field(default=True, description="Restrict trading to high-liquidity sessions")
+    allow_asian_session: bool = Field(default=False, description="Whether to permit new trades during low-liquidity Asian session (22:00-07:00 UTC)")
     news_restrictions_enabled: bool = Field(default=True, description="Halt trading during high-impact news")
     news_pre_window_minutes: int = Field(default=15, description="Minutes before news to stop trading")
     news_post_window_minutes: int = Field(default=15, description="Minutes after news before resuming")

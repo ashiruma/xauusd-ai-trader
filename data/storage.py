@@ -8,7 +8,10 @@ from contextlib import contextmanager
 import json
 import logging
 import os
+import queue
 import sqlite3
+import threading
+import time
 import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, Iterator, List, Optional
@@ -30,9 +33,20 @@ USER_COLUMNS = (
 class DatabaseStorage:
     def __init__(self, db_path: Optional[str] = None):
         self._custom_db_path = db_path
-        os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
+        self._local = threading.local()
         self.enabled: bool = True
+        
+        # In-memory queue and background flusher for market state snapshots
+        self._market_state_queue: queue.Queue = queue.Queue()
+        self._flush_lock = threading.Lock()
+        self._flusher_running: bool = False
+        self._flusher_thread: Optional[threading.Thread] = None
+        self._flush_interval_sec: float = 30.0
+        self._last_flush_ts: float = time.time()
+
+        os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
         self.init_tables()
+        self.start_market_state_flusher()
 
     @property
     def db_path(self) -> str:
@@ -40,21 +54,132 @@ class DatabaseStorage:
 
     @db_path.setter
     def db_path(self, val: Optional[str]) -> None:
-        self._custom_db_path = val
+        if self._custom_db_path != val:
+            self.close_thread_connection()
+            self._custom_db_path = val
+
+    def _create_connection(self) -> sqlite3.Connection:
+        os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
+        conn = sqlite3.connect(self.db_path, timeout=10.0, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute("PRAGMA synchronous = NORMAL;")
+            conn.execute("PRAGMA busy_timeout = 5000;")
+        except Exception as e:
+            logger.debug(f"SQLite PRAGMA setup note: {e}")
+        return conn
+
+    def get_thread_connection(self) -> sqlite3.Connection:
+        """Returns or creates a persistent connection for the current thread."""
+        conn = getattr(self._local, "conn", None)
+        conn_path = getattr(self._local, "conn_path", None)
+        if conn is not None and conn_path == self.db_path:
+            try:
+                conn.execute("SELECT 1;")
+                return conn
+            except Exception:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                conn = None
+
+        conn = self._create_connection()
+        self._local.conn = conn
+        self._local.conn_path = self.db_path
+        return conn
 
     @contextmanager
     def get_connection(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(self.db_path, timeout=5.0)
-        conn.row_factory = sqlite3.Row
+        """
+        Thread-safe context manager providing the persistent thread-local connection.
+        Enables WAL mode and PRAGMA synchronous = NORMAL across all transactions,
+        eliminating connection thrashing and write lock contention.
+        """
+        conn = self.get_thread_connection()
+        depth = getattr(self._local, "tx_depth", 0)
+        self._local.tx_depth = depth + 1
         try:
-            conn.execute("PRAGMA busy_timeout = 3000;")
-        except Exception:
-            pass
-        try:
-            with conn:
+            if depth == 0:
+                with conn:
+                    yield conn
+            else:
                 yield conn
         finally:
-            conn.close()
+            self._local.tx_depth = max(0, getattr(self._local, "tx_depth", 1) - 1)
+
+    def close_thread_connection(self) -> None:
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+            self._local.conn = None
+            self._local.conn_path = None
+
+    def start_market_state_flusher(self) -> None:
+        with self._flush_lock:
+            if not self._flusher_running:
+                self._flusher_running = True
+                self._flusher_thread = threading.Thread(
+                    target=self._flusher_loop,
+                    name="MarketStateFlusherWorker",
+                    daemon=True
+                )
+                self._flusher_thread.start()
+
+    def stop_market_state_flusher(self, timeout: float = 2.0) -> None:
+        self._flusher_running = False
+        if self._flusher_thread and self._flusher_thread.is_alive():
+            self._flusher_thread.join(timeout=timeout)
+            self._flusher_thread = None
+        self.flush_market_states()
+
+    def _flusher_loop(self) -> None:
+        while self._flusher_running:
+            time.sleep(1.0)
+            now = time.time()
+            if (now - self._last_flush_ts) >= self._flush_interval_sec:
+                try:
+                    self.flush_market_states()
+                except Exception as e:
+                    logger.debug(f"Market state periodic flush note: {e}")
+
+    def flush_market_states(self) -> int:
+        """
+        Flushes all in-memory queued market state snapshots into SQLite
+        in a single atomic batch transaction.
+        """
+        batch = []
+        while not self._market_state_queue.empty():
+            try:
+                batch.append(self._market_state_queue.get_nowait())
+            except queue.Empty:
+                break
+        if not batch:
+            return 0
+
+        with self._flush_lock:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.executemany("""
+                    INSERT OR REPLACE INTO market_states (
+                        state_id, timestamp, symbol, current_price, bid, ask,
+                        spread_points, atr_14, rsi_14, ema_9, ema_21, ema_50, ema_200,
+                        session, regime, details_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, batch)
+                conn.commit()
+            for _ in batch:
+                self._market_state_queue.task_done()
+            self._last_flush_ts = time.time()
+        return len(batch)
+
+    def close(self) -> None:
+        self.stop_market_state_flusher()
+        self.close_thread_connection()
 
     def init_tables(self) -> None:
         setup_conn: Optional[sqlite3.Connection] = None
@@ -340,35 +465,47 @@ class DatabaseStorage:
 
 
     def record_market_state(self, state_id: str, state: MarketState) -> None:
+        """
+        Enqueues market state snapshot into an in-memory queue for batch flushing
+        every 30 seconds, eliminating tick execution write contention.
+        """
         if not self.enabled:
             return
+        details = {
+            "recent_swing_high": state.recent_swing_high,
+            "recent_swing_low": state.recent_swing_low,
+            "previous_day_high": state.previous_day_high,
+            "previous_day_low": state.previous_day_low,
+            "previous_week_high": state.previous_week_high,
+            "previous_week_low": state.previous_week_low,
+            "asian_range_high": state.asian_range_high,
+            "asian_range_low": state.asian_range_low,
+            "trend_description": state.trend_description,
+            "open_positions_count": state.open_positions_count
+        }
+        item = (
+            state_id, state.timestamp.isoformat(), state.symbol, state.current_price,
+            state.bid, state.ask, state.spread_points, state.atr_14, state.rsi_14,
+            state.ema_9, state.ema_21, state.ema_50, state.ema_200,
+            state.session.value, state.regime.value, json.dumps(details)
+        )
+        self._market_state_queue.put(item)
+
+    def get_market_state_count(self) -> int:
+        """Flushes queue and returns total market states in DB."""
+        self.flush_market_states()
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            details = {
-                "recent_swing_high": state.recent_swing_high,
-                "recent_swing_low": state.recent_swing_low,
-                "previous_day_high": state.previous_day_high,
-                "previous_day_low": state.previous_day_low,
-                "previous_week_high": state.previous_week_high,
-                "previous_week_low": state.previous_week_low,
-                "asian_range_high": state.asian_range_high,
-                "asian_range_low": state.asian_range_low,
-                "trend_description": state.trend_description,
-                "open_positions_count": state.open_positions_count
-            }
-            cursor.execute("""
-                INSERT OR REPLACE INTO market_states (
-                    state_id, timestamp, symbol, current_price, bid, ask,
-                    spread_points, atr_14, rsi_14, ema_9, ema_21, ema_50, ema_200,
-                    session, regime, details_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                state_id, state.timestamp.isoformat(), state.symbol, state.current_price,
-                state.bid, state.ask, state.spread_points, state.atr_14, state.rsi_14,
-                state.ema_9, state.ema_21, state.ema_50, state.ema_200,
-                state.session.value, state.regime.value, json.dumps(details)
-            ))
-            conn.commit()
+            cursor.execute("SELECT COUNT(*) FROM market_states")
+            return cursor.fetchone()[0]
+
+    def get_recent_market_states(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Flushes queue and returns recent market state rows."""
+        self.flush_market_states()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM market_states ORDER BY id DESC LIMIT ?", (limit,))
+            return [dict(row) for row in cursor.fetchall()]
 
     def record_candidate_setup(self, setup_id: str, setup: CandidateSetup) -> None:
         if not self.enabled:

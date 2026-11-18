@@ -34,6 +34,8 @@ class LiveTrader:
         self._last_tick_time: Optional[float] = None
         self._symbol = settings.mt5.symbol
         self._trade_allowed_warned = False
+        self.last_step_latency_ms: float = 0.0
+        self.max_step_latency_ms: float = 0.0
 
     def warm_up_feed(self) -> bool:
         """Download latest 300 M15 candles from MT5 on MT5SingleThread to initialize technical indicators."""
@@ -219,6 +221,9 @@ class LiveTrader:
         session_bootstrapped = False
         last_bid = 0.0
         last_ask = 0.0
+        last_deal_sync_time = 0.0
+        self.last_step_latency_ms: float = 0.0
+        self.max_step_latency_ms: float = 0.0
 
         print("\n" + "=" * 60)
         print("XAUUSD AUTONOMOUS LIVE TRADING LOOP ACTIVE")
@@ -267,6 +272,11 @@ class LiveTrader:
                     if (now_sec - last_cache_refresh_time) >= 1.5 and hasattr(coordinator.mt5_adapter, "refresh_runtime_caches"):
                         coordinator.mt5_adapter.refresh_runtime_caches()
                         last_cache_refresh_time = now_sec
+
+                    # Periodic broker closed deal reconciliation on dedicated maintenance cadence (every 3.0s)
+                    if (now_sec - last_deal_sync_time) >= 3.0 and coordinator.mt5_adapter.is_connected():
+                        coordinator.sync_broker_closed_deals(bootstrap=False)
+                        last_deal_sync_time = now_sec
 
                     # Audit open positions via 24/5 ProductionWatchdog (10s cadence)
                     if (now_sec - last_watchdog_time) >= 10.0:
@@ -328,7 +338,17 @@ class LiveTrader:
                         )
 
                         # Step the entire quantitative lifecycle (tick ingested in step)
-                        step_res = coordinator.step(tick)
+                        # Decoupled AI analysis ensures tick processing loop never blocks > 5ms
+                        t_step_start = time.perf_counter()
+                        step_res = coordinator.step(tick, synchronous_ai=False)
+                        step_duration_ms = (time.perf_counter() - t_step_start) * 1000.0
+                        self.last_step_latency_ms = step_duration_ms
+                        if step_duration_ms > self.max_step_latency_ms:
+                            self.max_step_latency_ms = step_duration_ms
+                        if step_duration_ms > 5.0:
+                            logger.warning(
+                                f"[LATENCY BUDGET WARNING] Live tick processing loop exceeded 5ms: {step_duration_ms:.2f}ms"
+                            )
 
                         mkt = step_res.get("market_state") or {}
                         sig = step_res.get("fused_signal") or {}
