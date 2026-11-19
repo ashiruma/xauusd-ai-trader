@@ -417,8 +417,16 @@ export default function TechnologyPage() {
         </div>
       </section>
 
-      {/* Bottom CTA Band */}
-      <CTABand />
+      {/* Bottom CTA Band: Context-Aware For Technology */}
+      <CTABand
+        eyebrow="SYSTEMATIC TRADING TECHNOLOGY"
+        title="Experience the Velarion Execution Workspace."
+        description="Verify real-time Gold (XAU/USD) charting, telemetry indicators, and strict risk firewall governors."
+        primaryLabel="Launch Live Terminal"
+        primaryHref="/terminal"
+        secondaryLabel="Explore Forex Academy"
+        secondaryHref="/academy"
+      />
     </div>
   );
 }

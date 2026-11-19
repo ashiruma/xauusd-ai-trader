@@ -37,14 +37,8 @@ export default function TerminalAccountStatus({ variant = 'badge' }: TerminalAcc
 
     const checkConnection = async () => {
       try {
-        const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
-        const headers: Record<string, string> = {};
-        if (storedTunnel && !storedTunnel.includes('trycloudflare.com')) {
-          headers['x-velarion-tunnel-url'] = storedTunnel;
-        }
-
         const [liveRes, heartbeatRes] = await Promise.all([
-          fetch('/api/live/status', { cache: 'no-store', headers }).catch(() => null),
+          fetch('/api/live/status', { cache: 'no-store' }).catch(() => null),
           fetch('/api/bridge/heartbeat', { cache: 'no-store' }).catch(() => null),
         ]);
 

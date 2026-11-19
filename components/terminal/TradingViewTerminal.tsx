@@ -89,19 +89,8 @@ const isDeadTunnelUrl = (url?: string | null): boolean => {
   return deadFragments.some(frag => trimmed.includes(frag));
 };
 
-const clearClientTunnelCache = () => {
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.removeItem('velarion_tunnel_url');
-    } catch {}
-  }
-  if (typeof document !== 'undefined') {
-    document.cookie = 'velarion_tunnel_url=; path=/; max-age=0; SameSite=Lax';
-  }
-};
-
 export default function TradingViewTerminal({
-  accountId = '1200084818',
+  accountId = 'UNLINKED',
   isOwner = false,
 }: {
   accountId?: string;
@@ -131,8 +120,7 @@ export default function TradingViewTerminal({
   const [closedTrades, setClosedTrades] = useState<ClosedTradeItem[]>([]);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
-  const initialAccount = !accountId ? defaultAdmin : accountId;
+  const initialAccount = accountId || 'UNLINKED';
   const [liveAccountNumber, setLiveAccountNumber] = useState<string>(initialAccount);
   const [brokerGatewayName, setBrokerGatewayName] = useState<string>('JustMarkets Ltd (Raw ECN)');
   const [brokerServer, setBrokerServer] = useState<string | null>(null);
@@ -151,7 +139,7 @@ export default function TradingViewTerminal({
   const [isMt5AlgoAllowed, setIsMt5AlgoAllowed] = useState<boolean>(false);
   const [isEmergencyStop, setIsEmergencyStop] = useState<boolean>(false);
 
-  const displayAccount = !liveAccountNumber ? defaultAdmin : liveAccountNumber;
+  const displayAccount = liveAccountNumber || accountId || 'UNLINKED';
   const totalTradesCount = closedTrades.length;
   const winCount = closedTrades.filter((t) => t.pnl > 0).length;
   const computedWinRate = totalTradesCount > 0 ? ((winCount / totalTradesCount) * 100).toFixed(1) : '0.0';
@@ -265,68 +253,24 @@ export default function TradingViewTerminal({
       try {
         const params = new URLSearchParams(window.location.search);
         const qTunnel = params.get('tunnel');
-        if (qTunnel && qTunnel.startsWith('https://') && !isDeadTunnelUrl(qTunnel)) {
+        if (qTunnel && qTunnel.startsWith('https://') && !isDeadTunnelUrl(qTunnel) && isOwner) {
           const cleanTunnel = qTunnel.trim().replace(/\/$/, '');
-          localStorage.setItem('velarion_tunnel_url', cleanTunnel);
-          document.cookie = `velarion_tunnel_url=${encodeURIComponent(cleanTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
           fetch('/api/bridge/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tunnelUrl: cleanTunnel }),
           }).catch(() => {});
-        } else {
-          const existing = localStorage.getItem('velarion_tunnel_url');
-          if (existing && (isDeadTunnelUrl(existing) || existing.includes('trycloudflare.com'))) {
-            clearClientTunnelCache();
-          }
         }
       } catch {}
     }
-  }, []);
+  }, [isOwner]);
 
   // Synchronize Live Broker State & AI Quant Intelligence (non-overlapping with transient blip hysteresis)
   const syncLiveState = useCallback(async (): Promise<boolean> => {
     if (isSyncInFlightRef.current) return true;
     isSyncInFlightRef.current = true;
     try {
-      let storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
-      const hasExplicitTunnelParam =
-        typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('tunnel');
-      if (
-        isDeadTunnelUrl(storedTunnel) ||
-        (storedTunnel && storedTunnel.includes('trycloudflare.com') && !hasExplicitTunnelParam)
-      ) {
-        clearClientTunnelCache();
-        storedTunnel = null;
-      }
-
-      // If no tunnel URL is in local storage, automatically discover it from live VPS heartbeat
-      if (!storedTunnel) {
-        try {
-          const hbRes = await fetch('/api/bridge/heartbeat', { cache: 'no-store' });
-          if (hbRes.ok) {
-            const hb = await hbRes.json();
-            if (hb?.is_online && hb?.heartbeat?.tunnel_url && !isDeadTunnelUrl(hb.heartbeat.tunnel_url)) {
-              storedTunnel = hb.heartbeat.tunnel_url.trim().replace(/\/$/, '');
-              if (typeof window !== 'undefined') {
-                localStorage.setItem('velarion_tunnel_url', storedTunnel);
-              }
-              if (typeof document !== 'undefined') {
-                document.cookie = `velarion_tunnel_url=${encodeURIComponent(storedTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
-              }
-            }
-          }
-        } catch {}
-      }
-
-      const headers: Record<string, string> = {};
-      if (storedTunnel) {
-        headers['x-velarion-tunnel-url'] = storedTunnel;
-        if (typeof document !== 'undefined') {
-          document.cookie = `velarion_tunnel_url=${encodeURIComponent(storedTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
-        }
-      }
-      const res = await fetch('/api/trades/live', { cache: 'no-store', headers });
+      const res = await fetch('/api/trades/live', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         const connected = Boolean(
@@ -344,15 +288,12 @@ export default function TradingViewTerminal({
           if (!hasLoadedLiveSnapshotRef.current || consecutiveFailuresRef.current >= 5) {
             setIsBridgeConnected(false);
           }
-          if (storedTunnel && storedTunnel !== 'https://api.velarion.co.ke' && !hasExplicitTunnelParam) {
-            clearClientTunnelCache();
-          }
         }
 
         if (data.accountNumber) {
           setLiveAccountNumber(data.accountNumber);
         } else {
-          setLiveAccountNumber(defaultAdmin);
+          setLiveAccountNumber(accountId || 'UNLINKED');
         }
         if (connected || !hasLoadedLiveSnapshotRef.current) {
           if (data.broker) {
@@ -539,7 +480,7 @@ export default function TradingViewTerminal({
       } else {
         // Fallback check against /api/live/status so the gateway badge reflects real engine reachability.
         // Connection state only; account figures stay scoped to /api/trades/live.
-        const statusFallback = await fetch('/api/live/status', { cache: 'no-store', headers }).catch(() => null);
+        const statusFallback = await fetch('/api/live/status', { cache: 'no-store' }).catch(() => null);
         if (statusFallback && statusFallback.ok) {
           const st = await statusFallback.json().catch(() => null);
           if (st && (st.is_connected || st.mt5_connected || st.status === 'CONNECTED')) {
@@ -564,7 +505,7 @@ export default function TradingViewTerminal({
     } finally {
       isSyncInFlightRef.current = false;
     }
-  }, [defaultAdmin]);
+  }, [accountId]);
 
   useEffect(() => {
     let active = true;

@@ -1,13 +1,20 @@
 import { NextResponse } from 'next/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
+import { verifyMemberOrAdminAuth } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: Request) {
+  if (!(await verifyMemberOrAdminAuth(req))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const url = new URL(req.url);
-  const date = url.searchParams.get('date') || '';
-  const format = url.searchParams.get('format') || 'json';
+  const rawDate = (url.searchParams.get('date') || '').trim();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+  const rawFormat = (url.searchParams.get('format') || 'json').toLowerCase();
+  const format = rawFormat === 'csv' ? 'csv' : 'json';
 
   const apiBase = getTradingApiBase(req);
 
@@ -25,11 +32,11 @@ export async function GET(req: Request) {
       report_date: date || new Date().toISOString().split('T')[0],
       generated_at: new Date().toISOString(),
       account_info: {
-        login: 1200084818,
-        server: 'JustMarkets-Live3',
+        login: null,
+        server: 'JustMarkets-MT5',
         currency: 'USD',
-        starting_equity: 50.0,
-        ending_equity: 50.0,
+        starting_equity: 0,
+        ending_equity: 0,
       },
       summary: {
         total_trades: 0,
@@ -87,11 +94,11 @@ export async function GET(req: Request) {
     report_date: date || new Date().toISOString().split('T')[0],
     generated_at: new Date().toISOString(),
     account_info: {
-      login: 1200084818,
-      server: 'JustMarkets-Live3',
+      login: null,
+      server: 'JustMarkets-MT5',
       currency: 'USD',
-      starting_equity: 50.0,
-      ending_equity: 50.0,
+      starting_equity: 0,
+      ending_equity: 0,
     },
     summary: {
       total_trades: 0,

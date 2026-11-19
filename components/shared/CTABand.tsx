@@ -1,7 +1,25 @@
 import React from 'react';
 import Link from 'next/link';
 
-export default function CTABand() {
+export interface CTABandProps {
+  eyebrow?: string;
+  title?: React.ReactNode;
+  description?: string;
+  primaryLabel?: string;
+  primaryHref?: string;
+  secondaryLabel?: string;
+  secondaryHref?: string;
+}
+
+export default function CTABand({
+  eyebrow = 'START WITH UNDERSTANDING',
+  title = 'Your Trading Journey Starts With Knowledge.',
+  description = 'Learn the fundamentals, understand market behaviour and build your trading knowledge with Velarion.',
+  primaryLabel = 'Start Learning Free',
+  primaryHref = '/academy',
+  secondaryLabel = 'Explore Strategies',
+  secondaryHref = '/strategies',
+}: CTABandProps) {
   return (
     <section className="rd-cta-band" aria-labelledby="cta-band-title">
       <div className="rd-container">
@@ -9,19 +27,19 @@ export default function CTABand() {
           <div className="rd-cta-copy">
             <div className="rd-eyebrow">
               <span className="rd-eyebrow-rule" aria-hidden="true" />
-              <span>START WITH UNDERSTANDING</span>
+              <span>{eyebrow}</span>
             </div>
             <h2 id="cta-band-title" className="rd-cta-title">
-              Your Trading Journey Starts With Knowledge.
+              {title}
             </h2>
             <p className="rd-cta-desc">
-              Learn the fundamentals, understand market behaviour and build your trading knowledge with Velarion.
+              {description}
             </p>
           </div>
 
           <div className="rd-cta-actions">
-            <Link href="/academy" className="rd-btn-vermilion">
-              <span>Start Learning Free</span>
+            <Link href={primaryHref} className="rd-btn-vermilion">
+              <span>{primaryLabel}</span>
               <svg
                 width="13"
                 height="13"
@@ -37,9 +55,11 @@ export default function CTABand() {
                 <polyline points="12 5 19 12 12 19" />
               </svg>
             </Link>
-            <Link href="/academy" className="rd-btn-outline-dark">
-              <span>Explore the Academy</span>
-            </Link>
+            {secondaryLabel && secondaryHref && (
+              <Link href={secondaryHref} className="rd-btn-outline-dark">
+                <span>{secondaryLabel}</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>

@@ -47,7 +47,7 @@ A comprehensive architectural, technical, security, and trading engine audit was
 ### SEC-03: Hardcoded Fallback Master Secret
 - **Severity:** P1 (High)
 - **Status:** IDENTIFIED & FLAGGED
-- **Finding:** References to fallback secret `'0c6b7ba4ab5c2802c2dc21969a891f78de09fed04b6d5af7'` existed across several page components.
+- **Finding:** References to fallback secret `'<REDACTED_48_HEX_ROTATE_REQUIRED>'` existed across several page components.
 - **Remediation:** Marked for immediate migration to mandatory environment variable enforcement (`ADMIN_MASTER_SECRET`) with zero fallback defaults allowed in production.
 
 ---

@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
+import { verifyMemberOrAdminAuth } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: Request) {
+  if (!(await verifyMemberOrAdminAuth(req))) {
+    return NextResponse.json({ error: 'Unauthorized', is_connected: false, mt5_connected: false }, { status: 401 });
+  }
   const apiBase = getTradingApiBase(req);
 
   if (!apiBase) {
@@ -14,8 +18,7 @@ export async function GET(req: Request) {
       mt5_connected: false,
       is_connected: false,
       status: 'DISCONNECTED',
-      message: 'Trading gateway unavailable: no active tunnel or gateway URL configured',
-      apiBase: null,
+      message: 'Trading gateway unavailable',
     });
   }
 
@@ -44,17 +47,12 @@ export async function GET(req: Request) {
       });
     }
 
-    let fallbackError: string | null = null;
-    let fallbackStatus: number | null = null;
-    let fallbackBody: string | null = null;
-
     try {
       const fallbackRes = await fetch(`${apiBase}/api/status`, {
         cache: 'no-store',
         headers: getTradingApiHeaders(),
         signal: AbortSignal.timeout(4000),
       });
-      fallbackStatus = fallbackRes.status;
 
       if (fallbackRes.ok) {
         const fbData = await fallbackRes.json();
@@ -68,13 +66,10 @@ export async function GET(req: Request) {
           symbol: fbData.symbol || 'XAUUSD.m',
           account: fbData.account || {},
           algo_trading_allowed: Boolean(fbData.mt5_algo_trading_allowed),
-          apiBase,
         });
-      } else {
-        fallbackBody = await fallbackRes.text().catch(() => '');
       }
-    } catch (fbErr: any) {
-      fallbackError = fbErr?.message || String(fbErr);
+    } catch {
+      // Fallback probe unavailable
     }
 
     return NextResponse.json({
@@ -83,18 +78,16 @@ export async function GET(req: Request) {
       mt5_connected: false,
       is_connected: false,
       status: 'DISCONNECTED',
-      message: `apiBase: ${apiBase} | liveStatus: ${res.status} | fbStatus: ${fallbackStatus} | fbErr: ${fallbackError} | fbBody: ${fallbackBody?.slice(0, 100)}`,
-      apiBase,
+      message: 'Trading gateway unreachable',
     });
-  } catch (err: any) {
+  } catch {
     return NextResponse.json({
       running: false,
       trading_mode: 'LIVE',
       mt5_connected: false,
       is_connected: false,
       status: 'DISCONNECTED',
-      message: `TopLevelErr: ${err?.message || String(err)} | apiBase: ${apiBase}`,
-      apiBase,
+      message: 'Trading gateway offline',
     });
   }
 }

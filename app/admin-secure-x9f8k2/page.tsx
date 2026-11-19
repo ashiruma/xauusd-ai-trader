@@ -1,9 +1,11 @@
 import React from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import AdminAccessControls from '@/components/admin/AdminAccessControls';
 import WebsiteAnalyticsDashboard from '@/components/admin/WebsiteAnalyticsDashboard';
 import AdminBrokerReview from '@/components/AdminBrokerReview';
+import { verifyAdminSession } from '@/lib/admin';
 
 export const metadata: Metadata = {
   title: 'Secret Partner & Telemetry Portal | Velarion Admin',
@@ -21,6 +23,9 @@ export default async function SecretAdminPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
+  if (!(await verifyAdminSession())) {
+    notFound();
+  }
   const params = await searchParams;
   const activeTab = params.tab || 'analytics';
 

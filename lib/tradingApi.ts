@@ -20,25 +20,6 @@ function isUsableTunnelUrl(candidate?: string | null): boolean {
   return ALLOWED_GATEWAY_REGEX.test(trimmed);
 }
 
-function readCookieFromHeader(cookieHeader: string | null, name: string): string | null {
-  if (!cookieHeader) return null;
-  const parts = cookieHeader.split(';');
-  for (const part of parts) {
-    const eqIdx = part.indexOf('=');
-    if (eqIdx === -1) continue;
-    const key = part.slice(0, eqIdx).trim();
-    if (key === name) {
-      const rawVal = part.slice(eqIdx + 1).trim();
-      try {
-        return decodeURIComponent(rawVal);
-      } catch {
-        return rawVal;
-      }
-    }
-  }
-  return null;
-}
-
 export function updateActiveTunnelUrl(newUrl: string) {
   if (isUsableTunnelUrl(newUrl)) {
     globalThis.__velarion_active_tunnel_url = newUrl.trim().replace(/\/$/, '');
@@ -64,56 +45,22 @@ export function getTradingApiBase(req?: Request | { headers?: any; cookies?: any
     }
   }
 
-  // 3. Check incoming request header and cookie if passed
-  if (req) {
-    let headerUrl: string | null = null;
-    let cookieUrl: string | null = null;
-    try {
-      const anyReq = req as any;
-      if (typeof anyReq.headers?.get === 'function') {
-        headerUrl = anyReq.headers.get('x-velarion-tunnel-url');
-        cookieUrl = readCookieFromHeader(anyReq.headers.get('cookie'), 'velarion_tunnel_url');
-      } else if (anyReq.headers && typeof anyReq.headers === 'object') {
-        headerUrl = anyReq.headers['x-velarion-tunnel-url'] || null;
-        cookieUrl = readCookieFromHeader(anyReq.headers['cookie'] || null, 'velarion_tunnel_url');
-      }
-      if (!cookieUrl && typeof anyReq.cookies?.get === 'function') {
-        cookieUrl = anyReq.cookies.get('velarion_tunnel_url')?.value || null;
-      }
-    } catch {
-      // Ignore header/cookie access error
-    }
+  // Ignore untrusted request headers or cookies as outbound fetch destinations
+  // so callers can never redirect server-side internal API credentials.
+  void req;
 
-    if (headerUrl && isUsableTunnelUrl(headerUrl)) {
-      const cleaned = headerUrl.trim().replace(/\/$/, '');
-      if (!isVercelProd || !cleaned.includes('trycloudflare.com')) {
-        globalThis.__velarion_active_tunnel_url = cleaned;
-        return cleaned;
-      }
-    }
-
-    if (cookieUrl && isUsableTunnelUrl(cookieUrl)) {
-      const cleaned = cookieUrl.trim().replace(/\/$/, '');
-      if (!isVercelProd || !cleaned.includes('trycloudflare.com')) {
-        globalThis.__velarion_active_tunnel_url = cleaned;
-        return cleaned;
-      }
-    }
-  }
-
-  // 4. In local development without tunnel header or configured remote gateway, use localhost
+  // 3. In local development without a configured remote gateway, use loopback
   if (
     process.env.VERCEL !== '1' &&
     process.env.NODE_ENV !== 'production' &&
     !process.env.ACTIVE_TUNNEL_URL &&
-    !process.env.TRADING_API_URL &&
-    !process.env.NEXT_PUBLIC_TRADING_API_URL
+    !process.env.TRADING_API_URL
   ) {
     return 'http://127.0.0.1:8000';
   }
 
-  // 5. Check explicitly configured stable hostname in environment or default to dedicated gateway
-  const configuredUrl = process.env.TRADING_API_URL || process.env.ACTIVE_TUNNEL_URL || process.env.NEXT_PUBLIC_TRADING_API_URL || 'https://api.velarion.co.ke';
+  // 4. Check explicitly configured stable hostname in environment or default to dedicated gateway
+  const configuredUrl = process.env.TRADING_API_URL || process.env.ACTIVE_TUNNEL_URL || 'https://api.velarion.co.ke';
   if (configuredUrl && isUsableTunnelUrl(configuredUrl)) {
     const cleaned = configuredUrl.trim().replace(/\/$/, '');
     // In production on Vercel, never let a stale temporary quick-tunnel break the dedicated gateway

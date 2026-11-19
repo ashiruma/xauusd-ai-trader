@@ -44,7 +44,7 @@ type SignalSnapshot = {
 
 type LoadState = 'loading' | 'connected' | 'offline';
 
-const API_BASE = (process.env.NEXT_PUBLIC_TRADING_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+// Browser requests always route through same-origin Next.js BFF routes (/api/positions, /api/signals/latest).
 
 function strategyLabel(strategyId?: string | null) {
   if (!strategyId) return 'Strategy not reported';
@@ -116,7 +116,7 @@ export default function TerminalPositions() {
 
         let nextSnapshot: SignalSnapshot | null = null;
         try {
-          const signalResponse = await fetch(`${API_BASE}/api/signals/latest`, { cache: 'no-store' });
+          const signalResponse = await fetch('/api/signals/latest', { cache: 'no-store' });
           if (signalResponse.ok) nextSnapshot = await signalResponse.json();
         } catch {
           // Open positions remain useful even when signal context is temporarily unavailable.

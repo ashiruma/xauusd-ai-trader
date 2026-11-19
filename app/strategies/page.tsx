@@ -194,8 +194,16 @@ export default function StrategiesPage() {
         </div>
       </section>
 
-      {/* CTA Band */}
-      <CTABand />
+      {/* CTA Band: Context-Aware For Strategies */}
+      <CTABand
+        eyebrow="APPLY SYSTEMATIC MODELS"
+        title="Bridge Strategy Concepts With Real-Time Execution."
+        description="Study the four documented quantitative models in our curriculum or test live price action in the terminal."
+        primaryLabel="Explore Forex Academy"
+        primaryHref="/academy"
+        secondaryLabel="Open Live Terminal"
+        secondaryHref="/terminal"
+      />
     </div>
   );
 }

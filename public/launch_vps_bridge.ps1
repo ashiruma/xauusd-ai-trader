@@ -142,7 +142,11 @@ if ($env:VELARION_SKIP_CODE_SYNC -notin @("1", "true", "TRUE")) {
     try {
         Write-Host " -> Checking platform engine bundle..." -ForegroundColor Cyan
         $zipPath = Join-Path $root "vps_update_dl.zip"
-        Invoke-WebRequest -Uri "https://www.velarion.co.ke/vps_update.zip" -OutFile $zipPath -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        if (-not $apiKey) {
+            throw "VELARION_INTERNAL_API_KEY not configured for authenticated update fetch"
+        }
+        $dlHeaders = @{ "x-velarion-key" = $apiKey }
+        Invoke-WebRequest -Uri "https://www.velarion.co.ke/api/admin/vps-update" -Headers $dlHeaders -OutFile $zipPath -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zipArch = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
         $remoteHasOct19 = $false

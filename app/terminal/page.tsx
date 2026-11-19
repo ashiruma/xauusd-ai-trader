@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
 import { resolveMt5AccountDisplay } from '@/lib/account-utils';
 import TradingViewTerminal from '@/components/terminal/TradingViewTerminal';
-import { isStaffAdmin } from '@/lib/admin';
+import { getConfiguredAdminAccountId, hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,28 +50,27 @@ export default async function TerminalPage() {
   }
 
   // 2. Check Admin Master Token or Legacy Session
-  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const legacyToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const legacySession = legacyToken ? await verifySession(legacyToken) : null;
 
   const isOwner = Boolean(
-    (adminSecret && adminToken === adminSecret) ||
+    hasAdminMasterCookie(adminToken) ||
       legacySession?.role === 'admin' ||
       isAdmin
   );
 
-  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
-  const rawCookieAcc = cookieStore.get('velarion_mt5_account')?.value;
+  const isAuthenticated = Boolean(isOwner || supabaseUser || legacySession);
+  const adminDefault = isOwner ? getConfiguredAdminAccountId() : null;
+  const rawCookieAcc = isAuthenticated ? cookieStore.get('velarion_mt5_account')?.value : null;
   const resolved = resolveMt5AccountDisplay({
     mt5Account: mt5AccountFromProfile || legacySession?.mt5Account || rawCookieAcc,
     accountId: legacySession?.accountId,
     isAdmin: isOwner,
+    adminDefault,
   });
 
-  const isAuthenticated = Boolean(isOwner || supabaseUser || legacySession);
-
-  const accountId = resolved.accountNumber || adminDefault;
+  const accountId = resolved.accountNumber || 'UNLINKED';
 
   return (
     <div style={{ backgroundColor: 'var(--rd-bg, #FDFBF6)', color: 'var(--rd-text, #141A16)', minHeight: '100vh' }}>

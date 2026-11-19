@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { queryKnowledgeBase } from '@/lib/assistant-knowledge';
 import { createClient } from '@/lib/supabase/server';
 import { dispatchHumanSupport } from '@/lib/support-dispatch';
+import { checkRateLimit, consumeDailyBudget, getClientIp } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -33,6 +34,19 @@ function isHumanSupportRequest(text: string): boolean {
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rate = checkRateLimit(`assistant:chat:${ip}`, 20, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'RATE_LIMITED',
+          message: 'Too many assistant requests. Please wait a moment before sending another question.',
+        },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json().catch(() => ({}));
     const userMessage = String(body.message || '').trim();
     const history = Array.isArray(body.history) ? body.history : [];
@@ -43,6 +57,17 @@ export async function POST(request: Request) {
           success: false,
           error: 'EMPTY_MESSAGE',
           message: 'Please provide a question or topic for the AI assistant.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (userMessage.length > 1000) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'MESSAGE_TOO_LONG',
+          message: 'Question exceeds maximum length of 1000 characters.',
         },
         { status: 400 }
       );
@@ -80,8 +105,24 @@ export async function POST(request: Request) {
       }
     }
 
-    // 2. Human Support Escalation
+    // 2. Human Support Escalation (rate-limited per IP to protect email/webhook quotas)
     if (isHumanSupportRequest(lowerMessage)) {
+      const escalationRate = checkRateLimit(`assistant:escalate:${ip}`, 3, 15 * 60_000);
+      if (!escalationRate.allowed) {
+        return NextResponse.json({
+          success: true,
+          reply: 'A support escalation was recently logged from this session. Please allow our team time to review your active ticket before opening another.',
+          suggestions: [
+            'How do I link my MT5 account?',
+            'How does the Forex School work?',
+          ],
+          category: 'Human Support Escalation',
+          referenceLinks: [
+            { label: 'Accounts Desk', href: '/accounts' },
+            { label: 'Forex School', href: '/academy' },
+          ],
+        });
+      }
       let userId: string | null = null;
       let userEmail: string | null = null;
       let accountId: string | null = null;
@@ -147,9 +188,10 @@ export async function POST(request: Request) {
       });
     }
 
-    // 3. Optional Gemini LLM Provider if GEMINI_API_KEY is configured
+    // 3. Optional Gemini LLM Provider if GEMINI_API_KEY is configured and daily cap allows
     const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
-    if (geminiApiKey) {
+    const dailyLlmCap = Number(process.env.GEMINI_CHAT_DAILY_MAX_CALLS || 250);
+    if (geminiApiKey && consumeDailyBudget('gemini:assistant-chat', dailyLlmCap).allowed) {
       try {
         const systemPrompt = `You are the Velarion AI Assistant, a quantitative trading educator and system guide for the Velarion platform. Velarion is an algorithmic technology and education software platform, NOT a broker and NOT a market; all financial transactions and custody take place with broker partner JustMarkets.
 Platform Guidelines you MUST obey:
@@ -160,18 +202,21 @@ Platform Guidelines you MUST obey:
 5. If the user asks for human support, inform them that a ticket has been created and administrators are alerted via email.
 6. Keep answers structured, professional, concise, and helpful.`;
 
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`;
+        const geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
 
         const contents = [];
         for (const item of history.slice(-4)) {
+          if (!item || typeof item !== 'object' || typeof item.content !== 'string') continue;
+          const sanitizedText = item.content.trim().slice(0, 500);
+          if (!sanitizedText) continue;
           contents.push({
             role: item.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: item.content }],
+            parts: [{ text: sanitizedText }],
           });
         }
         contents.push({
           role: 'user',
-          parts: [{ text: `${systemPrompt}\n\nUser Question: ${userMessage}` }],
+          parts: [{ text: userMessage }],
         });
 
         const controller = new AbortController();
@@ -179,8 +224,12 @@ Platform Guidelines you MUST obey:
 
         const geminiRes = await fetch(geminiUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': geminiApiKey,
+          },
           body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
             contents,
             generationConfig: {
               temperature: 0.2,
@@ -229,13 +278,12 @@ Platform Guidelines you MUST obey:
       category: result.category,
       referenceLinks: result.referenceLinks,
     });
-  } catch (error: unknown) {
-    const errorMsg = error instanceof Error ? error.message : 'Internal server error';
+  } catch {
     return NextResponse.json(
       {
         success: false,
         error: 'SERVER_ERROR',
-        message: errorMsg,
+        message: 'Assistant service is temporarily unavailable.',
       },
       { status: 500 }
     );

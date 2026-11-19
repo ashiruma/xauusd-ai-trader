@@ -18,7 +18,7 @@ import { getQuizForLesson, getCheatSheetData } from '@/lib/quizData';
 import { RELEASE_POLICY } from '@/lib/release-policy';
 import { createClient } from '@/lib/supabase/server';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
-import { isStaffAdmin } from '@/lib/admin';
+import { hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
 import { parseCourseProgress } from '@/lib/courseProgress';
 import PageHero from '@/components/shared/PageHero';
 import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
@@ -89,13 +89,12 @@ export default async function LessonPage({ params }: LessonPageProps) {
     // fallback
   }
 
-  // 2. Check legacy session / admin secret
+  // 2. Check legacy signed session / admin secret
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
-  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const isOwner = Boolean(
-    (adminSecret && adminToken === adminSecret) ||
+    hasAdminMasterCookie(adminToken) ||
     session?.role === 'admin' ||
     isAdmin
   );
@@ -103,11 +102,9 @@ export default async function LessonPage({ params }: LessonPageProps) {
   const isAuthenticated = Boolean(
     supabaseUser ||
     session ||
-    isOwner ||
-    cookieStore.get('velarion_session')?.value ||
-    cookieStore.get('sb-access-token')?.value
+    isOwner
   );
-  const isLinked = Boolean(isOwner || profileMt5Id || cookieStore.get('velarion_mt5_account')?.value);
+  const isLinked = Boolean(isOwner || profileMt5Id);
 
   // Read initial completed lessons from cookie
   const completedCookie = cookieStore.get('velarion_completed_lessons')?.value || null;

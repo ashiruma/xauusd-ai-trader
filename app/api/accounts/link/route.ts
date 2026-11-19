@@ -17,8 +17,11 @@ export async function POST(req: Request) {
 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required to link an MT5 account.' }, { status: 401 });
+    }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { accountId, server, environment, masterPassword } = body;
 
     // Reject master password if submitted
@@ -35,18 +38,16 @@ export async function POST(req: Request) {
 
     const cleanAccountId = String(accountId).trim();
 
-    // Update user profile in Supabase if authenticated
+    // Update user profile in Supabase for verified user
     const isLive = environment === 'LIVE';
-    if (user) {
-      await supabase
-        .from('profiles')
-        .update({
-          mt5_account_id: cleanAccountId,
-          status: 'approved',
-          is_funded: isLive,
-        })
-        .eq('id', user.id);
-    }
+    await supabase
+      .from('profiles')
+      .update({
+        mt5_account_id: cleanAccountId,
+        status: 'approved',
+        is_funded: isLive,
+      })
+      .eq('id', user.id);
 
     // Auto-enroll account in autonomous engine fleet roster
     try {
@@ -83,21 +84,26 @@ export async function POST(req: Request) {
       isGraduated: isLive,
     });
 
-    // Persist cookies for fast client-side synchronization
+    // Persist cookies for server-side synchronization
+    const secureCookie = process.env.NODE_ENV === 'production';
     response.cookies.set('velarion_mt5_account', cleanAccountId, {
       path: '/',
       maxAge: 60 * 60 * 24 * 30, // 30 days
       sameSite: 'lax',
+      httpOnly: true,
+      secure: secureCookie,
     });
 
     response.cookies.set('velarion_account_env', isLive ? 'LIVE' : 'DEMO', {
       path: '/',
       maxAge: 60 * 60 * 24 * 30,
       sameSite: 'lax',
+      httpOnly: true,
+      secure: secureCookie,
     });
 
     return response;
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err?.message || 'Failed to link account' }, { status: 500 });
+  } catch {
+    return NextResponse.json({ success: false, error: 'Failed to link account' }, { status: 500 });
   }
 }

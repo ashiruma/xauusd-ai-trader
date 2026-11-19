@@ -93,7 +93,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                   <div style={{ padding: '10px 14px', background: 'var(--bg-surface-1)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Account</div>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-gold)', marginTop: '2px' }} className="mono-nums">
-                      {accountId ? `#${accountId}` : '#1200084818'}
+                      {accountId ? `#${accountId}` : 'UNLINKED'}
                     </div>
                   </div>
 

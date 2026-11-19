@@ -1,7 +1,9 @@
 import React from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import WebsiteAnalyticsDashboard from '@/components/admin/WebsiteAnalyticsDashboard';
+import { verifyAdminSession } from '@/lib/admin';
 
 export const metadata: Metadata = {
   title: 'Dedicated Website Analytics & GEO | Velarion Admin',
@@ -14,7 +16,10 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export default function DedicatedAnalyticsPage() {
+export default async function DedicatedAnalyticsPage() {
+  if (!(await verifyAdminSession())) {
+    notFound();
+  }
   return (
     <div style={{ maxWidth: '1280px', margin: '30px auto 80px', padding: '0 24px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>

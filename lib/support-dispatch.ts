@@ -1,4 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
+import { getAdminEmails } from '@/lib/admin';
+import { consumeDailyBudget } from '@/lib/server/rate-limit';
 
 export interface SupportTicketInput {
   userId?: string | null;
@@ -30,11 +32,8 @@ export async function dispatchHumanSupport(input: SupportTicketInput): Promise<S
   const ticketId = `TICK-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
   const timestamp = new Date().toISOString();
 
-  const adminEmailsRaw = process.env.ADMIN_EMAILS || 'ashirumaabala@gmail.com,rafnesttonny@gmail.com';
-  const adminEmails = adminEmailsRaw
-    .split(',')
-    .map((e) => e.trim())
-    .filter(Boolean);
+  // Admin escalation recipients resolved strictly from process.env.ADMIN_EMAILS via getAdminEmails()
+  const adminEmails = getAdminEmails();
 
   let dbSaved = false;
 
@@ -57,11 +56,12 @@ export async function dispatchHumanSupport(input: SupportTicketInput): Promise<S
     // Graceful fallback if table is not yet migrated
   }
 
-  // 2. Dispatch email notifications to admins via Resend if configured
+  // 2. Dispatch email notifications to admins via Resend if configured and within daily cap
   let emailDispatched = false;
   const resendApiKey = process.env.RESEND_API_KEY;
+  const dailyEmailMax = Number(process.env.SUPPORT_EMAIL_DAILY_CAP || 50);
 
-  if (resendApiKey && adminEmails.length > 0) {
+  if (resendApiKey && adminEmails.length > 0 && consumeDailyBudget('resend:support-escalation', dailyEmailMax).allowed) {
     try {
       const emailText = [
         'VELARION PLATFORM NOTIFICATION: HUMAN SUPPORT ESCALATION',

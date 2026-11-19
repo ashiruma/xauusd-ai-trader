@@ -9,7 +9,7 @@ import MemberNav from '@/components/MemberNav';
 import TradingViewTerminal from '@/components/terminal/TradingViewTerminal';
 import TerminalAccountStatus from '@/components/TerminalAccountStatus';
 import Link from 'next/link';
-import { isStaffAdmin } from '@/lib/admin';
+import { getConfiguredAdminAccountId, hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
 
 export const metadata: Metadata = {
   title: 'Member Overview | Velarion Trading Desk',
@@ -48,10 +48,9 @@ export default async function OverviewPage() {
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
-  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const isOwner = Boolean(
-    (adminSecret && adminToken === adminSecret) ||
+    hasAdminMasterCookie(adminToken) ||
     session?.role === 'admin' ||
     isAdmin
   );
@@ -61,12 +60,14 @@ export default async function OverviewPage() {
     redirect('/login?redirect=/overview');
   }
 
+  const adminDefault = isOwner ? getConfiguredAdminAccountId() : null;
   const resolved = resolveMt5AccountDisplay({
     mt5Account: profileMt5Id || session?.mt5Account,
     accountId: session?.accountId,
     isAdmin: isOwner,
+    adminDefault,
   });
-  const accountId = resolved.accountNumber || (isOwner ? (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818') : 'UNLINKED');
+  const accountId = resolved.accountNumber || 'UNLINKED';
   // Authoritative server-side progress directly from session cookie
   const completedCookie = cookieStore.get('velarion_completed_lessons')?.value;
   let completedLessons: number[] = [];

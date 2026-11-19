@@ -487,7 +487,7 @@ export default function AdminAccessControls() {
           </div>
 
           <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '16px' }}>
-            <strong>How it works:</strong> Anyone visiting `/terminal` must have a verified JustMarkets account (`#1200084818` or client account under partner code `tohstb0d83`) with at least \$10 deposit on Cent/Standard. Unauthorized users are auto-redirected to `/onboarding`.
+            <strong>How it works:</strong> Anyone visiting `/terminal` must have a verified JustMarkets account (configured owner account or client account under partner code `tohstb0d83`) with at least \$10 deposit on Cent/Standard. Unauthorized users are auto-redirected to `/onboarding`.
           </p>
 
           <div style={{ background: 'var(--bg-surface-2)', padding: '16px', borderRadius: '6px', border: '1px solid var(--border-default)', marginBottom: '16px' }}>
@@ -552,7 +552,7 @@ export default function AdminAccessControls() {
           <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
             <strong>Active Rules:</strong>
             <ul style={{ margin: '6px 0 0 16px', padding: 0, lineHeight: 1.6 }}>
-              <li>Owner Account #1200084818 has permanent master bypass.</li>
+              <li>Configured owner account retains administrative override access.</li>
               <li>Deposit requirement enforced: \$10 Cent/Standard, \$200 Pro/Raw.</li>
               <li>Broker Server: JustMarkets-Live or JustMarkets-Demo3.</li>
             </ul>

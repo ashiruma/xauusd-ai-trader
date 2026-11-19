@@ -137,6 +137,18 @@ $caddyfileContent = @"
 }
 
 api.velarion.co.ke {
+    @blocked_paths {
+        path /.env* /.git* *.db *.db-* *.sqlite* *.log *.bak *.bak_* *.zip *.pem *.key
+    }
+    respond @blocked_paths 404
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
     reverse_proxy 127.0.0.1:8000 {
         header_up Host {host}
         header_up X-Real-IP {remote_host}

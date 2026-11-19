@@ -46,10 +46,10 @@ export default async function AccountsPage() {
   // 2. Check Legacy / Admin Session
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
-  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
+  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
   const isOwner = Boolean(
-    (adminSecret && adminToken === adminSecret) ||
+    hasAdminMasterCookie(adminToken) ||
     session?.role === 'admin' ||
     isAdmin
   );
@@ -61,12 +61,13 @@ export default async function AccountsPage() {
   const envCookie = cookieStore.get('velarion_account_env')?.value;
   const activeEnvironment = envCookie ? (envCookie === 'LIVE' ? 'LIVE' : 'DEMO') : (isFunded ? 'LIVE' : 'DEMO');
 
-  const adminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
+  const adminAccount = isOwner ? getConfiguredAdminAccountId() : null;
   const rawAccountId =
     profileMt5Id ||
     session?.mt5Account ||
     session?.accountId ||
-    (isOwner ? adminAccount : '');
+    adminAccount ||
+    '';
   const accountId = rawAccountId;
 
   const isLinked = Boolean(profileMt5Id || (session?.accountLinked && accountId));

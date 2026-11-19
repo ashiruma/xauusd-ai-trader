@@ -935,8 +935,16 @@ export default function AcademyPage() {
         </div>
       </section>
 
-      {/* CTA Band */}
-      <CTABand />
+      {/* CTA Band: Context-Aware For Academy Learners */}
+      <CTABand
+        eyebrow="READY TO BEGIN STUDYING"
+        title="Start Lesson 01: Foundations & Market Mechanics."
+        description="Jump straight into your first structured lesson. Forty progressive lessons, interactive quizzes, and zero broker deposit required."
+        primaryLabel="Begin Lesson 01"
+        primaryHref="/academy/lesson-1"
+        secondaryLabel="View Full Syllabus"
+        secondaryHref="/academy/syllabus"
+      />
     </div>
   );
 }

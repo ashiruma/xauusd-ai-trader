@@ -1,30 +1,55 @@
-import crypto from 'crypto';
+import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import {
+  getAdminEmails,
+  getConfiguredAdminAccountId,
+  hasAdminMasterCookie,
+  isStaffAdmin,
+  safeTokenCompare,
+} from '@/lib/server/admin-helpers';
+
+export {
+  getAdminEmails,
+  getConfiguredAdminAccountId,
+  hasAdminMasterCookie,
+  isStaffAdmin,
+  safeTokenCompare,
+};
+
+async function isSupabaseSessionAdmin(): Promise<boolean> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+
+    if (isStaffAdmin(user.email)) return true;
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('is_admin')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    return Boolean(profile?.is_admin);
+  } catch {
+    return false;
+  }
+}
 
 /**
- * Admin emails loaded from environment configuration.
- * Avoids hardcoding personal contact information in application source code.
+ * Server-component and Server-Action admin check via Next.js cookies + Supabase user.
  */
-export function getAdminEmails(): string[] {
-  const envAdmins = process.env.ADMIN_EMAILS || '';
-  return envAdmins
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-export function isStaffAdmin(email?: string | null): boolean {
-  if (!email) return false;
-  const clean = email.trim().toLowerCase();
-  const configured = getAdminEmails();
-  return configured.includes(clean);
-}
-
-function safeTokenCompare(provided: string, expected?: string): boolean {
-  if (!expected || !provided) return false;
-  const pBuf = crypto.createHash('sha256').update(provided).digest();
-  const eBuf = crypto.createHash('sha256').update(expected).digest();
-  return crypto.timingSafeEqual(pBuf, eBuf);
+export async function verifyAdminSession(): Promise<boolean> {
+  try {
+    const cookieStore = await cookies();
+    const adminToken = cookieStore.get('velarion_admin_token')?.value;
+    if (hasAdminMasterCookie(adminToken)) return true;
+  } catch {
+    // Ignore outside request cookie context
+  }
+  return isSupabaseSessionAdmin();
 }
 
 /**
@@ -46,27 +71,34 @@ export async function verifyAdminOrInternalAuth(req: Request): Promise<boolean> 
 
   // 2. Check admin token in cookies
   const cookieHeader = req.headers.get('cookie') || '';
-  const match = cookieHeader.match(/velarion_admin_token=([^;]+)/);
+  const match = cookieHeader.match(/(?:^|;\s*)velarion_admin_token=([^;]+)/);
   if (match && masterSecret) {
-    const adminToken = decodeURIComponent(match[1].trim());
-    if (safeTokenCompare(adminToken, masterSecret)) return true;
+    try {
+      const adminToken = decodeURIComponent(match[1].trim());
+      if (safeTokenCompare(adminToken, masterSecret)) return true;
+    } catch {
+      // Ignore malformed cookie percent-encoding
+    }
   }
 
   // 3. Check Supabase authenticated admin
+  return isSupabaseSessionAdmin();
+}
+
+/**
+ * Verifies an authenticated member (Supabase user) OR an internal/admin caller.
+ * Rejects anonymous callers and ignores forged client cookies.
+ */
+export async function verifyMemberOrAdminAuth(req: Request): Promise<boolean> {
+  if (await verifyAdminOrInternalAuth(req)) {
+    return true;
+  }
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return false;
-
-    if (isStaffAdmin(user.email)) return true;
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('is_admin')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    return Boolean(profile?.is_admin);
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    return Boolean(user);
   } catch {
     return false;
   }

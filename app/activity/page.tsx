@@ -24,10 +24,10 @@ export default async function ActivityPage() {
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
-  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
+  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
   const isOwner = Boolean(
-    (adminSecret && adminToken === adminSecret) ||
+    hasAdminMasterCookie(adminToken) ||
     session?.role === 'admin'
   );
 
@@ -35,7 +35,7 @@ export default async function ActivityPage() {
     redirect('/login?redirect=/activity');
   }
 
-  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818') : 'UNLINKED');
+  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (getConfiguredAdminAccountId() || 'UNLINKED') : 'UNLINKED');
 
   // Load live trades data dynamically from broker backend
   let positions: any[] = [];

@@ -7,7 +7,9 @@ export const revalidate = 0;
 export const runtime = 'nodejs';
 
 export async function GET(req: Request) {
-  // Allow internal or admin access, or return authenticated stats
+  if (!(await verifyAdminOrInternalAuth(req))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const { searchParams } = new URL(req.url);
   const tfParam = searchParams.get('timeframe');
   const timeframe = (tfParam === '24h' || tfParam === '7d' || tfParam === '30d' || tfParam === 'all')

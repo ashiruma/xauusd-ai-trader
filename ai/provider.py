@@ -4,14 +4,35 @@ Decouples LLM implementations (OpenAI, Anthropic, Gemini, OpenRouter, and Determ
 """
 
 from abc import ABC, abstractmethod
+from datetime import datetime, timezone
 import json
 import logging
 import os
+import threading
 from typing import Dict, Any, Optional
 import httpx
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
+
+_llm_budget_lock = threading.Lock()
+_llm_budget_state = {"day": "", "count": 0}
+
+
+def consume_ai_daily_budget() -> bool:
+    """Enforce daily call cap across paid LLM providers."""
+    max_calls = int(getattr(settings.ai, "max_daily_calls", 500) or 0)
+    if max_calls <= 0:
+        return False
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _llm_budget_lock:
+        if _llm_budget_state["day"] != today:
+            _llm_budget_state["day"] = today
+            _llm_budget_state["count"] = 0
+        if _llm_budget_state["count"] >= max_calls:
+            return False
+        _llm_budget_state["count"] += 1
+        return True
 
 
 class AIProvider(ABC):
@@ -121,6 +142,9 @@ class OpenRouterAIProvider(AIProvider):
         self.base_url = "https://openrouter.ai/api/v1/chat/completions"
 
     def complete_structured(self, system_prompt: str, user_payload: Dict[str, Any]) -> str:
+        if not consume_ai_daily_budget():
+            logger.warning("Daily AI budget cap (%s) reached; falling back to DeterministicMockProvider.", settings.ai.max_daily_calls)
+            return DeterministicMockProvider().complete_structured(system_prompt, user_payload)
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -155,6 +179,9 @@ class OpenAIProvider(AIProvider):
         self.base_url = "https://api.openai.com/v1/chat/completions"
 
     def complete_structured(self, system_prompt: str, user_payload: Dict[str, Any]) -> str:
+        if not consume_ai_daily_budget():
+            logger.warning("Daily AI budget cap (%s) reached; falling back to DeterministicMockProvider.", settings.ai.max_daily_calls)
+            return DeterministicMockProvider().complete_structured(system_prompt, user_payload)
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json"
@@ -192,16 +219,17 @@ class GeminiAIProvider(AIProvider):
         self.endpoint_url = f"https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent"
 
     def complete_structured(self, system_prompt: str, user_payload: Dict[str, Any]) -> str:
+        if not consume_ai_daily_budget():
+            logger.warning("Daily AI budget cap (%s) reached; falling back to DeterministicMockProvider.", settings.ai.max_daily_calls)
+            return DeterministicMockProvider().complete_structured(system_prompt, user_payload)
         prompt_content = (
             f"You are the senior quantitative trading analyst for XAUUSD. Analyze this structured market payload:\n"
             f"{json.dumps(user_payload, indent=2)}\n"
             f"Respond ONLY with a valid JSON object matching the required schema. No conversational preamble, no markdown formatting."
         )
         headers = {
-            "Content-Type": "application/json"
-        }
-        params = {
-            "key": self.api_key
+            "Content-Type": "application/json",
+            "x-goog-api-key": self.api_key,
         }
         body = {
             "system_instruction": {
@@ -219,7 +247,7 @@ class GeminiAIProvider(AIProvider):
             }
         }
         with httpx.Client(timeout=settings.ai.timeout_seconds) as client:
-            resp = client.post(self.endpoint_url, headers=headers, params=params, json=body)
+            resp = client.post(self.endpoint_url, headers=headers, json=body)
             resp.raise_for_status()
             data = resp.json()
             candidates = data.get("candidates", [])

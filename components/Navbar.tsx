@@ -569,14 +569,34 @@ export default function Navbar() {
                 <Link href="/login" className="rd-nav-btn-ghost">
                   Login
                 </Link>
-                <Link
-                  href="/academy"
-                  className="rd-nav-btn-vermilion"
-                  aria-label="Start Learning Free on Forex Academy"
-                >
-                  <span>Start Learning Free</span>
-                  <span aria-hidden="true">&rarr;</span>
-                </Link>
+                {pathname === '/academy' ? (
+                  <Link
+                    href="/academy/lesson-1"
+                    className="rd-nav-btn-vermilion"
+                    aria-label="Begin Lesson 01 on Forex Academy"
+                  >
+                    <span>Begin Lesson 01</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </Link>
+                ) : pathname.startsWith('/academy/') ? (
+                  <Link
+                    href="/terminal"
+                    className="rd-nav-btn-vermilion"
+                    aria-label="Open Live MT5 Terminal"
+                  >
+                    <span>Live Terminal</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/academy"
+                    className="rd-nav-btn-vermilion"
+                    aria-label="Start Learning Free on Forex Academy"
+                  >
+                    <span>Start Learning Free</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </Link>
+                )}
               </div>
             )}
 

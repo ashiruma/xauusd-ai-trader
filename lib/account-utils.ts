@@ -25,17 +25,8 @@ export function resolveMt5AccountDisplay(params: {
   mt5Account?: string | null;
   accountId?: string | null;
   isAdmin?: boolean;
+  adminDefault?: string | null;
 }): Mt5DisplayResult {
-  const adminDefault = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
-
-  if (params.isAdmin) {
-    return {
-      display: `#${adminDefault}`,
-      accountNumber: adminDefault,
-      isLinked: true,
-    };
-  }
-
   const cleanMt5 = params.mt5Account?.trim().replace(/^[#]/, '') || '';
   if (cleanMt5 && !isUuid(cleanMt5) && cleanMt5 !== 'UNLINKED') {
     return {
@@ -50,6 +41,22 @@ export function resolveMt5AccountDisplay(params: {
     return {
       display: `#${cleanAccount}`,
       accountNumber: cleanAccount,
+      isLinked: true,
+    };
+  }
+
+  if (params.isAdmin) {
+    const adminAcc = params.adminDefault?.trim().replace(/^[#]/, '') || '';
+    if (adminAcc) {
+      return {
+        display: `#${adminAcc}`,
+        accountNumber: adminAcc,
+        isLinked: true,
+      };
+    }
+    return {
+      display: 'OWNER',
+      accountNumber: '',
       isLinked: true,
     };
   }

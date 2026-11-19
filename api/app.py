@@ -105,12 +105,31 @@ def set_current_tunnel_url(url: str):
         logger.debug(f"Failed to persist active_tunnel.txt: {e}")
 
 
+def _is_unauth_local_allowed(headers) -> bool:
+    """
+    Allow unauthenticated local requests ONLY when explicitly opted in during
+    non-production paper development AND never over forwarded proxies or non-loopback hosts.
+    """
+    if os.getenv("VELARION_ALLOW_UNAUTHENTICATED_LOCAL") != "1":
+        return False
+    if settings.trading_mode == TradingMode.LIVE or os.getenv("TRADING_MODE", "").upper() == "LIVE":
+        return False
+    if settings.environment.lower() == "production" or os.getenv("ENVIRONMENT", "").lower() == "production":
+        return False
+    for proxy_hdr in ("x-forwarded-for", "cf-connecting-ip", "x-real-ip", "x-forwarded-host", "forwarded"):
+        if headers.get(proxy_hdr):
+            return False
+    host = (headers.get("host") or "").split(":")[0].strip().lower()
+    if host and host not in ("127.0.0.1", "localhost", "::1", "[::1]", "testserver"):
+        return False
+    return True
+
+
 def verify_internal_api_key(request: Request):
-    """Optional security check: if VELARION_INTERNAL_API_KEY is configured in env, require it."""
-    expected_key = os.getenv("VELARION_INTERNAL_API_KEY") or os.getenv("TRADING_API_KEY") or os.getenv("ADMIN_MASTER_SECRET")
+    """Require configured internal API key (fail closed in live/production/proxied contexts)."""
+    expected_key = _configured_internal_key()
     if not expected_key:
-        # Fail closed (SEC-03). Explicit opt-in required for unauthenticated local dev.
-        if os.getenv("VELARION_ALLOW_UNAUTHENTICATED_LOCAL") == "1":
+        if _is_unauth_local_allowed(request.headers):
             return True
         raise HTTPException(status_code=401, detail="Unauthorized: internal API key not configured")
     provided_key = request.headers.get("x-velarion-key")
@@ -299,11 +318,21 @@ async def lifespan(app: FastAPI):
         live_trader.stop()
 
 
+_disable_public_docs = (
+    settings.environment.lower() == "production"
+    or os.getenv("ENVIRONMENT", "").lower() == "production"
+    or settings.trading_mode == TradingMode.LIVE
+    or os.getenv("TRADING_MODE", "").upper() == "LIVE"
+)
+
 app = FastAPI(
     title="XAUUSD Quantitative Trading System",
     description="Institutional XAUUSD-specialized quantitative trading and risk system with AI analyst decision support.",
     version=settings.app_version,
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url=None if _disable_public_docs else "/docs",
+    redoc_url=None if _disable_public_docs else "/redoc",
+    openapi_url=None if _disable_public_docs else "/openapi.json",
 )
 
 # ---------------------------------------------------------------------------
@@ -326,6 +355,38 @@ PUBLIC_GET_PATHS = {
 }
 
 
+_BLOCKED_SENSITIVE_EXTS = (
+    ".env",
+    ".db",
+    ".db-shm",
+    ".db-wal",
+    ".db-journal",
+    ".sqlite",
+    ".sqlite3",
+    ".log",
+    ".bak",
+    ".old",
+    ".orig",
+    ".sql",
+    ".pem",
+    ".key",
+    ".crt",
+    ".zip",
+    ".tar",
+    ".gz",
+)
+
+
+def _is_sensitive_probe_path(path: str) -> bool:
+    lower = (path or "").lower()
+    segments = [s for s in lower.split("/") if s]
+    if any(seg.startswith(".") and seg != ".well-known" for seg in segments):
+        return True
+    if any(lower.endswith(ext) or f"{ext}." in segments[-1] if segments else False for ext in (".env", ".bak")):
+        return True
+    return lower.endswith(_BLOCKED_SENSITIVE_EXTS)
+
+
 def _configured_internal_key() -> Optional[str]:
     return os.getenv("VELARION_INTERNAL_API_KEY") or os.getenv("TRADING_API_KEY") or os.getenv("ADMIN_MASTER_SECRET")
 
@@ -333,7 +394,7 @@ def _configured_internal_key() -> Optional[str]:
 def _request_key_is_valid(headers) -> bool:
     expected_key = _configured_internal_key()
     if not expected_key:
-        return os.getenv("VELARION_ALLOW_UNAUTHENTICATED_LOCAL") == "1"
+        return _is_unauth_local_allowed(headers)
     provided_key = headers.get("x-velarion-key")
     if not provided_key:
         auth_header = headers.get("authorization", "")
@@ -345,6 +406,9 @@ def _request_key_is_valid(headers) -> bool:
 @app.middleware("http")
 async def internal_key_gate(request: Request, call_next):
     path = request.url.path.rstrip("/") or "/"
+    if _is_sensitive_probe_path(path):
+        from starlette.responses import JSONResponse
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
     if request.method == "OPTIONS":
         return await call_next(request)
     if request.method in ("GET", "HEAD") and (path in PUBLIC_GET_PATHS or path.startswith("/static")):
@@ -415,9 +479,10 @@ _recent_real_ticks: List[Dict[str, Any]] = []
 
 
 @app.get("/api/market/quote")
-def get_market_quote():
+def get_market_quote(request: Request):
     """Broker-sourced XAUUSD spot market quote with verified connection telemetry."""
     global _last_known_broker_tick, _recent_real_ticks
+    is_internal = _request_key_is_valid(request.headers)
     coordinator.refresh_market_quote()
     mt5_ready = bool(coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected())
     is_live = (settings.trading_mode == TradingMode.LIVE)
@@ -509,8 +574,8 @@ def get_market_quote():
         "success": True,
         "symbol": active_symbol,
         "broker": "JustMarkets MT5",
-        "server": acc.get("server"),
-        "login": acc.get("login"),
+        "server": acc.get("server") if is_internal else None,
+        "login": acc.get("login") if is_internal else None,
         "is_connected": is_connected,
         "status": "CONNECTED",
         "current_price": current_price,
@@ -1930,27 +1995,57 @@ async def unlock_daily_lock():
 @app.post("/api/admin/apply-update", dependencies=[Depends(verify_internal_api_key)])
 async def apply_vps_update_bundle():
     """
-    Downloads latest production update bundle from platform, extracts into workspace,
+    Downloads latest production update bundle from authenticated platform endpoint,
+    validates SHA-256 and archive member paths against Zip-Slip before extracting,
     and restarts the Uvicorn engine process safely under supervisor watchdog.
     """
+    import hashlib
+    import pathlib
     import urllib.request
     import zipfile
     import threading
     import time
     import os
 
+    expected_key = _configured_internal_key()
+    if not expected_key:
+        raise HTTPException(status_code=503, detail="Internal key required to authenticate update bundle")
+
     root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    update_url = "https://www.velarion.co.ke/vps_update.zip"
+    root_resolved = pathlib.Path(root_dir).resolve()
+    update_url = os.getenv("VELARION_UPDATE_URL", "https://www.velarion.co.ke/api/admin/vps-update")
+    if not update_url.startswith("https://"):
+        raise HTTPException(status_code=400, detail="Update URL must use HTTPS")
+
     dl_path = os.path.join(root_dir, "vps_update_remote.zip")
 
     try:
-        req = urllib.request.Request(update_url, headers={"User-Agent": "Mozilla/5.0 VelarionUpdater/1.0"})
+        req = urllib.request.Request(
+            update_url,
+            headers={
+                "User-Agent": "VelarionUpdater/1.0",
+                "x-velarion-key": expected_key,
+            },
+        )
         with urllib.request.urlopen(req, timeout=30) as resp:
+            archive_bytes = resp.read()
+            expected_sha = resp.headers.get("X-Velarion-Archive-Sha256")
+            if expected_sha:
+                actual_sha = hashlib.sha256(archive_bytes).hexdigest()
+                if not secrets.compare_digest(actual_sha.lower(), expected_sha.strip().lower()):
+                    raise HTTPException(status_code=400, detail="Update archive integrity checksum mismatch")
             with open(dl_path, "wb") as f:
-                f.write(resp.read())
+                f.write(archive_bytes)
 
         with zipfile.ZipFile(dl_path, "r") as z:
-            z.extractall(root_dir)
+            for member in z.infolist():
+                member_norm = member.filename.replace("\\", "/")
+                if member_norm.startswith("/") or member_norm.startswith(".env") or "/.env" in member_norm:
+                    raise HTTPException(status_code=400, detail="Unsafe archive entry rejected")
+                target_path = (root_resolved / member.filename).resolve()
+                if not target_path.is_relative_to(root_resolved):
+                    raise HTTPException(status_code=400, detail="Zip-Slip path traversal rejected")
+            z.extractall(root_resolved)
 
         try:
             os.remove(dl_path)
@@ -1963,8 +2058,15 @@ async def apply_vps_update_bundle():
 
         threading.Thread(target=_restart_soon, daemon=True).start()
         return {"success": True, "message": "Updated and scheduled engine reload in 1s"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Update failed: {e}")
+    except HTTPException:
+        raise
+    except Exception:
+        try:
+            if os.path.exists(dl_path):
+                os.remove(dl_path)
+        except Exception:
+            pass
+        raise HTTPException(status_code=500, detail="Update failed")
 
 
 
@@ -2092,6 +2194,9 @@ def get_candles_history(timeframe: str = "M15", count: int = 300):
 
 @app.websocket("/ws/terminal")
 async def websocket_terminal_endpoint(websocket: WebSocket):
+    if not _request_key_is_valid(websocket.headers):
+        await websocket.close(code=1008)
+        return
     try:
         manager.loop = asyncio.get_running_loop()
     except RuntimeError:
@@ -2394,10 +2499,12 @@ async def run_backtest(req: BacktestRequest):
 
 
 class CachedStaticFiles(StaticFiles):
-    """StaticFiles with HTTP Cache-Control headers for modern performance."""
+    """StaticFiles with HTTP Cache-Control headers and sensitive-file denial."""
     def file_response(self, full_path, stat_result, scope, status_code: int = 200):
+        path_str = str(full_path).lower().replace("\\", "/")
+        if _is_sensitive_probe_path(path_str):
+            raise HTTPException(status_code=404, detail="Not Found")
         response = super().file_response(full_path, stat_result, scope, status_code)
-        path_str = str(full_path).lower()
         if any(path_str.endswith(ext) for ext in [".webp", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".woff2", ".woff", ".ttf"]):
             response.headers["Cache-Control"] = "public, max-age=2592000, immutable"
         elif any(path_str.endswith(ext) for ext in [".js", ".css"]):

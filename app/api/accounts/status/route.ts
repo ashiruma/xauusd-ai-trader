@@ -75,10 +75,10 @@ export async function GET(req: NextRequest) {
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
-  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
+  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
   const isOwner = Boolean(
-    (adminSecret && adminToken === adminSecret) ||
+    hasAdminMasterCookie(adminToken) ||
     session?.role === 'admin' ||
     isAdmin
   );
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
   const accountId =
     normalizeAccountId(profileMt5Id) ||
     (!userId ? normalizeAccountId(sessionMt5) : null) ||
-    (isOwner ? normalizeAccountId(heartbeatMt5) || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818' : null);
+    (isOwner ? normalizeAccountId(heartbeatMt5) || getConfiguredAdminAccountId() : null);
 
   const environment = cookieStore.get('velarion_account_env')?.value === 'LIVE' ? 'LIVE' : 'DEMO';
 

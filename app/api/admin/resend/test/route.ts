@@ -21,11 +21,19 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const targetEmail = body.email || user.email;
+    const rawEmail = typeof body.email === 'string' ? body.email.trim() : user.email;
+    const targetEmail = typeof rawEmail === 'string' ? rawEmail.trim() : '';
 
-    if (!targetEmail) {
-      return NextResponse.json({ success: false, error: 'Recipient email is required.' }, { status: 400 });
+    if (!targetEmail || targetEmail.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(targetEmail)) {
+      return NextResponse.json({ success: false, error: 'A valid recipient email is required.' }, { status: 400 });
     }
+
+    const escapedTarget = targetEmail
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
     const result = await sendEmail({
       to: targetEmail,
@@ -44,7 +52,7 @@ export async function POST(req: NextRequest) {
         <div style="font-family: sans-serif; max-width: 500px; padding: 24px; background: #0f172a; color: #f8fafc; border-radius: 8px;">
           <h2 style="color: #d4af37; margin: 0 0 12px;">Resend Integration Active</h2>
           <p style="font-size: 14px; color: #94a3b8; line-height: 1.5;">This message confirms that your Resend API connection is active and sending transactional emails for Velarion.</p>
-          <div style="margin-top: 16px; font-size: 12px; color: #64748b;">Delivered to: ${targetEmail}</div>
+          <div style="margin-top: 16px; font-size: 12px; color: #64748b;">Delivered to: ${escapedTarget}</div>
         </div>
       `,
     });

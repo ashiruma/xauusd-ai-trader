@@ -39,12 +39,12 @@ type SupportTicket = {
 export default async function Control({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; tab?: string }> }) {
   const params = await searchParams;
   const cookieStore = await cookies();
-  const adminSecret = process.env.ADMIN_MASTER_SECRET;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
+  const { hasAdminMasterCookie } = await import('@/lib/admin');
   const legacyToken = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const legacySession = legacyToken ? await verifySession(legacyToken) : null;
   const hasLocalAdminAuth = Boolean(
-    (adminSecret && adminToken === adminSecret) ||
+    hasAdminMasterCookie(adminToken) ||
     legacySession?.role === 'admin'
   );
 

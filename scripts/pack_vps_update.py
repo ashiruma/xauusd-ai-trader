@@ -1,5 +1,5 @@
 """
-Package latest VPS update bundle into public/vps_update.zip and deploy/vps_update.zip.
+Package latest VPS update bundle into deploy/vps_update.zip.
 Includes all trading engine code, API routes, Caddy provisioning, and bridge scripts.
 """
 
@@ -66,5 +66,4 @@ def build_zip(target_path):
     print(f"Built {target_path} ({size_mb:.2f} MB)")
 
 if __name__ == "__main__":
-    build_zip(os.path.join(ROOT, "public", "vps_update.zip"))
     build_zip(os.path.join(ROOT, "deploy", "vps_update.zip"))

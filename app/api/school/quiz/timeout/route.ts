@@ -21,6 +21,13 @@ export async function POST(request: Request) {
       ? rawLessonId
       : parseInt(String(rawLessonId).replace(/\D/g, ''), 10);
 
+    if (!Number.isInteger(currentLesson) || currentLesson < 1 || currentLesson > 40) {
+      return NextResponse.json(
+        { success: false, error: 'BAD_REQUEST', message: 'Valid lessonId (1-40) is required.' },
+        { status: 400 }
+      );
+    }
+
     const cookieStore = await cookies();
     const existingCookie = cookieStore.get('velarion_completed_lessons')?.value;
     let completedLessons: number[] = [];
@@ -61,8 +68,7 @@ export async function POST(request: Request) {
       completedLessons: updatedCompleted,
       message: `Timeout exceeded on Lesson ${currentLesson}. You have been reversed to Lesson ${targetLesson}.`,
     });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Internal Server Error';
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+  } catch {
+    return NextResponse.json({ success: false, error: 'Failed to process quiz timeout' }, { status: 500 });
   }
 }

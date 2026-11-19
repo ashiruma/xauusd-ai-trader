@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
+import { verifyAdminOrInternalAuth } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: Request) {
+  if (!(await verifyAdminOrInternalAuth(req))) {
+    return NextResponse.json({ error: 'Unauthorized', status: 'UNAUTHORIZED', connected: false }, { status: 401 });
+  }
   const apiBase = getTradingApiBase(req);
 
   if (!apiBase) {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { resolveMt5AccountDisplay } from '@/lib/account-utils';
-import { isStaffAdmin } from '@/lib/admin';
+import { getConfiguredAdminAccountId, isStaffAdmin } from '@/lib/admin';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 const reply = (body: object) => NextResponse.json(body, { headers: { 'Cache-Control': 'private, no-store' } });
@@ -16,20 +16,20 @@ export async function GET() {
     let isAdmin = Boolean(profile?.is_admin) || isStaffAdmin(user.email);
     let isApproved = profile?.status === 'approved' || isAdmin;
 
+    const defaultAdmin = isAdmin ? getConfiguredAdminAccountId() : null;
     const resolved = resolveMt5AccountDisplay({
       mt5Account: profile?.mt5_account_id,
       isAdmin,
+      adminDefault: defaultAdmin,
     });
-
-    const defaultAdmin = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
 
     return reply({
       authenticated: true,
       user: {
         id: user.id,
         email: user.email,
-        accountId: resolved.accountNumber || (isAdmin ? defaultAdmin : ''),
-        mt5Account: resolved.accountNumber || (isAdmin ? defaultAdmin : ''),
+        accountId: resolved.accountNumber || '',
+        mt5Account: resolved.accountNumber || '',
         status: isApproved ? 'approved' : (profile?.status ?? 'pending'),
         isAdmin,
         verified: true,

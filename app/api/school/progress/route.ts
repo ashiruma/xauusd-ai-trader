@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import { hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -21,23 +22,28 @@ export async function GET() {
     }
   }
 
-  // Check admin status
-  const masterSecret = process.env.ADMIN_MASTER_SECRET;
+  // Check admin & authenticated user status
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
-  let isAdmin = Boolean(masterSecret && adminToken === masterSecret);
+  let isAdmin = hasAdminMasterCookie(adminToken);
+  let hasUser = false;
 
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
     if (data?.user) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('is_admin')
-        .eq('id', data.user.id)
-        .maybeSingle();
-
-      if (profile?.is_admin) {
+      hasUser = true;
+      if (isStaffAdmin(data.user.email)) {
         isAdmin = true;
+      } else {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('is_admin')
+          .eq('id', data.user.id)
+          .maybeSingle();
+
+        if (profile?.is_admin) {
+          isAdmin = true;
+        }
       }
     }
   } catch {
@@ -45,7 +51,7 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    authenticated: true,
+    authenticated: Boolean(hasUser || isAdmin),
     isAdmin,
     completedLessons,
     sequentialCount: completedLessons.length,

@@ -3,17 +3,29 @@ import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
+import { checkRateLimit, consumeDailyBudget, getClientIp } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const CACHE_DIR = path.join(process.cwd(), 'temp', 'tts_cache');
+const ALLOWED_VOICES = new Set(['teacher', 'photon', 'mentor', 'ict']);
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const text = (body.text || '').trim();
-    const voice = body.voice || 'teacher'; // en-US-AndrewNeural educational teacher voice
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`voice:tts:${ip}`, 12, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Rate limit exceeded' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } },
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const text = (typeof body.text === 'string' ? body.text : '').trim();
+    const rawVoice = typeof body.voice === 'string' ? body.voice.trim().toLowerCase() : 'teacher';
+    const voice = ALLOWED_VOICES.has(rawVoice) ? rawVoice : 'teacher';
 
     if (!text) {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });
@@ -44,6 +56,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const dailySynthMax = Number(process.env.TTS_DAILY_MAX_SYNTHESIS || 100);
+    if (!consumeDailyBudget('voice:tts-synth', dailySynthMax).allowed) {
+      return NextResponse.json({ error: 'Daily TTS synthesis budget reached' }, { status: 429 });
+    }
+
     // Run Python Finance Uncensored Voice Generator
     await new Promise<void>((resolve, reject) => {
       const pyScript = `
@@ -69,7 +86,7 @@ vm.generate(text, sys.argv[1])
         if (code === 0 && fs.existsSync(cachedFilePath)) {
           resolve();
         } else {
-          reject(new Error(`TTS generation exited with code ${code}: ${stderr}`));
+          reject(new Error(`TTS generation exited with code ${code}: ${stderr.slice(0, 200)}`));
         }
       });
 
@@ -84,8 +101,7 @@ vm.generate(text, sys.argv[1])
         'Cache-Control': 'public, max-age=86400, immutable',
       },
     });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: 'TTS synthesis error', details: msg }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'TTS synthesis unavailable' }, { status: 500 });
   }
 }

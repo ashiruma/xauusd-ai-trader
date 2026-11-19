@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateLessonAccess } from '@/lib/curriculum-firewall';
 import { getQuizForLesson } from '@/lib/quizData';
-import { isStaffAdmin } from '@/lib/admin';
+import { hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
 import {
   MANDATORY_STUDY_MS,
   TOTAL_TIMEOUT_MS,
@@ -57,11 +57,13 @@ export async function POST(request: Request) {
     let isAdmin = false;
     let isFunded = false;
     let mt5AccountId: string | null = null;
+    let hasSupabaseUser = false;
 
     try {
       const supabase = await createClient();
       const { data } = await supabase.auth.getUser();
       if (data?.user) {
+        hasSupabaseUser = true;
         const { data: profile } = await supabase
           .from('profiles')
           .select('is_admin, mt5_account_id, is_funded')
@@ -76,11 +78,10 @@ export async function POST(request: Request) {
       // Supabase fallback
     }
 
-    const adminSecret = process.env.ADMIN_MASTER_SECRET;
     const adminToken = cookieStore.get('velarion_admin_token')?.value;
-    const isOwner = Boolean((adminSecret && adminToken === adminSecret) || isAdmin);
-    const isLinked = Boolean(isOwner || mt5AccountId || cookieStore.get('velarion_mt5_account')?.value);
-    const isAuthenticated = Boolean(isOwner || mt5AccountId || cookieStore.get('velarion_session')?.value || cookieStore.get('sb-access-token')?.value || isLinked);
+    const isOwner = Boolean(hasAdminMasterCookie(adminToken) || isAdmin);
+    const isLinked = Boolean(isOwner || mt5AccountId);
+    const isAuthenticated = Boolean(isOwner || hasSupabaseUser);
 
     const firewall = evaluateLessonAccess({
       lessonNum: cleanNum,

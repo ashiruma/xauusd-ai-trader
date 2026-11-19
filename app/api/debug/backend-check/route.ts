@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
+import { verifyAdminOrInternalAuth } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: NextRequest) {
-  const searchParams = req.nextUrl.searchParams;
-  const customTarget = searchParams.get('target');
-  const apiBase = customTarget && customTarget.startsWith('https://')
-    ? customTarget.replace(/\/$/, '')
-    : getTradingApiBase(req);
+  if (!(await verifyAdminOrInternalAuth(req))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const apiBase = getTradingApiBase(req);
 
   if (!apiBase) {
     return NextResponse.json({
-      configuredApiBase: null,
       isReachable: false,
       errorName: 'GatewayUnavailable',
       errorMessage: 'Trading gateway unavailable: no active tunnel or gateway URL configured',
@@ -36,28 +36,33 @@ export async function GET(req: NextRequest) {
     clearTimeout(timeoutId);
 
     const durationMs = Date.now() - startTime;
-    let data = null;
+    let data: Record<string, unknown> | null = null;
     try {
-      data = await res.json();
+      const parsed = await res.json();
+      if (parsed && typeof parsed === 'object') {
+        data = {
+          app_name: (parsed as Record<string, unknown>).app_name ?? null,
+          trading_mode: (parsed as Record<string, unknown>).trading_mode ?? null,
+          running: (parsed as Record<string, unknown>).running ?? null,
+        };
+      }
     } catch {
       data = null;
     }
 
     return NextResponse.json({
-      configuredApiBase: apiBase,
-      isReachable: true,
+      isReachable: res.ok,
       httpStatus: res.status,
       durationMs,
       data,
     });
-  } catch (err: any) {
+  } catch {
     const durationMs = Date.now() - startTime;
     return NextResponse.json({
-      configuredApiBase: apiBase,
       isReachable: false,
-      errorName: err?.name || 'Error',
-      errorMessage: err?.message || String(err),
+      errorName: 'GatewayProbeFailed',
+      errorMessage: 'Backend status probe failed',
       durationMs,
-    });
+    }, { status: 502 });
   }
 }

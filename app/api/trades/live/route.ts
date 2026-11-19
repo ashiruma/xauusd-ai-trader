@@ -125,12 +125,8 @@ export async function GET(req: Request) {
     if (data?.user) {
       hasSupabaseAuth = true;
       supabaseUserId = data.user.id;
-      const { isStaffAdmin } = await import('@/lib/admin');
-      const ADMIN_EMAILS = ['ashirumaabala@gmail.com', 'rafnesttonny@gmail.com'];
-      isStaffEmail = Boolean(
-        isStaffAdmin(data.user.email) ||
-        (data.user.email && ADMIN_EMAILS.includes(data.user.email.toLowerCase()))
-      );
+      const { getConfiguredAdminAccountId, hasAdminMasterCookie, isStaffAdmin } = await import('@/lib/admin');
+      isStaffEmail = isStaffAdmin(data.user.email);
       const { data: profile } = await supabase
         .from('profiles')
         .select('is_admin, mt5_account_id')
@@ -139,15 +135,17 @@ export async function GET(req: Request) {
       profileIsAdmin = Boolean(profile?.is_admin);
       const profId = profile?.mt5_account_id ? profile.mt5_account_id.replace(/^[#]/, '').trim() : null;
       profileMt5Account = (profId === 'UNLINKED') ? null : profId;
+      void hasAdminMasterCookie;
+      void getConfiguredAdminAccountId;
     }
   } catch {
     // Supabase fallback
   }
 
-  const masterSecret = process.env.ADMIN_MASTER_SECRET;
+  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   const hasAdmin = Boolean(
-    (masterSecret && adminToken && adminToken === masterSecret) ||
+    hasAdminMasterCookie(adminToken) ||
     session?.role === 'admin' ||
     isStaffEmail ||
     profileIsAdmin
@@ -164,11 +162,11 @@ export async function GET(req: Request) {
   const verifiedSessionMt5 = session?.verified
     ? String(session.mt5Account || session.accountId || '').replace(/^[#]/, '').trim() || null
     : null;
-  const rawMt5 = profileMt5Account || verifiedSessionMt5 || cookieStore.get('velarion_mt5_account')?.value || null;
+  const rawMt5 = profileMt5Account || verifiedSessionMt5 || null;
   const cleanMt5Candidate = rawMt5 ? rawMt5.replace(/^[#]/, '').trim() : null;
   const userMt5Account = (cleanMt5Candidate === 'UNLINKED') ? null : cleanMt5Candidate;
-  const defaultAdminAccount = process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
-  const userAccountId = userMt5Account || (hasAdmin ? `${defaultAdminAccount} (ADMIN)` : 'UNLINKED');
+  const defaultAdminAccount = hasAdmin ? getConfiguredAdminAccountId() : null;
+  const userAccountId = userMt5Account || (hasAdmin && defaultAdminAccount ? `${defaultAdminAccount} (ADMIN)` : 'UNLINKED');
   const settingsCookie = cookieStore.get('velarion_trading_settings')?.value;
   let userSettings = null;
   if (settingsCookie) {
@@ -397,7 +395,7 @@ export async function GET(req: Request) {
         accountNumber: liveAccountNum,
         server: brokerServer,
         currentSpotPrice: null,
-        dataFreshness: `Disconnected (apiBase: ${apiBase} | quoteOk: ${Boolean(quoteRes?.ok)} ${quoteRes?.status} | statusOk: ${Boolean(statusRes?.ok)} ${statusRes?.status} | accOk: ${Boolean(accRes?.ok)} ${accRes?.status})`,
+        dataFreshness: 'Disconnected (VPS gateway unavailable)',
         timeZone: 'UTC+3 (Nairobi / EEST)',
         userSettings,
         autoTradingEnabled: false,

@@ -107,27 +107,11 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
   const syncTelemetry = useCallback(async () => {
     const t0 = performance.now();
     try {
-      let storedUrl = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
-      const hasExplicitTunnelParam =
-        typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('tunnel');
-      if (
-        typeof window !== 'undefined' &&
-        (isDeadTunnelUrl(storedUrl) || (storedUrl && storedUrl.includes('trycloudflare.com') && !hasExplicitTunnelParam))
-      ) {
-        localStorage.removeItem('velarion_tunnel_url');
-        document.cookie = 'velarion_tunnel_url=; path=/; max-age=0; SameSite=Lax';
-        storedUrl = null;
-      }
-      const reqHeaders: Record<string, string> = {};
-      if (storedUrl && !isDeadTunnelUrl(storedUrl)) {
-        reqHeaders['x-velarion-tunnel-url'] = storedUrl;
-      }
-
       const [statusRes, quoteRes, fleetRes, posRes, heartbeatRes] = await Promise.all([
-        fetch('/api/live/status', { cache: 'no-store', headers: reqHeaders }),
-        fetch('/api/market/quote', { cache: 'no-store', headers: reqHeaders }),
-        fetch('/api/admin/fleet/status', { cache: 'no-store', headers: reqHeaders }).catch(() => null),
-        fetch('/api/positions', { cache: 'no-store', headers: reqHeaders }).catch(() => null),
+        fetch('/api/live/status', { cache: 'no-store' }),
+        fetch('/api/market/quote', { cache: 'no-store' }),
+        fetch('/api/admin/fleet/status', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/positions', { cache: 'no-store' }).catch(() => null),
         fetch('/api/bridge/heartbeat', { cache: 'no-store' }).catch(() => null),
       ]);
 
@@ -144,9 +128,6 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
         if (hb.is_online && hb.heartbeat?.tunnel_url && !isDeadTunnelUrl(hb.heartbeat.tunnel_url)) {
           const liveTunnel = hb.heartbeat.tunnel_url.trim().replace(/\/$/, '');
           setTunnelUrl(liveTunnel);
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('velarion_tunnel_url', liveTunnel);
-          }
         }
       }
 
@@ -194,12 +175,6 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
   }, []);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('velarion_tunnel_url');
-      if (isDeadTunnelUrl(saved)) {
-        localStorage.removeItem('velarion_tunnel_url');
-      }
-    }
     if (!isAdmin) return;
     fetch('/api/bridge/register')
       .then((r) => {
@@ -208,18 +183,11 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
       })
       .then((d) => {
         if (d.activeUrl && !isDeadTunnelUrl(d.activeUrl)) {
-          localStorage.setItem('velarion_tunnel_url', d.activeUrl);
           setTunnelUrl(d.activeUrl);
           setTunnelInput(d.activeUrl);
         }
       })
-      .catch(() => {
-        const saved = localStorage.getItem('velarion_tunnel_url');
-        if (saved && !isDeadTunnelUrl(saved)) {
-          setTunnelUrl(saved);
-          setTunnelInput(saved);
-        }
-      });
+      .catch(() => {});
 
     if (typeof window !== 'undefined') {
       try {
@@ -227,8 +195,6 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
         const qTunnel = params.get('tunnel');
         if (qTunnel && qTunnel.startsWith('https://') && !isDeadTunnelUrl(qTunnel)) {
           const cleanTunnel = qTunnel.trim().replace(/\/$/, '');
-          localStorage.setItem('velarion_tunnel_url', cleanTunnel);
-          document.cookie = `velarion_tunnel_url=${encodeURIComponent(cleanTunnel)}; path=/; max-age=2592000; SameSite=Lax`;
           setTunnelUrl(cleanTunnel);
           setTunnelInput(cleanTunnel);
           fetch('/api/bridge/register', {
@@ -584,7 +550,7 @@ export default function BackendTradingDashboard({ isAdmin = false }: BackendTrad
           <div className={styles.metricRow}>
             <span className={styles.metricLabel}>Master Account:</span>
             <span className={`${styles.metricValue} ${styles.metricMono}`}>
-              #{status?.master_account || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818'}
+              {status?.master_account ? `#${status.master_account}` : 'UNLINKED'}
             </span>
           </div>
           <div className={styles.metricRow}>

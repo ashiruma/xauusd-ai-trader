@@ -80,17 +80,20 @@ export async function GET(req: Request) {
       });
 
     if (accounts.length === 0) {
-      const adminAcc = connectedLogin || process.env.NEXT_PUBLIC_ADMIN_MT5_ACCOUNT || '1200084818';
-      accounts.push({
-        account_id: adminAcc,
-        masked_id: `JM-***${adminAcc.slice(-4)}`,
-        status: 'ACTIVE_VERIFIED',
-        equity: connectedLogin ? connectedEquity : 0.0,
-        school_completed: false,
-        completed_lessons: 2,
-        server: connectedServer,
-        execution_status: 'NOT_PROVISIONED',
-      });
+      const { getConfiguredAdminAccountId } = await import('@/lib/admin');
+      const adminAcc = connectedLogin || getConfiguredAdminAccountId();
+      if (adminAcc) {
+        accounts.push({
+          account_id: adminAcc,
+          masked_id: `JM-***${adminAcc.slice(-4)}`,
+          status: 'ACTIVE_VERIFIED',
+          equity: connectedLogin ? connectedEquity : 0.0,
+          school_completed: false,
+          completed_lessons: 2,
+          server: connectedServer,
+          execution_status: 'NOT_PROVISIONED',
+        });
+      }
     }
 
     return NextResponse.json({

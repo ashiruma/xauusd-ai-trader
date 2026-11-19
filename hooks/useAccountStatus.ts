@@ -68,19 +68,12 @@ export default function useAccountStatus(enabled = true): UseAccountStatusResult
     controllerRef.current = controller;
 
     try {
-      const storedTunnel = typeof window !== 'undefined' ? localStorage.getItem('velarion_tunnel_url') : null;
-      const headers: Record<string, string> = {};
-      if (storedTunnel) {
-        headers['x-velarion-tunnel-url'] = storedTunnel;
-      }
-
       if (mountedRef.current) {
         setIsLoading((previous) => previous && !accountRef.current);
       }
 
       const response = await fetch('/api/accounts/status', {
         cache: 'no-store',
-        headers,
         signal: controller.signal,
       });
 

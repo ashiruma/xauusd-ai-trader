@@ -226,6 +226,7 @@ class AIConfig(BaseModel):
     temperature: float = 0.1
     max_tokens: int = 1000
     timeout_seconds: int = 15
+    max_daily_calls: int = Field(default=500, ge=0, description="Daily paid LLM API call budget cap before deterministic fallback")
 
 
 class Settings(BaseSettings):

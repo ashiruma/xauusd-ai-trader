@@ -15,6 +15,13 @@ export async function POST(
   }
 
   const { ticket } = await params;
+  if (!/^\d{1,16}$/.test(String(ticket ?? '').trim())) {
+    return NextResponse.json(
+      { success: false, error: 'Invalid ticket identifier.' },
+      { status: 400 }
+    );
+  }
+  const cleanTicket = String(ticket).trim();
   const apiBase = getTradingApiBase(req);
 
   if (!apiBase) {
@@ -25,7 +32,7 @@ export async function POST(
   }
 
   try {
-    const res = await fetch(`${apiBase}/api/positions/close/${ticket}`, {
+    const res = await fetch(`${apiBase}/api/positions/close/${cleanTicket}`, {
       method: 'POST',
       headers: getTradingApiHeaders(),
     });
@@ -38,9 +45,9 @@ export async function POST(
       { success: false, error: 'Failed to close position on broker' },
       { status: res.status }
     );
-  } catch (err: any) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: err?.message || 'Broker connection offline' },
+      { success: false, error: 'Broker connection offline' },
       { status: 503 }
     );
   }
