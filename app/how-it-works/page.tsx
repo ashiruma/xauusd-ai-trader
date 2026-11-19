@@ -326,11 +326,7 @@ export default function HowItWorksPage() {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
-                    padding: '9px 14px',
-                    backgroundColor: 'var(--rd-badge-exp-bg, #F3EDE0)',
-                    border: '1px solid var(--rd-badge-exp-border, #DFC99B)',
-                    borderRadius: '4px',
-                    fontSize: '12px',
+                    fontSize: '12.5px',
                     color: 'var(--rd-badge-exp-color, #5C4616)',
                   }}
                 >
