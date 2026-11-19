@@ -1,31 +1,31 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Gold (XAU/USD) Forex Trading Academy | 40-Lesson Institutional Track',
+  title: 'Gold (XAU/USD) & Order Flow Academy | 48-Lesson Institutional Track',
   description:
-    'Master Spot Gold (XAU/USD) with Velarion Academy. Access 40 progressive lessons covering institutional order flow, Smart Money Concepts (SMC), ICT liquidity sweeps, and risk management.',
+    'Master Spot Gold (XAU/USD) and institutional execution with Velarion Academy. Access 48 progressive lessons covering Smart Money Concepts, ICT liquidity sweeps, Volume Profile, Liquidity Heatmaps, Footprint Clusters, Delta/CVD, Net Gamma Exposure (GEX), and risk management.',
   keywords: [
     'gold trading academy',
     'XAUUSD forex course',
-    'forex academy gold',
+    'order flow trading academy',
+    'footprint charts volume profile',
+    'net gamma exposure GEX trading',
     'smart money concepts gold',
     'ICT liquidity sweeps XAUUSD',
     'institutional price action',
-    'gold trading mentorship',
-    'forex trading school',
   ],
   openGraph: {
-    title: 'Gold (XAU/USD) Forex Trading Academy | Velarion',
+    title: 'Gold (XAU/USD) & Order Flow Academy | Velarion',
     description:
-      'Structured 40-lesson institutional curriculum for Spot Gold traders covering market fundamentals, technical analysis, SMC liquidity, and risk psychology.',
+      'Structured 48-lesson institutional curriculum uniting Smart Money Concepts with Order Flow (Volume Profile, Heatmaps, Delta, Footprint) and Net Gamma Exposure (GEX).',
     url: 'https://www.velarion.co.ke/academy',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Gold (XAU/USD) Forex Trading Academy | Velarion',
+    title: 'Gold (XAU/USD) & Order Flow Academy | Velarion',
     description:
-      'Structured 40-lesson institutional curriculum for Spot Gold traders covering market fundamentals, technical analysis, SMC liquidity, and risk psychology.',
+      'Structured 48-lesson institutional curriculum uniting Smart Money Concepts with Order Flow (Volume Profile, Heatmaps, Delta, Footprint) and Net Gamma Exposure (GEX).',
   },
 };
 

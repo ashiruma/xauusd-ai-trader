@@ -409,7 +409,7 @@ export default function LevelCelebrationModal({
               >
                 <strong style={{ color: 'var(--text-primary)' }}>Next Milestone: Advanced SMC Access</strong>
                 <p style={{ margin: '4px 0 0' }}>
-                  Fund at least USD 50 in your JustMarkets account under partner code <strong>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong> to unlock Lessons 6 through 30 and activate the AI live trading terminal.
+                  Fund at least USD 50 in your JustMarkets account under partner code <strong>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong> to unlock Lessons 6 through 48 and activate the AI live trading terminal.
                 </p>
               </div>
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Metadata } from 'next';
-import { DOCUMENTED_MODELS } from '@/lib/site-data';
+import { DOCUMENTED_MODELS, DOCUMENTED_MODELS_COUNT } from '@/lib/site-data';
+import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 import PageHero from '@/components/shared/PageHero';
 import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
 import SectionHeader from '@/components/shared/SectionHeader';
@@ -8,13 +9,13 @@ import ModelCard from '@/components/shared/ModelCard';
 import CTABand from '@/components/shared/CTABand';
 
 export const metadata: Metadata = {
-  title: 'Trading Strategies | Four Documented Models | Velarion Academy',
+  title: 'Trading Strategies | Five Documented Models | Velarion Academy',
   description:
-    'Develop a structured trading approach. Explore the four documented analytical models taught at Velarion: Trend Pullback, Session Breakout, Liquidity Sweep, and Mean Reversion.',
+    'Develop a structured trading approach. Explore the five documented analytical models taught at Velarion: Trend Pullback, Session Breakout, Liquidity Sweep, Mean Reversion, and Order Flow Absorption & GEX Confluence.',
   openGraph: {
-    title: 'Trading Strategies | Four Documented Models | Velarion Academy',
+    title: 'Trading Strategies | Five Documented Models | Velarion Academy',
     description:
-      'Explore trading methodologies that help you understand market structure, identify potential opportunities and approach market analysis systematically.',
+      'Explore trading methodologies uniting market structure with Order Flow (Volume Profile, Liquidity Heatmaps, Delta, Footprint) and Net Gamma Exposure (GEX).',
     url: 'https://www.velarion.co.ke/strategies',
   },
 };
@@ -41,9 +42,9 @@ export default function StrategiesPage() {
       <PageHero
         id="strategies-hero-title"
         eyebrowPrimary="Trading Strategies"
-        eyebrowSecondary="Four Documented Models"
+        eyebrowSecondary={`${DOCUMENTED_MODELS_COUNT} Documented Models • Capital Preservation Protocol`}
         title="Develop a Structured Trading Approach."
-        description="Explore trading methodologies that help you understand market structure, identify potential opportunities and approach market analysis systematically. These methodologies are presented as educational models, not performance claims."
+        description={`Explore ${DOCUMENTED_MODELS_COUNT} documented methodologies—from structural setups to Order Flow Absorption & GEX Confluence—presented as disciplined educational frameworks under partner governance (${DEFAULT_PARTNER_CONFIG.primaryCode}), not performance claims.`}
       />
 
       {/* Risk Notice Strip */}
@@ -197,8 +198,8 @@ export default function StrategiesPage() {
       {/* CTA Band: Context-Aware For Strategies */}
       <CTABand
         eyebrow="APPLY SYSTEMATIC MODELS"
-        title="Bridge Strategy Concepts With Real-Time Execution."
-        description="Study the four documented quantitative models in our curriculum or test live price action in the terminal."
+        title="Bridge Strategy Concepts With Order Flow Confirmation."
+        description="Study all five documented quantitative models in our 48-lesson curriculum or inspect live price action in the terminal."
         primaryLabel="Explore Forex Academy"
         primaryHref="/academy"
         secondaryLabel="Open Live Terminal"

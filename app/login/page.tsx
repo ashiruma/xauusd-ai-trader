@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { COURSE_LESSON_COUNT, COURSE_STAGE_COUNT } from '@/lib/courseProgress';
 import styles from './login.module.css';
 
 const useSafeEffect = React.useEffect ?? (() => {});
@@ -13,6 +14,7 @@ const STAGE_RANGES = [
   { id: 3, start: 19, end: 26 },
   { id: 4, start: 27, end: 33 },
   { id: 5, start: 34, end: 40 },
+  { id: 6, start: 41, end: 48 },
 ];
 
 const FIRST_LESSON_TITLES: Record<number, string> = {
@@ -54,7 +56,7 @@ export default function Page() {
         const parsed = JSON.parse(rawLessons);
         if (Array.isArray(parsed)) {
           setCompletedLessons(
-            parsed.filter((n) => typeof n === 'number' && n >= 1 && n <= 40)
+            parsed.filter((n) => typeof n === 'number' && n >= 1 && n <= COURSE_LESSON_COUNT)
           );
         }
       }
@@ -63,7 +65,7 @@ export default function Page() {
         const parsedStages = JSON.parse(rawStages);
         if (Array.isArray(parsedStages)) {
           setSavedStagesCount(
-            parsedStages.filter((n) => typeof n === 'number' && n >= 1 && n <= 5).length
+            parsedStages.filter((n) => typeof n === 'number' && n >= 1 && n <= COURSE_STAGE_COUNT).length
           );
         }
       }
@@ -200,7 +202,7 @@ export default function Page() {
     }
   }
 
-  // Compute progress metrics across the 5 stages / 40 lessons
+  // Compute progress metrics across the 6 stages / 48 lessons
   const completedSet = new Set(completedLessons);
   const completedCount = completedSet.size;
   let stagesCompleted = 0;
@@ -214,7 +216,7 @@ export default function Page() {
   }
 
   let nextLessonId = 1;
-  for (let i = 1; i <= 40; i++) {
+  for (let i = 1; i <= COURSE_LESSON_COUNT; i++) {
     if (!completedSet.has(i)) {
       nextLessonId = i;
       break;
@@ -244,7 +246,7 @@ export default function Page() {
             <h2 className={styles.leftTitle}>Your Learning Account</h2>
 
             <p className={styles.leftDescription}>
-              A free Velarion account tracks your progress through the 40-lesson curriculum. No
+              A free Velarion account tracks your progress through the {COURSE_LESSON_COUNT}-lesson curriculum. No
               broker account or deposit is required to study.
             </p>
           </div>
@@ -266,7 +268,7 @@ export default function Page() {
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 </span>
-                <span>Progress across five stages</span>
+                <span>Progress across six stages</span>
               </li>
 
               <li className={styles.featureItem}>
@@ -323,7 +325,7 @@ export default function Page() {
                 {mode === 'reset'
                   ? 'Enter your registered email to receive a password reset link.'
                   : mode === 'signup'
-                  ? 'Create your free Velarion learning account to track progress across all 40 lessons.'
+                  ? `Create your free Velarion learning account to track progress across all ${COURSE_LESSON_COUNT} lessons.`
                   : 'Use the email address associated with your Velarion learning account.'}
               </p>
             </div>
@@ -531,21 +533,21 @@ export default function Page() {
             <p className={styles.progressSubtext}>
               {completedCount === 0
                 ? 'No lessons ticked yet — your saved work appears here as you study.'
-                : `${completedCount} of 40 lessons completed across your learning account.`}
+                : `${completedCount} of ${COURSE_LESSON_COUNT} lessons completed across your learning account.`}
             </p>
 
             <div className={styles.progressGrid}>
               <div className={styles.progressStatRow}>
                 <span className={styles.progressStatKey}>Saved stages</span>
-                <span className={styles.progressStatVal}>{savedStagesCount} / 5</span>
+                <span className={styles.progressStatVal}>{savedStagesCount} / {COURSE_STAGE_COUNT}</span>
               </div>
               <div className={styles.progressStatRow}>
                 <span className={styles.progressStatKey}>Lessons ticked</span>
-                <span className={styles.progressStatVal}>{completedCount} / 40</span>
+                <span className={styles.progressStatVal}>{completedCount} / {COURSE_LESSON_COUNT}</span>
               </div>
               <div className={styles.progressStatRow}>
                 <span className={styles.progressStatKey}>Stages complete</span>
-                <span className={styles.progressStatVal}>{stagesCompleted} / 5</span>
+                <span className={styles.progressStatVal}>{stagesCompleted} / {COURSE_STAGE_COUNT}</span>
               </div>
               <div className={styles.progressStatRow}>
                 <span className={styles.progressStatKey}>Study plan</span>

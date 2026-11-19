@@ -1,8 +1,8 @@
 import { DEFAULT_PARTNER_CONFIG } from './partner';
 
-export const CURRICULUM_TOTAL_LESSONS = 40;
-export const CURRICULUM_TOTAL_STAGES = 5;
-export const DOCUMENTED_MODELS_COUNT = 4;
+export const CURRICULUM_TOTAL_LESSONS = 48;
+export const CURRICULUM_TOTAL_STAGES = 6;
+export const DOCUMENTED_MODELS_COUNT = 5;
 
 export interface CurriculumStageData {
   id: number;
@@ -160,6 +160,32 @@ export const CURRICULUM_STAGES: CurriculumStageData[] = [
     firstLessonHref: '/academy/lesson-34',
     href: '/academy/lesson-34',
   },
+  {
+    id: 6,
+    stageNum: 6,
+    stageLabel: 'STAGE 06',
+    stageCode: 'STAGE 06',
+    shortFooterLabel: '06. Order Flow & GEX',
+    title: 'Order Flow, Microstructure & GEX',
+    rangeText: 'LESSONS 41 TO 48',
+    rangeLabel: 'LESSONS 41 TO 48',
+    countText: '8 LESSONS',
+    lessonStart: 41,
+    lessonEnd: 48,
+    startLesson: 41,
+    endLesson: 48,
+    lessonCount: 8,
+    understanding:
+      'Go beyond static chart boxes into live institutional telemetry: Volume Profile, Liquidity Heatmaps, Delta/CVD & Big Trades, Footprint Bid/Ask clusters, Options Net Gamma Exposure (GEX), and Futures-to-Gold execution.',
+    whatYouWillUnderstand:
+      'Go beyond static chart boxes into live institutional telemetry: Volume Profile, Liquidity Heatmaps, Delta/CVD & Big Trades, Footprint Bid/Ask clusters, Options Net Gamma Exposure (GEX), and Futures-to-Gold execution.',
+    keyTopics:
+      'Auction Market Theory, Volume Profile (POC, VAH/VAL & LVN), Liquidity Heatmaps & DOM, Delta Divergence & Big Trades, Footprint Stacked Imbalances, Net Gamma Exposure (GEX), Unified ICT + Order Flow Stack, Futures (ES/SPX/GC) to XAUUSD Mapping.',
+    expectedOutcome:
+      'Confirm ICT Liquidity Pools and Fair Value Gaps using real Volume Profile LVNs, Heatmap depth, Footprint absorption, and GEX volatility regimes before committing capital.',
+    firstLessonHref: '/academy/lesson-41',
+    href: '/academy/lesson-41',
+  },
 ];
 
 export interface AdvantageItem {
@@ -189,9 +215,9 @@ export const HOME_VALUE_PROPS: AdvantageItem[] = [
   },
   {
     num: '04',
-    title: 'Understanding Market Behaviour',
+    title: 'Order Flow & Microstructure Edge',
     description:
-      'Understand how institutional participants generate liquidity, why session killzones create volume expansions, and how price discovers value.',
+      'Move past blind chart boxes by confirming ICT liquidity pools and Fair Value Gaps with Volume Profile, Liquidity Heatmaps, Delta/CVD, Footprint clusters, and Net Gamma Exposure (GEX).',
   },
   {
     num: '05',
@@ -234,7 +260,7 @@ export const LEARNER_JOURNEY_STEPS: LearnerJourneyStep[] = [
     circleNum: '3',
     title: 'Learn',
     description:
-      'Follow our structured 40-lesson syllabus. Study market structure, technical concepts, and risk management at your own pace.',
+      'Follow our structured 48-lesson syllabus across six progressive stages—from currency basics and ICT structure to institutional Order Flow and Net Gamma Exposure.',
   },
   {
     num: '04',
@@ -330,6 +356,20 @@ export const DOCUMENTED_MODELS: DocumentedModel[] = [
     riskFactors: 'Strong trend emergence that keeps price pegged to outer statistical bands.',
     lessonHref: '/academy/lesson-21',
   },
+  {
+    index: '05',
+    tag: 'MODEL 05',
+    badge: 'ANALYTICAL MODEL',
+    title: 'Order Flow Absorption & GEX Confluence',
+    description:
+      'Unifies Higher-Timeframe ICT liquidity pools and Fair Value Gaps with Volume Profile LVN/VAH levels, Liquidity Heatmap resting walls, Footprint Stacked Imbalances, Big Trades Delta Divergence, and Net Gamma Exposure (GEX) regime filtering.',
+    conditions: 'High-liquidity London/NY sessions where structural zones overlap auction extremes',
+    marketConditions: 'High-liquidity London/NY sessions where structural zones overlap auction extremes',
+    concepts: 'Order Flow, Volume Profile, Footprint, Delta, Net Gamma Exposure, Liquidity Heatmap.',
+    coreConcepts: 'Order Flow, Volume Profile, Footprint, Delta, Net Gamma Exposure, Liquidity Heatmap.',
+    riskFactors: 'Liquidity pulling ahead of contact or Negative Gamma (-GEX) breakout acceleration.',
+    lessonHref: '/academy/lesson-47',
+  },
 ];
 
 export const INLINE_GLOSSARY_DEFINITIONS: Record<string, { term: string; definition: string }> = {
@@ -392,6 +432,36 @@ export const INLINE_GLOSSARY_DEFINITIONS: Record<string, { term: string; definit
     term: 'ATR (Average True Range)',
     definition:
       'A volatility indicator that measures the average candle range (in pips or points) over a set lookback period to calibrate stop-loss distance.',
+  },
+  'order flow': {
+    term: 'Order Flow',
+    definition:
+      'Real-time interaction between aggressive market orders (crossing the spread) and passive limit liquidity resting on the Depth of Market (DOM), exposing absorption and trapped traders.',
+  },
+  'volume profile': {
+    term: 'Volume Profile',
+    definition:
+      'A horizontal volume histogram plotted along price, highlighting Point of Control (POC), 70% Value Area (VAH/VAL), High Volume Nodes (HVN), and Low Volume Nodes (LVN).',
+  },
+  footprint: {
+    term: 'Footprint Chart',
+    definition:
+      'An intra-candle Bid x Ask volume cluster view revealing 300%+ diagonal imbalances, Stacked Imbalances, Candle POCs, and Unfinished Auctions.',
+  },
+  delta: {
+    term: 'Volume Delta & CVD',
+    definition:
+      'Aggressive Ask buys minus aggressive Bid sells; Cumulative Volume Delta (CVD) tracks session-wide directional aggression and reveals absorption divergence at extremes.',
+  },
+  'net gamma exposure': {
+    term: 'Net Gamma Exposure (GEX)',
+    definition:
+      'Aggregate dealer options gamma across strikes; Positive Gamma (+GEX) dampens volatility and pins strikes, whereas Negative Gamma (-GEX) amplifies trend breakouts and sweeps.',
+  },
+  'liquidity heatmap': {
+    term: 'Liquidity Heatmap',
+    definition:
+      'A time-by-price visualization of resting limit orders in the order book, distinguishing genuine liquidity stacking from pulled/spoofed walls.',
   },
 };
 
@@ -485,7 +555,7 @@ export const TRUST_CARDS: TrustCardItem[] = [
     tag: 'EDUCATION FIRST',
     title: 'Free Access to Curriculum',
     description:
-      'You never need to deposit money with a broker to study our 40-lesson Forex Academy. Our primary mission is to provide structured education so you can make informed decisions before putting capital at risk.',
+      'You never need to deposit money with a broker to study our 48-lesson Forex Academy. Our primary mission is to provide institutional-grade education so you can make informed decisions before putting capital at risk.',
     iconType: 'book',
   },
 ];
@@ -510,11 +580,11 @@ export const HOME_FAQS: FaqItem[] = [
   },
   {
     q: 'What will I learn?',
-    a: 'You will learn currency market mechanics, broker regulation, swap and commission costs, candlestick analysis, support and resistance, Smart Money Concepts (liquidity sweeps, order blocks, fair value gaps), risk-to-reward ratios, position sizing math, trade journaling, and trading psychology.',
+    a: 'You will learn currency market mechanics, broker regulation, swap and commission costs, candlestick analysis, Smart Money Concepts (liquidity sweeps, order blocks, fair value gaps), Institutional Order Flow (Volume Profile, Liquidity Heatmaps, Delta/CVD, Footprint Bid/Ask clusters), Options Net Gamma Exposure (GEX), risk-to-reward math, position sizing, and trading psychology.',
   },
   {
     q: 'How many lessons are available?',
-    a: 'Our core curriculum consists of 40 comprehensive, structured lessons organized into five progressive stages, complete with learning objectives, visual diagrams, and comprehension quizzes.',
+    a: 'Our core curriculum consists of 48 comprehensive, structured lessons organized into six progressive stages, complete with learning objectives, technical diagrams, worked examples, and comprehension quizzes.',
   },
   {
     q: 'Can I learn without depositing money?',
@@ -561,7 +631,7 @@ export const CLEAR_EXPECTATIONS_ROWS = [
   },
   {
     label: 'HOW STUDY WORKS',
-    value: 'Self-paced lessons across five stages, with clear outcomes and comprehension checks.',
+    value: 'Self-paced lessons across six stages—from fundamentals and ICT to Order Flow and GEX—with clear outcomes and comprehension checks.',
   },
   {
     label: 'WHERE CAPITAL SITS',
@@ -596,6 +666,6 @@ export const OPERATING_MODEL_FACTS = [
     num: '04',
     title: 'Education is free',
     description:
-      'All 40 lessons are accessible without a broker account or platform subscription. Deposits are never a condition of learning.',
+      'All 48 lessons are accessible without a broker account or platform subscription. Deposits are never a condition of learning.',
   },
 ];

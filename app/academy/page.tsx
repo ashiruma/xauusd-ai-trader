@@ -3,7 +3,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import CourseSchema from '@/components/CourseSchema';
-import { CURRICULUM_STAGES, HOME_VALUE_PROPS } from '@/lib/site-data';
+import {
+  CURRICULUM_STAGES,
+  CURRICULUM_TOTAL_LESSONS,
+  CURRICULUM_TOTAL_STAGES,
+  HOME_VALUE_PROPS,
+} from '@/lib/site-data';
 import { getLessonsSummary } from '@/lib/curriculum';
 import {
   SAVED_STAGES_STORAGE_KEY,
@@ -95,19 +100,19 @@ export default function AcademyPage() {
       {/* Dark Hero */}
       <PageHero
         id="academy-hero-title"
-        eyebrowPrimary="Forex Academy"
-        eyebrowSecondary="40 Lessons \u2022 5 Stages"
+        eyebrowPrimary="Forex &amp; Order Flow Academy"
+        eyebrowSecondary={`${CURRICULUM_TOTAL_LESSONS} Lessons \u2022 ${CURRICULUM_TOTAL_STAGES} Stages`}
         title={
           <>
-            Learn the Markets. Build Your
+            Learn the Markets. Read Order Flow.
             <br />
-            Foundation.
+            Trade With Edge.
           </>
         }
-        description="Develop your understanding of Forex trading through structured lessons covering market fundamentals, technical analysis, trading concepts and risk management. Forty lessons, five progressive stages, free educational access."
+        description={`Go beyond basic chart boxes. Master currency mechanics, ICT/SMC liquidity structure, Institutional Order Flow (Volume Profile, Liquidity Heatmaps, Delta/CVD, Footprint Clusters), Options Net Gamma Exposure (GEX), and quantitative risk discipline across ${CURRICULUM_TOTAL_LESSONS} progressive lessons.`}
         actions={[
           { label: 'Create a Free Learning Account', href: '/login', variant: 'gold', showArrow: true },
-          { label: 'Read the Syllabus', href: '#syllabus', variant: 'outline', showArrow: false },
+          { label: 'Stage 06: Order Flow & GEX', href: '/academy/lesson-41', variant: 'outline', showArrow: false },
           { label: 'Syllabus at a Glance', href: '/academy/syllabus', variant: 'outline', showArrow: false },
         ]}
       />
@@ -135,15 +140,21 @@ export default function AcademyPage() {
                 Built From First Principles, Not Shortcuts
               </h2>
               <p className="rd-section-intro">
-                The curriculum begins with absolute fundamentals &mdash; what Forex is, how currency pairs operate, what pips and lot sizes mean &mdash; before advancing to complex technical analysis.
+                The curriculum begins with absolute fundamentals &mdash; pips, lot sizes, broker regulation, and spreads &mdash; progresses through ICT/SMC market structure and risk math, and culminates in live Institutional Order Flow and Options Gamma (GEX) telemetry.
               </p>
+              <div style={{ marginTop: '20px' }}>
+                <Link href="/academy/hierarchy" className="rd-btn-outline-light" style={{ fontSize: '12px' }}>
+                  <span>Explore the 5-Tier Education Hierarchy</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </Link>
+              </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {[
                 {
                   title: 'Sequenced, not scattered',
-                  desc: 'Each unit assumes the previous one. You are not dropped into advanced concepts before the mechanics are clear.',
+                  desc: 'Each unit assumes the previous one. You master foundational mechanics and structural liquidity before adding Order Flow and GEX.',
                   icon: (
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <line x1="8" y1="6" x2="21" y2="6" />
@@ -156,8 +167,8 @@ export default function AcademyPage() {
                   ),
                 },
                 {
-                  title: 'Outcomes, not page counts',
-                  desc: 'Every stage states what you should be able to calculate or identify once it is complete.',
+                  title: 'Beyond static boxes: Order Flow + GEX',
+                  desc: 'Relying solely on Fair Value Gaps and Order Blocks creates blind spots. Stage 06 trains you on Heatmaps, Volume Profile, Delta, Footprint, and GEX.',
                   icon: (
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <polyline points="20 6 9 17 4 12" />
@@ -165,8 +176,8 @@ export default function AcademyPage() {
                   ),
                 },
                 {
-                  title: 'Self-paced by design',
-                  desc: 'Study around your own schedule. There are no live-session obligations to keep up with.',
+                  title: 'Skill over get-rich-quick hype',
+                  desc: 'Trading is a measurable discipline governed by risk math, unassisted comprehension exams, and post-trade auditing—never influencer shortcuts.',
                   icon: (
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <circle cx="12" cy="12" r="10" />
@@ -225,6 +236,126 @@ export default function AcademyPage() {
                     </p>
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
+          {/* Stage 06 Professional Telemetry Upgrade Banner */}
+          <div
+            style={{
+              marginTop: '36px',
+              background: '#0A1410',
+              border: '1px solid rgba(212, 175, 55, 0.35)',
+              borderRadius: 'var(--rd-radius)',
+              padding: '26px 28px',
+              color: '#F7F5EE',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '16px',
+                flexWrap: 'wrap',
+                marginBottom: '18px',
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: '#E5C07B',
+                    marginBottom: '4px',
+                  }}
+                >
+                  STAGE 06 INSTITUTIONAL UPGRADE &bull; LESSONS 41 TO 48
+                </div>
+                <h3
+                  style={{
+                    fontFamily: 'var(--font-serif)',
+                    fontSize: '20px',
+                    fontWeight: 500,
+                    color: '#FFFDF7',
+                    margin: 0,
+                  }}
+                >
+                  Professional Order Flow &amp; Dealer Positioning Pillars
+                </h3>
+              </div>
+              <Link href="/academy/lesson-41" className="rd-btn-gold" style={{ fontSize: '12px' }}>
+                <span>Open Stage 06</span>
+                <span aria-hidden="true">&rarr;</span>
+              </Link>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                gap: '12px',
+              }}
+            >
+              {[
+                {
+                  tool: 'HEAT MAP',
+                  lesson: 'L43',
+                  href: '/academy/lesson-43',
+                  desc: 'Track resting DOM bid/ask walls, stacking absorption & pulled bait orders.',
+                },
+                {
+                  tool: 'VOL PROFILE',
+                  lesson: 'L42',
+                  href: '/academy/lesson-42',
+                  desc: 'Map POC, 70% Value Area (VAH/VAL), HVNs & LVN imbalance rejections.',
+                },
+                {
+                  tool: 'DELTA & BIG TRADES',
+                  lesson: 'L44',
+                  href: '/academy/lesson-44',
+                  desc: 'Catch trapped breakout buyers with CVD divergence & block prints.',
+                },
+                {
+                  tool: 'FOOTPRINT',
+                  lesson: 'L45',
+                  href: '/academy/lesson-45',
+                  desc: 'Read intra-candle Bid x Ask clusters, 300%+ stacked imbalances & auctions.',
+                },
+                {
+                  tool: 'NET GAMMA (GEX)',
+                  lesson: 'L46',
+                  href: '/academy/lesson-46',
+                  desc: 'Read dealer hedging regimes (+GEX pinning vs -GEX expansion) & Call/Put Walls.',
+                },
+              ].map((pillar) => (
+                <Link
+                  key={pillar.tool}
+                  href={pillar.href}
+                  style={{
+                    background: '#11221B',
+                    border: '1px solid rgba(212, 175, 55, 0.22)',
+                    borderRadius: '6px',
+                    padding: '14px',
+                    textDecoration: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', fontWeight: 700, color: '#E5C07B' }}>
+                      {pillar.tool}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#6EE7B7', fontWeight: 700 }}>
+                      {pillar.lesson}
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '11.5px', lineHeight: 1.5, color: 'rgba(247, 245, 238, 0.78)' }}>
+                    {pillar.desc}
+                  </p>
+                </Link>
               ))}
             </div>
           </div>
@@ -317,7 +448,7 @@ export default function AcademyPage() {
                       flex: 1,
                     }}
                   >
-                    All 40 lessons, five stages, and every outcome on a single printable page.
+                    All {CURRICULUM_TOTAL_LESSONS} lessons, {CURRICULUM_TOTAL_STAGES} stages, and every outcome on a single printable page.
                   </p>
                   <Link
                     href="/academy/syllabus"
@@ -454,7 +585,7 @@ export default function AcademyPage() {
                     color: 'var(--rd-text-muted)',
                   }}
                 >
-                  {savedStageObjects.length}/5
+                  {savedStageObjects.length}/{CURRICULUM_TOTAL_STAGES}
                 </span>
               </div>
 
@@ -825,15 +956,15 @@ export default function AcademyPage() {
           <SectionHeader
             id="academy-syllabus-title"
             eyebrow="03 / SYLLABUS BREAKDOWN"
-            title="The 40-Lesson Learning Programme"
-            intro="Our complete Forex curriculum is organized into five progressive stages. All 40 lessons are available for self-paced study with clear outcomes and comprehension checks."
+            title={`The ${CURRICULUM_TOTAL_LESSONS}-Lesson Learning Programme`}
+            intro={`Our complete curriculum is organized into ${CURRICULUM_TOTAL_STAGES} progressive stages—from foundational mechanics and ICT structure to Order Flow and Net Gamma Exposure. All ${CURRICULUM_TOTAL_LESSONS} lessons include clear outcomes and comprehension checks.`}
             rightMeta={
               <span className="rd-section-right-pill">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
                   <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
                 </svg>
-                <span>40 LESSONS &bull; 5 STAGES</span>
+                <span>{CURRICULUM_TOTAL_LESSONS} LESSONS &bull; {CURRICULUM_TOTAL_STAGES} STAGES</span>
               </span>
             }
           />
@@ -939,7 +1070,7 @@ export default function AcademyPage() {
       <CTABand
         eyebrow="READY TO BEGIN STUDYING"
         title="Start Lesson 01: Foundations & Market Mechanics."
-        description="Jump straight into your first structured lesson. Forty progressive lessons, interactive quizzes, and zero broker deposit required."
+        description={`Jump straight into your first structured lesson. ${CURRICULUM_TOTAL_LESSONS} progressive lessons across ${CURRICULUM_TOTAL_STAGES} stages, interactive quizzes, and zero broker deposit required.`}
         primaryLabel="Begin Lesson 01"
         primaryHref="/academy/lesson-1"
         secondaryLabel="View Full Syllabus"

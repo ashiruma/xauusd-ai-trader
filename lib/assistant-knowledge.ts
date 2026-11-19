@@ -47,7 +47,7 @@ export const KNOWLEDGE_TOPICS = [
 
 1. Step 1: Register with JustMarkets using the official Velarion partner referral link (partner code: tohstb0d83). This establishes your broker account and subsidizes full platform access so you pay no platform subscription fees.
 2. Step 2: Open your trading account and fund the initial deposit directly with JustMarkets. We recommend the $10 Standard Cent account for new traders (1 lot = 1 oz gold) or the Pro account ($200) for institutional spreads.
-3. Step 3: Complete the Velarion Forex School sequentially. You must pass all 40 lessons and 6 essential risk checkpoints (leverage, margin, spread costs, loss asymmetry, stop loss sizing, and automation consent) to graduate.
+3. Step 3: Complete the Velarion Forex School sequentially. You must pass all 48 lessons and 6 essential risk checkpoints (leverage, margin, spread costs, loss asymmetry, stop loss sizing, and order flow/GEX verification) to graduate.
 4. Step 4: Securely link your trading account using least-privilege investor (read-only) credentials. Velarion never asks for or accepts master trading passwords; funds cannot be withdrawn or traded arbitrarily by external software.
 5. Step 5: Separately and explicitly opt into automated trading. For this release, automation is restricted to verified DEMO trading using Candidate Strategy v2 rules, equipped with instant Pause and Emergency Stop controls.
 
@@ -166,15 +166,12 @@ Because only read-only access is established, neither Velarion nor any third par
       'What are the 6 essential checkpoints?',
       'How to get started?'
     ],
-    generateAnswer: () => `The Velarion Forex School contains 40 sequential lessons structured across 5 progressive stages and 6 core risk checkpoints:
+    generateAnswer: () => `The Velarion Forex School contains 48 sequential lessons structured across 6 progressive stages and 6 core risk checkpoints:
 
 1. Structure and Checkpoints:
-- Checkpoint 1: Leverage and Notional Exposure (calculating contract size and true exposure).
-- Checkpoint 2: Margin Requirements and Liquidation Thresholds (calculating margin levels and stop-out triggers).
-- Checkpoint 3: Transaction Costs and Spread Drag (accounting for bid/ask spread, commission, and overnight swaps).
-- Checkpoint 4: Loss Asymmetry and Expectancy (understanding why equal percentage wins cannot offset equal percentage losses).
-- Checkpoint 5: Position Sizing and Capital Preservation (strict single-ticket 1% risk limit).
-- Checkpoint 6: Demo Validation and Automation Consent (understanding candidate strategy rules and fail-safe stop controls).
+- Stage 01 to 05 (Lessons 1-40): Currency mechanics, broker regulation, swaps/commissions, technical analysis, Smart Money Concepts (ICT liquidity sweeps, Order Blocks, Fair Value Gaps), documented strategies, risk math, and trading psychology.
+- Stage 06 (Lessons 41-48): Institutional Order Flow, Microstructure, and Options Dealer Positioning (Volume Profile POC/VAH/VAL/LVN, Liquidity Heatmaps, Volume Delta / CVD & Big Trades, Footprint Bid/Ask Clusters, Net Gamma Exposure GEX, and Futures-to-Gold execution).
+- Risk Checkpoints: Leverage and notional exposure, margin thresholds, transaction friction, loss asymmetry, 1% position sizing, and demo automation consent.
 
 2. Quiz Grading, Retry Policy and Timed Study Lockout:
 To graduate and unlock subsequent modules, every question in a checkpoint quiz must be answered correctly:
@@ -440,6 +437,60 @@ To eliminate over-trading and secure daily gains, every active verified trader a
 
 6. Net Positive Daily Capital Growth (Closing Balance > Starting Balance):
 Every setup requires a minimum 2.0:1 reward-to-risk ratio. The system activates an algorithmic trailing stop ratchet that moves stop loss to profit (+5 to +25 points) once +80 points gain is achieved. Combined with a 3.0% maximum daily drawdown circuit breaker, the risk architecture is designed to ensure the closing balance exceeds the starting balance.`
+  },
+  {
+    id: 'order_flow_microstructure_gex',
+    triggers: [
+      'order flow',
+      'footprint',
+      'heatmap',
+      'heat map',
+      'volume profile',
+      'poc',
+      'point of control',
+      'value area',
+      'delta',
+      'cvd',
+      'big trades',
+      'gex',
+      'gamma exposure',
+      'net gamma',
+      'gamma flip',
+      'call wall',
+      'put wall',
+      'auction market theory'
+    ],
+    title: 'Institutional Order Flow, Footprint, Volume Profile & Net Gamma Exposure (GEX)',
+    category: 'Order Flow & Microstructure',
+    links: [
+      { label: 'Stage 06: Order Flow & GEX', href: '/academy/lesson-41' },
+      { label: 'Education Hierarchy', href: '/academy/hierarchy' },
+      { label: 'Trading Glossary', href: '/academy/glossary' }
+    ],
+    suggestions: [
+      'How does the Forex School work?',
+      'What are the ICT/SMC rules?',
+      'How do I start the 5-step funnel?'
+    ],
+    generateAnswer: () => `Velarion Academy Stage 06 (Lessons 41 to 48) upgrades pure ICT/SMC chart patterns with five institutional Order Flow and Options Positioning tools:
+
+1. Volume Profile & Auction Market Theory (Lesson 42):
+- Plots executed volume by price rather than time: Point of Control (POC), 70% Value Area (VAH/VAL), High Volume Nodes (HVN), and Low Volume Nodes (LVN).
+- Aligns ICT Fair Value Gaps with LVNs and Naked POCs for structural confluence.
+
+2. Liquidity Heatmaps & DOM (Lesson 43):
+- Visualizes resting limit orders on the Depth of Market across price and time.
+- Teaches how to distinguish genuine Liquidity Stacking (absorption defense) from Liquidity Pulling and spoofing before sweeps.
+
+3. Volume Delta, CVD & Big Trades (Lesson 44):
+- Tracks aggressive Ask buys minus Bid sells, Cumulative Volume Delta (CVD), and institutional Big Trades prints.
+- Detects Delta Divergence and Passive Absorption where aggressive breakout buyers get trapped at key highs.
+
+4. Footprint Bid x Ask Clusters (Lesson 45):
+- X-rays inside each candle to read 300%+ Diagonal Imbalances, Stacked Imbalances, and Finished vs. Unfinished Auctions.
+
+5. Net Gamma Exposure (GEX) & Futures-to-Gold Mapping (Lessons 46-48):
+- Maps SPX and COMEX Gold (GC/GLD) Positive Gamma (+GEX) pinning regimes vs. Negative Gamma (-GEX) trend acceleration around the Gamma Flip, Call Wall, and Put Wall, plus EFP basis translation from COMEX GC onto MT5 XAUUSD.`
   }
 ];
 

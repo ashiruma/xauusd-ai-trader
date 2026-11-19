@@ -6,6 +6,8 @@ import {
   HOME_VALUE_PROPS,
   LEARNER_JOURNEY_STEPS,
   DOCUMENTED_MODELS,
+  CURRICULUM_TOTAL_LESSONS,
+  CURRICULUM_TOTAL_STAGES,
   TECHNOLOGY_CARDS,
   TRUST_CARDS,
 } from '@/lib/site-data';
@@ -19,32 +21,32 @@ import CTABand from '@/components/shared/CTABand';
 import styles from './home.module.css';
 
 export const metadata: Metadata = {
-  title: 'Velarion Academy | Institutional Gold (XAU/USD) Forex Trading Academy',
+  title: 'Velarion Academy | Institutional Gold (XAU/USD) & Order Flow Academy',
   description:
-    'Master Spot Gold (XAU/USD) and institutional forex trading with Velarion. Access our structured 40-lesson curriculum covering Smart Money Concepts, ICT liquidity sweeps, Photon mechanics, and quantitative risk discipline.',
+    'Master Spot Gold (XAU/USD) and institutional execution with Velarion. Access our structured 48-lesson curriculum covering Smart Money Concepts, ICT liquidity sweeps, Volume Profile, Liquidity Heatmaps, Footprint Clusters, Net Gamma Exposure (GEX), and quantitative risk discipline.',
   keywords: [
     'gold trading academy',
     'XAUUSD trading course',
-    'forex academy gold',
-    'institutional price action gold',
+    'order flow trading academy',
+    'footprint volume profile GEX',
     'smart money concepts gold',
     'ICT gold trading',
     'forex mentorship kenya',
     'spot gold execution',
   ],
   openGraph: {
-    title: 'Velarion Academy | Institutional Gold (XAU/USD) Forex Trading Academy',
+    title: 'Velarion Academy | Institutional Gold (XAU/USD) & Order Flow Academy',
     description:
-      'Master Spot Gold (XAU/USD) with 40 structured lessons covering Smart Money Concepts, institutional order flow, session expansions, and disciplined risk management.',
+      'Master Spot Gold (XAU/USD) with 48 structured lessons uniting Smart Money Concepts with Order Flow (Heatmap, Volume Profile, Delta, Footprint) and Net Gamma Exposure (GEX).',
     url: 'https://www.velarion.co.ke/',
     type: 'website',
-    images: [{ url: '/velarion_brand_navy.png', alt: 'Velarion Academy Gold Trading Education' }],
+    images: [{ url: '/velarion_brand_navy.png', alt: 'Velarion Academy Gold & Order Flow Education' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Velarion Academy | Institutional Gold (XAU/USD) Forex Trading Academy',
+    title: 'Velarion Academy | Institutional Gold (XAU/USD) & Order Flow Academy',
     description:
-      'Master Spot Gold (XAU/USD) with 40 structured lessons covering Smart Money Concepts, institutional order flow, session expansions, and disciplined risk management.',
+      'Master Spot Gold (XAU/USD) with 48 structured lessons uniting Smart Money Concepts with Order Flow (Heatmap, Volume Profile, Delta, Footprint) and Net Gamma Exposure (GEX).',
     images: ['/velarion_brand_navy.png'],
   },
 };
@@ -208,11 +210,11 @@ export default function HomePage() {
 
             <div className={styles.heroStatsCol} aria-label="Curriculum overview statistics">
               <div className={styles.heroStatRow}>
-                <span className={styles.heroStatNum} style={{ color: 'var(--brand-vermilion)' }}>40</span>
+                <span className={styles.heroStatNum} style={{ color: 'var(--brand-vermilion)' }}>{CURRICULUM_TOTAL_LESSONS}</span>
                 <span className={styles.heroStatLabel}>STRUCTURED LESSONS</span>
               </div>
               <div className={styles.heroStatRow}>
-                <span className={styles.heroStatNum}>05</span>
+                <span className={styles.heroStatNum}>{String(CURRICULUM_TOTAL_STAGES).padStart(2, '0')}</span>
                 <span className={styles.heroStatLabel}>PROGRESSIVE STAGES</span>
               </div>
               <div className={styles.heroStatRow}>
@@ -360,22 +362,22 @@ export default function HomePage() {
       </section>
 
       {/* =========================================================================
-          03 / Syllabus Breakdown: The 40-Lesson Learning Programme
+          03 / Syllabus Breakdown: The 48-Lesson Learning Programme
           ========================================================================= */}
       <section id="curriculum" className="rd-section" aria-labelledby="programme-title">
         <div className="rd-container">
           <SectionHeader
             id="programme-title"
             eyebrow="03 / SYLLABUS BREAKDOWN"
-            title="The 40-Lesson Learning Programme"
-            intro="Our complete Forex curriculum is organized into five progressive stages. All 40 lessons are available for self-paced study with clear outcomes and comprehension checks."
+            title={`The ${CURRICULUM_TOTAL_LESSONS}-Lesson Learning Programme`}
+            intro={`Our complete curriculum is organized into ${CURRICULUM_TOTAL_STAGES} progressive stages—from fundamentals and ICT liquidity to Institutional Order Flow (Heatmaps, Volume Profile, Delta, Footprint) and Net Gamma Exposure (GEX).`}
             rightMeta={
               <span className="rd-section-right-pill">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
                   <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
                 </svg>
-                <span>40 LESSONS &bull; 5 STAGES</span>
+                <span>{CURRICULUM_TOTAL_LESSONS} LESSONS &bull; {CURRICULUM_TOTAL_STAGES} STAGES</span>
               </span>
             }
           />
@@ -387,7 +389,7 @@ export default function HomePage() {
               Educational access is free. No broker account or deposit is required to study.
             </p>
             <Link href="/academy" className="rd-btn-gold">
-              <span>Explore Full 40-Lesson Academy</span>
+              <span>Explore Full {CURRICULUM_TOTAL_LESSONS}-Lesson Academy</span>
               <ArrowRightIcon />
             </Link>
           </div>
@@ -438,7 +440,7 @@ export default function HomePage() {
       </section>
 
       {/* =========================================================================
-          05 / Methodology: Structured Trading Methodologies (4 Models)
+          05 / Methodology: Structured Trading Methodologies (5 Models)
           ========================================================================= */}
       <section className="rd-section" aria-labelledby="strategies-title">
         <div className="rd-container">
@@ -446,7 +448,7 @@ export default function HomePage() {
             id="strategies-title"
             eyebrow="05 / METHODOLOGY"
             title="Structured Trading Methodologies"
-            intro="Explore our 4 quantitative execution models and analytical frameworks. These methodologies are presented as educational models to help learners understand how systematic rules remove emotion from market analysis."
+            intro="Explore our 5 quantitative execution models and analytical frameworks—from structural trend and liquidity setups to Order Flow Absorption & GEX Confluence. Presented strictly as educational models."
           />
 
           <div className={styles.modelsGrid}>

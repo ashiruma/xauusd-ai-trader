@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { COURSE_LESSON_COUNT } from '@/lib/courseProgress';
 import { reverseCompletedLessons, LOCKOUT_COOKIE_PREFIX, ATTEMPTS_COOKIE_PREFIX } from '@/lib/school-lockout';
 
 export const dynamic = 'force-dynamic';
@@ -21,9 +22,9 @@ export async function POST(request: Request) {
       ? rawLessonId
       : parseInt(String(rawLessonId).replace(/\D/g, ''), 10);
 
-    if (!Number.isInteger(currentLesson) || currentLesson < 1 || currentLesson > 40) {
+    if (!Number.isInteger(currentLesson) || currentLesson < 1 || currentLesson > COURSE_LESSON_COUNT) {
       return NextResponse.json(
-        { success: false, error: 'BAD_REQUEST', message: 'Valid lessonId (1-40) is required.' },
+        { success: false, error: 'BAD_REQUEST', message: `Valid lessonId (1-${COURSE_LESSON_COUNT}) is required.` },
         { status: 400 }
       );
     }
@@ -36,7 +37,9 @@ export async function POST(request: Request) {
       try {
         const parsed = JSON.parse(existingCookie);
         if (Array.isArray(parsed)) {
-          completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 30);
+          completedLessons = parsed.filter(
+            (n): n is number => typeof n === 'number' && n >= 1 && n <= COURSE_LESSON_COUNT
+          );
         }
       } catch {
         // ignore

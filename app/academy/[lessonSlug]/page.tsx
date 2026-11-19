@@ -13,8 +13,15 @@ import {
   FvgOrderBlockDiagram,
   SessionKillzonesDiagram,
   RiskRewardMatrixDiagram,
+  VolumeProfileDiagram,
+  LiquidityHeatmapDiagram,
+  DeltaAbsorptionDiagram,
+  FootprintClusterDiagram,
+  NetGammaExposureDiagram,
+  OrderFlowIctConfluenceDiagram,
 } from '@/components/academy/TradingDiagrams';
 import { getQuizForLesson, getCheatSheetData } from '@/lib/quizData';
+import { CURRICULUM_TOTAL_LESSONS } from '@/lib/site-data';
 import { RELEASE_POLICY } from '@/lib/release-policy';
 import { createClient } from '@/lib/supabase/server';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
@@ -136,7 +143,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
   }
 
   const prevLessonNum = lesson.globalNum > 1 ? lesson.globalNum - 1 : null;
-  const nextLessonNum = lesson.globalNum < 40 ? lesson.globalNum + 1 : null;
+  const nextLessonNum = lesson.globalNum < CURRICULUM_TOTAL_LESSONS ? lesson.globalNum + 1 : null;
   const legacyNum = lesson.legacyLessonNum ?? lesson.globalNum;
   const wordCount = lesson.content ? lesson.content.split(/\s+/).length : 500;
   const estReadingTime = `${Math.max(3, Math.ceil(wordCount / 180))} min read`;
@@ -150,7 +157,9 @@ export default async function LessonPage({ params }: LessonPageProps) {
       ? 'Stage 03 • Market Structure & Smart Money Concepts'
       : lesson.globalNum <= 33
       ? 'Stage 04 • Trading Strategies & Risk Architecture'
-      : 'Stage 05 • Psychology & System Evaluation';
+      : lesson.globalNum <= 40
+      ? 'Stage 05 • Psychology & System Evaluation'
+      : 'Stage 06 • Order Flow, Microstructure & GEX';
 
   const courseJsonLd = {
     '@context': 'https://schema.org',
@@ -168,16 +177,34 @@ export default async function LessonPage({ params }: LessonPageProps) {
   };
 
   const renderTechnicalDiagram = () => {
-    if (legacyNum === 1) {
+    if (lesson.globalNum === 41 || lesson.globalNum === 47 || lesson.globalNum === 48) {
+      return <OrderFlowIctConfluenceDiagram />;
+    }
+    if (lesson.globalNum === 42) {
+      return <VolumeProfileDiagram />;
+    }
+    if (lesson.globalNum === 43) {
+      return <LiquidityHeatmapDiagram />;
+    }
+    if (lesson.globalNum === 44) {
+      return <DeltaAbsorptionDiagram />;
+    }
+    if (lesson.globalNum === 45) {
+      return <FootprintClusterDiagram />;
+    }
+    if (lesson.globalNum === 46) {
+      return <NetGammaExposureDiagram />;
+    }
+    if (lesson.globalNum === 24 || legacyNum === 1) {
       return <SessionKillzonesDiagram />;
     }
-    if (legacyNum === 2 || legacyNum === 14 || legacyNum === 17) {
+    if (lesson.globalNum === 25 || legacyNum === 2 || legacyNum === 14 || legacyNum === 17) {
       return <SmcLiquiditySweepDiagram />;
     }
-    if (legacyNum === 3 || legacyNum === 15 || legacyNum === 18) {
+    if (lesson.globalNum === 26 || legacyNum === 3 || legacyNum === 15 || legacyNum === 18) {
       return <FvgOrderBlockDiagram />;
     }
-    if (legacyNum === 4 || legacyNum === 5 || legacyNum === 23) {
+    if (lesson.globalNum === 27 || lesson.globalNum === 29 || legacyNum === 4 || legacyNum === 5 || legacyNum === 23) {
       return <RiskRewardMatrixDiagram />;
     }
 
@@ -200,9 +227,9 @@ export default async function LessonPage({ params }: LessonPageProps) {
     return <SmcLiquiditySweepDiagram />;
   };
 
-  const cheatSheet = getCheatSheetData(legacyNum, lesson.title);
+  const cheatSheet = getCheatSheetData(lesson.globalNum, lesson.title);
   const quizQuestions =
-    lesson.isDraft && lesson.quiz ? [lesson.quiz] : getQuizForLesson(legacyNum, lesson.quiz);
+    lesson.isDraft && lesson.quiz ? [lesson.quiz] : getQuizForLesson(lesson.globalNum, lesson.quiz);
 
   const heroActions = [
     {
@@ -212,7 +239,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
       showArrow: true,
     },
     {
-      label: 'All 40 Lessons',
+      label: `All ${CURRICULUM_TOTAL_LESSONS} Lessons`,
       href: '/academy',
       variant: 'outline' as const,
     },
@@ -232,7 +259,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
 
       <PageHero
         eyebrowPrimary={stageLabel}
-        eyebrowSecondary={`Lesson ${String(lesson.globalNum).padStart(2, '0')} of 40 • ${estReadingTime}`}
+        eyebrowSecondary={`Lesson ${String(lesson.globalNum).padStart(2, '0')} of ${CURRICULUM_TOTAL_LESSONS} • ${estReadingTime}`}
         title={lesson.title}
         description={lesson.summary}
         actions={heroActions}
@@ -341,7 +368,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
             >
               <strong>DRAFT PLACEHOLDER &mdash; CONTENT TO BE SUPPLIED:</strong> This lesson route (
               <code>/academy/lesson-{lesson.globalNum}</code>) has been provisioned as part of the
-              40-lesson, 5-stage curriculum structure and is awaiting final editorial text approval.
+              {CURRICULUM_TOTAL_LESSONS}-lesson, 6-stage curriculum structure and is awaiting final editorial text approval.
             </div>
           )}
 
@@ -483,6 +510,49 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 }}
                 dangerouslySetInnerHTML={{ __html: lesson.example }}
               />
+            </section>
+          )}
+
+          {/* Section 4: Key Takeaways & Desk Pro Tip */}
+          {cheatSheet && cheatSheet.takeaways.length > 0 && (
+            <section
+              aria-label="Key Takeaways and Desk Pro Tip"
+              className="velarion-panel-ivory"
+              style={{ marginBottom: '32px' }}
+            >
+              <div className="panel-eyebrow" style={{ marginBottom: '12px' }}>
+                05 / Key Takeaways &amp; Execution Rule
+              </div>
+              <ul
+                style={{
+                  margin: '0 0 16px',
+                  paddingLeft: '18px',
+                  fontSize: '14px',
+                  color: '#1D3228',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '7px',
+                  lineHeight: 1.55,
+                }}
+              >
+                {cheatSheet.takeaways.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+              {cheatSheet.proTip && (
+                <div
+                  style={{
+                    borderTop: '1px solid rgba(20, 36, 28, 0.14)',
+                    paddingTop: '12px',
+                    fontSize: '13.5px',
+                    color: '#14241C',
+                    lineHeight: 1.55,
+                  }}
+                >
+                  <strong>Desk Pro Tip: </strong>
+                  {cheatSheet.proTip}
+                </div>
+              )}
             </section>
           )}
 

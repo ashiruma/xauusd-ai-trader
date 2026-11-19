@@ -43,7 +43,7 @@
       "lessonNum": 5,
       "globalNum": 5,
       "title": "Understanding Bid, Ask and Spread",
-      "summary": "Learn how the bid-ask spread works, how it represents transaction cost, and why spreads fluctuate with market volatility."
+      "summary": "Learn how the bid-ask spread works, how dealing desks exploit retail markups, and why ECN raw spread execution on JustMarkets protects your capital."
     },
     {
       "id": "b6",
@@ -70,7 +70,7 @@
       "lessonNum": 8,
       "globalNum": 8,
       "title": "Broker Types & Regulation",
-      "summary": "Understand dealing-desk vs. agency/ECN broker execution models, regulatory oversight, client fund segregation, and how to judge whether a broker is properly regulated."
+      "summary": "Differentiate dealing-desk (B-Book) vs. agency/ECN broker execution, verify Tier-1 regulatory licenses, and audit client fund segregation before opening any account."
     },
     {
       "id": "d2",
@@ -79,7 +79,7 @@
       "lessonNum": 9,
       "globalNum": 9,
       "title": "Swaps, Commission & Holding Costs",
-      "summary": "Compute total transaction cost across bid/ask spread, per-lot commission, and overnight rollover swap rates (including triple-swap Wednesday)."
+      "summary": "Compute true all-in transaction friction across bid-ask spread, per-lot commission, and overnight rollover swap rates including triple-swap Wednesday."
     },
     {
       "id": "b8",
@@ -115,7 +115,7 @@
       "lessonNum": 4,
       "globalNum": 13,
       "title": "Stop-Loss and Take-Profit",
-      "summary": "Master the twin pillars of trade risk management: defining your invalidation point and locking in profit targets."
+      "summary": "Master the mechanical invalidation framework from Photon Trading: setting objective stop losses beyond structural invalidation points and targeting institutional liquidity."
     },
     {
       "id": "b12",
@@ -133,7 +133,7 @@
       "lessonNum": 6,
       "globalNum": 15,
       "title": "Candlestick Charts",
-      "summary": "Read candlestick anatomy, interpret wicks and bodies, and identify key reversal patterns like Pin Bars and Engulfing candles."
+      "summary": "Read institutional candlestick anatomy: why candle bodies reveal true volume displacement while wicks expose liquidity sweeps and price rejection."
     },
     {
       "id": "i2",
@@ -151,7 +151,7 @@
       "lessonNum": 8,
       "globalNum": 17,
       "title": "Trendlines, Channels & Chart Structures",
-      "summary": "Construct objective trendlines and parallel channels, distinguish valid structural touches from forced lines, and spot momentum deceleration."
+      "summary": "Construct objective trendlines and parallel channels anchored to confirmed structural swings, and recognize when retail trendlines become institutional liquidity traps."
     },
     {
       "id": "d4",
@@ -160,7 +160,7 @@
       "lessonNum": 9,
       "globalNum": 18,
       "title": "Chart Timeframes & Execution Alignment",
-      "summary": "Coordinate higher-timeframe directional bias with lower-timeframe order execution, and manage order book slippage during volatile candles."
+      "summary": "Synchronize higher-timeframe narrative bias with lower-timeframe execution triggers while controlling bid-ask slippage and order routing behavior."
     },
     {
       "id": "i3",
@@ -214,7 +214,7 @@
       "lessonNum": 6,
       "globalNum": 24,
       "title": "Liquidity and Market Sessions",
-      "summary": "Master the 4 global sessions, London/NY overlap volume, Asian range sweeps, and the rollover danger hour."
+      "summary": "Master the ICT algorithmic timing framework: London and New York Killzones, Asian range liquidity sweeps (Judas Swing), and internal vs external liquidity flow."
     },
     {
       "id": "d5",
@@ -223,7 +223,7 @@
       "lessonNum": 7,
       "globalNum": 25,
       "title": "Order Blocks & Institutional Displacement",
-      "summary": "Identify institutional order blocks formed prior to impulsive displacement moves, and evaluate mitigation zones with clear invalidation rules."
+      "summary": "Identify genuine institutional Order Blocks formed before explosive displacement legs, evaluate the 50% Mean Threshold, and trade high-probability mitigation entries."
     },
     {
       "id": "d6",
@@ -232,7 +232,7 @@
       "lessonNum": 8,
       "globalNum": 26,
       "title": "Fair Value Gaps & Liquidity Pools",
-      "summary": "Map three-candle Fair Value Gaps (FVG) and external/internal liquidity pools where resting stop orders and institutional limit orders concentrate."
+      "summary": "Master 3-candle Fair Value Gaps (FVG), Consequent Encroachment (50%), and map Buy-side and Sell-side Liquidity pools where retail stop orders cluster."
     },
     {
       "id": "i9",
@@ -241,7 +241,7 @@
       "lessonNum": 1,
       "globalNum": 27,
       "title": "Risk-to-Reward Ratio",
-      "summary": "Master mathematical expectancy. Learn why a favorable risk-to-reward ratio allows you to be profitable even with a 40% win rate."
+      "summary": "Master mathematical expectancy: why a 1:3 asymmetric Risk-to-Reward ratio makes you profitable with only a 35% win rate, and how raw ECN spreads preserve your mathematical edge."
     },
     {
       "id": "i10",
@@ -286,7 +286,7 @@
       "lessonNum": 6,
       "globalNum": 32,
       "title": "Trend Pullback & Session Breakout Models",
-      "summary": "Document the complete rulebook, market conditions, entry triggers, and failure modes for the Trend Pullback (Model 01) and Session Breakout (Model 02) methodologies."
+      "summary": "Master the complete mechanical rulebooks, qualifying market regimes, entry triggers, and documented failure modes for Model 01 (Trend Pullback) and Model 02 (Session Breakout)."
     },
     {
       "id": "d8",
@@ -295,7 +295,7 @@
       "lessonNum": 7,
       "globalNum": 33,
       "title": "Liquidity Sweep & Mean Reversion Models",
-      "summary": "Document the complete rulebook, market conditions, entry triggers, and failure modes for the Liquidity Sweep (Model 03) and Mean Reversion (Model 04) methodologies."
+      "summary": "The complete rulebook for Model 03 (Liquidity Sweep / Turtle Soup) and Model 04 (Mean Reversion): identifying stop runs, confirming MSS with displacement, and executing high-R:R reversals."
     },
     {
       "id": "a4",
@@ -322,7 +322,7 @@
       "lessonNum": 3,
       "globalNum": 36,
       "title": "Advanced Market Structure",
-      "summary": "Master Fair Value Gaps (FVG), order blocks, internal versus external liquidity, and institutional order flow."
+      "summary": "Master advanced institutional market structure: Premium versus Discount pricing arrays, Equilibrium (50%), and Optimal Trade Entry (OTE 62%-79% retracement)."
     },
     {
       "id": "a7",
@@ -349,7 +349,7 @@
       "lessonNum": 6,
       "globalNum": 39,
       "title": "Cognitive Biases & Pre-Trade Checklists",
-      "summary": "Build mechanical pre-trade checklists to neutralize recency bias, loss aversion, overconfidence, and impulsive revenge trading."
+      "summary": "Neutralize recency bias, loss aversion, overconfidence, and revenge-trading tilt using a mandatory mechanical pre-trade checklist and automated lockout thresholds."
     },
     {
       "id": "d10",
@@ -358,7 +358,79 @@
       "lessonNum": 7,
       "globalNum": 40,
       "title": "Post-Trade Auditing & Long-Term Expectancy Review",
-      "summary": "Conduct structured weekly and monthly trade audits, separate execution errors from normal variance, and evaluate system health over 50+ trade samples."
+      "summary": "Conduct structured 50-trade statistical audits using the Process-vs-Outcome matrix, R-multiple distributions, and MAE/MFE telemetry to refine edge without curve-fitting."
+    },
+    {
+      "id": "of1",
+      "level": "advanced",
+      "levelTitle": "Institutional: Order Flow & Microstructure",
+      "lessonNum": 1,
+      "globalNum": 41,
+      "title": "Why Static ICT Boxes Fail Without Order Flow",
+      "summary": "Bridge structural price action (ICT/SMC) with real-time Auction Market Theory and Order Flow—understanding why static FVGs and Order Blocks are locations, not blind triggers."
+    },
+    {
+      "id": "of2",
+      "level": "advanced",
+      "levelTitle": "Institutional: Order Flow & Microstructure",
+      "lessonNum": 2,
+      "globalNum": 42,
+      "title": "Volume Profile & Auction Market Theory (POC, VAH/VAL & LVNs)",
+      "summary": "Read horizontal Volume Profile distributions—identifying the Point of Control (POC), 70% Value Area (VAH/VAL), High Volume Nodes, and Low Volume Nodes for precision entries."
+    },
+    {
+      "id": "of3",
+      "level": "advanced",
+      "levelTitle": "Institutional: Order Flow & Microstructure",
+      "lessonNum": 3,
+      "globalNum": 43,
+      "title": "Liquidity Heatmaps & Depth of Market (DOM)",
+      "summary": "Visualize live resting limit orders across price and time using Liquidity Heatmaps—distinguishing genuine institutional absorption walls from pulled orders and spoofing."
+    },
+    {
+      "id": "of4",
+      "level": "advanced",
+      "levelTitle": "Institutional: Order Flow & Microstructure",
+      "lessonNum": 4,
+      "globalNum": 44,
+      "title": "Aggressive Delta, Cumulative Volume Delta & Big Trades",
+      "summary": "Measure real buyer versus seller urgency using Bar Delta, Cumulative Volume Delta (CVD), Big Trades institutional prints, and Absorption Divergences."
+    },
+    {
+      "id": "of5",
+      "level": "advanced",
+      "levelTitle": "Institutional: Order Flow & Microstructure",
+      "lessonNum": 5,
+      "globalNum": 45,
+      "title": "Footprint Charts & Bid/Ask Cluster Anatomy",
+      "summary": "X-ray inside every candlestick using Bid x Ask Footprint clusters—spotting 300%+ Diagonal Imbalances, Stacked Imbalances, Candle POCs, and Unfinished Auctions."
+    },
+    {
+      "id": "of6",
+      "level": "advanced",
+      "levelTitle": "Institutional: Order Flow & Microstructure",
+      "lessonNum": 6,
+      "globalNum": 46,
+      "title": "Options Mechanics & Net Gamma Exposure (GEX)",
+      "summary": "Decode options market-maker delta hedging via Net Gamma Exposure (GEX)—identifying Positive Gamma pinning regimes, Negative Gamma volatility expansions, Gamma Flips, and Call/Put Walls."
+    },
+    {
+      "id": "of7",
+      "level": "advanced",
+      "levelTitle": "Institutional: Order Flow & Microstructure",
+      "lessonNum": 7,
+      "globalNum": 47,
+      "title": "The Unified Confluence Stack: ICT + Order Flow + GEX",
+      "summary": "Synthesize all five professional edge pillars—GEX Volatility Regime, ICT Liquidity/Killzones, Volume Profile LVN/POC, Heatmap Depth, and Footprint/Delta Absorption—into one cohesive execution protocol."
+    },
+    {
+      "id": "of8",
+      "level": "advanced",
+      "levelTitle": "Institutional: Order Flow & Microstructure",
+      "lessonNum": 8,
+      "globalNum": 48,
+      "title": "Cross-Market Tape Reading Lab: Futures (ES/SPX/GC) & Spot Gold",
+      "summary": "Translate centralized CME Futures Order Flow (COMEX GC Gold & E-mini ES/SPX) and SPX GEX context into disciplined Spot Gold (XAUUSD) execution on MT5 with EFP basis mapping."
     }
   ],
   "glossary": []

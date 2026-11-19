@@ -10,10 +10,10 @@ export default function FinancialProductSchema() {
     applicationCategory: 'FinanceApplication',
     operatingSystem: 'Web',
     description:
-      'Independent Forex education and trading development platform providing a structured 40-lesson curriculum across 5 stages, 4 documented analytical methodologies, and market analysis tools. Non-custodial platform with disclosed JustMarkets affiliate partnership (Code: tohstb0d83).',
+      'Independent Forex education and trading development platform providing a structured 48-lesson curriculum across 6 stages (including Institutional Order Flow, Footprint, Volume Profile, Heatmaps, and Net Gamma Exposure), 5 documented analytical methodologies, and market analysis tools. Non-custodial platform with disclosed JustMarkets affiliate partnership (Code: tohstb0d83).',
     featureList: [
-      `Comprehensive ${CURRICULUM_TOTAL_LESSONS}-lesson Forex Academy across 5 progressive stages`,
-      `${DOCUMENTED_MODELS_COUNT} documented analytical strategy models (Trend Pullback, Session Breakout, Liquidity Sweep, Mean Reversion)`,
+      `Comprehensive ${CURRICULUM_TOTAL_LESSONS}-lesson Forex & Order Flow Academy across 6 progressive stages`,
+      `${DOCUMENTED_MODELS_COUNT} documented analytical strategy models (Trend Pullback, Session Breakout, Liquidity Sweep, Mean Reversion, Order Flow Absorption & GEX Confluence)`,
       'Interactive charting workspace and AI-assisted market research',
       'Transparent risk and affiliate relationship disclosures',
     ],

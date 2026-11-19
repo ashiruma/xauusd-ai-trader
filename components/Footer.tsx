@@ -73,7 +73,7 @@ export default function Footer() {
             <h3 className="rd-footer-col-title">Forex Academy</h3>
             <ul className="rd-footer-links">
               <li>
-                <Link href="/academy">40-Lesson Curriculum</Link>
+                <Link href="/academy">48-Lesson Curriculum</Link>
               </li>
               <li>
                 <Link href="/academy/syllabus">Syllabus at a Glance</Link>
@@ -95,6 +95,9 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/academy/lesson-34">05. Risk &amp; Psychology</Link>
+              </li>
+              <li>
+                <Link href="/academy/lesson-41">06. Order Flow &amp; GEX</Link>
               </li>
             </ul>
           </div>

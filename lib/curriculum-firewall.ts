@@ -1,10 +1,12 @@
 // lib/curriculum-firewall.ts
+import { COURSE_LESSON_COUNT } from './courseProgress';
+
 /**
  * Server-authoritative Educational Access and Sequential Progression Policy.
  * Enforces curriculum checkpoints:
  * - Gate 1: Account Required — Students must create a free account to enjoy the free education.
  * - Checkpoint 1 (Lessons 3-5): Requires linking JustMarkets MT5 account.
- * - Checkpoint 2 (Lessons 6-40): Students must fund their accounts to finish school.
+ * - Checkpoint 2 (Lessons 6-48): Students must fund their accounts to finish school.
  * Strictly adheres to Universal System Rules: Zero emojis, Data Leak Prevention.
  */
 
@@ -37,12 +39,12 @@ export interface FirewallResult {
  */
 export function getNextSequentialLesson(completedLessons: number[]): number {
   const completedSet = new Set(completedLessons);
-  for (let i = 1; i <= 40; i++) {
+  for (let i = 1; i <= COURSE_LESSON_COUNT; i++) {
     if (!completedSet.has(i)) {
       return i;
     }
   }
-  return 41; // Curriculum complete
+  return COURSE_LESSON_COUNT + 1; // Curriculum complete
 }
 
 /**

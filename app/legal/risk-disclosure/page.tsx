@@ -87,7 +87,7 @@ export default function RiskDisclosurePage() {
             5. Education Does Not Guarantee Profitability
           </h2>
           <p>
-            Completing Velarion 40-lesson Forex Academy curriculum and passing comprehension checks demonstrates theoretical understanding of market mechanics and risk frameworks. Educational completion does not eliminate market risk, ensure trade profitability, or protect against psychological execution error.
+            Completing Velarion 48-lesson Forex &amp; Order Flow Academy curriculum and passing comprehension checks demonstrates theoretical understanding of market mechanics, microstructure telemetry, and risk frameworks. Educational completion does not eliminate market risk, ensure trade profitability, or protect against psychological execution error.
           </p>
         </section>
       </div>

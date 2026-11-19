@@ -40,7 +40,7 @@ const PLATFORM_DROPDOWN: DropdownGroup = {
     {
       href: '/strategies',
       label: 'Trading Strategies',
-      description: '4 systematic quantitative execution frameworks',
+      description: '5 systematic execution & Order Flow frameworks',
       icon: (
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <polygon points="12 2 2 7 12 12 22 7 12 2" />

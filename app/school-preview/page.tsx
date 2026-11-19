@@ -49,8 +49,15 @@ export default function SchoolPreviewPage() {
       num: '06',
       title: 'Algorithmic Automation Consent and Emergency Controls',
       summary: 'Automated trading governance principles: why automation is off by default, how pre-trade ATR risk filters work, and how to operate instant pause and emergency stop controls.',
-      lessonRef: 'Lesson 30',
+      lessonRef: 'Lesson 38',
       focus: 'System Governance',
+    },
+    {
+      num: '07',
+      title: 'Order Flow, Footprint, Volume Profile & GEX Regime Confirmation',
+      summary: 'Move beyond static ICT Fair Value Gaps and Order Blocks by validating liquidity levels with Volume Profile (POC/LVN), Heatmap depth, Big Trades Delta Divergence, Footprint Stacked Imbalances, and Net Gamma Exposure (GEX).',
+      lessonRef: 'Lessons 41–48',
+      focus: 'Institutional Microstructure',
     },
   ];
 
@@ -83,7 +90,7 @@ export default function SchoolPreviewPage() {
             Velarion Forex School Curriculum
           </h1>
           <p style={{ fontSize: '15px', color: 'var(--text-secondary)', maxWidth: '720px', marginTop: '8px', lineHeight: 1.6 }}>
-            Explore the complete 40-lesson structured curriculum. All lessons are free to study &mdash; from foundational market mechanics to advanced risk management. Develop your analysis with structured education before risking capital.
+            Explore the complete 48-lesson structured curriculum across 6 stages. All lessons are free to study &mdash; from foundational market mechanics and ICT/SMC structure to Institutional Order Flow, Footprint Charts, and Net Gamma Exposure (GEX).
           </p>
         </div>
       </section>
@@ -177,7 +184,7 @@ export default function SchoolPreviewPage() {
             Ready to Begin Your Education?
           </h3>
           <p style={{ fontSize: '14px', color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto 24px', lineHeight: 1.6 }}>
-            Access all 40 lessons free in the Velarion Academy. Master currency mechanics, technical structure, Smart Money Concepts, and risk management. No broker account or deposit required.
+            Access all 48 lessons free in the Velarion Academy. Master currency mechanics, Smart Money Concepts, Volume Profile, Liquidity Heatmaps, Footprint Clusters, Net Gamma Exposure, and risk management. No broker account or deposit required.
           </p>
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

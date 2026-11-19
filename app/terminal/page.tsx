@@ -208,7 +208,7 @@ export default async function TerminalPage() {
                   fontFamily: 'var(--font-sans)',
                 }}
               >
-                <span>Forex Academy (40 Lessons)</span>
+                <span>Forex Academy (48 Lessons)</span>
                 <span aria-hidden="true" style={{ color: 'var(--rd-text-muted, #72877B)' }}>
                   &rarr;
                 </span>
@@ -257,7 +257,7 @@ export default async function TerminalPage() {
                 Sign in to open the live terminal
               </h2>
               <p style={{ fontSize: '14px', color: 'var(--rd-text-secondary, #3B443E)', lineHeight: 1.6, margin: '0 0 20px' }}>
-                Live MT5 telemetry is only shown to signed-in accounts. The 40-lesson academy stays free without an account.
+                Live MT5 telemetry is only shown to signed-in accounts. The 48-lesson academy stays free without an account.
               </p>
               <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
                 <Link href="/login?redirect=/terminal" className="rd-btn rd-btn-gold" style={{ textDecoration: 'none' }}>

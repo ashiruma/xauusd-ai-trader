@@ -31,9 +31,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });
     }
 
-    // Limit on-demand synthesis length to prevent abuse (e.g. 5,000 chars)
-    if (text.length > 5000) {
-      return NextResponse.json({ error: 'Text exceeds maximum length of 5000 characters' }, { status: 400 });
+    // Limit on-demand synthesis length to prevent abuse (e.g. 10,000 chars)
+    if (text.length > 10000) {
+      return NextResponse.json({ error: 'Text exceeds maximum length of 10000 characters' }, { status: 400 });
     }
 
     if (!fs.existsSync(CACHE_DIR)) {

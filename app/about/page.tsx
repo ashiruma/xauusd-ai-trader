@@ -10,7 +10,7 @@ import CTABand from '@/components/shared/CTABand';
 export const metadata: Metadata = {
   title: 'About Velarion Academy | Mission & Operating Model',
   description:
-    'Velarion Academy is an independent Forex education and trading development platform providing a 40-lesson curriculum, trading strategy documentation, and analytical tools.',
+    'Velarion Academy is an independent Forex and Order Flow education platform providing a 48-lesson curriculum, strategy documentation, and analytical tools.',
   alternates: {
     canonical: '/about',
   },
@@ -85,7 +85,8 @@ export default function AboutPage() {
                 <p style={{ margin: 0 }}>
                   The platform begins with currency mechanics, quote reading, spreads and contract
                   sizing, then progresses through execution, market structure, Smart Money Concepts,
-                  risk architecture and trading psychology.
+                  risk architecture, trading psychology, and Institutional Order Flow (Volume Profile,
+                  Liquidity Heatmaps, Delta, Footprint Clusters, and Net Gamma Exposure).
                 </p>
                 <p style={{ margin: 0 }}>
                   Everything is sequenced so a complete beginner can build foundational literacy

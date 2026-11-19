@@ -37,7 +37,7 @@ export default function TechnologyPage() {
               arrow: true,
             },
             {
-              label: 'Forex Academy (40 Lessons)',
+              label: 'Forex Academy (48 Lessons)',
               href: '/academy',
               variant: 'outline-light',
             },

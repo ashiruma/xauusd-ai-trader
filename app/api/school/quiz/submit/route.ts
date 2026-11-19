@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateLessonAccess } from '@/lib/curriculum-firewall';
+import { COURSE_LESSON_COUNT } from '@/lib/courseProgress';
 import { getQuizForLesson } from '@/lib/quizData';
 import { hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
 import {
@@ -46,7 +47,9 @@ export async function POST(request: Request) {
       try {
         const parsed = JSON.parse(existingCookie);
         if (Array.isArray(parsed)) {
-          completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 40);
+          completedLessons = parsed.filter(
+            (n): n is number => typeof n === 'number' && n >= 1 && n <= COURSE_LESSON_COUNT
+          );
         }
       } catch {
         // ignore

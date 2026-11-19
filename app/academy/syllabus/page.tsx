@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { CURRICULUM_STAGES } from '@/lib/site-data';
+import { CURRICULUM_STAGES, CURRICULUM_TOTAL_LESSONS, CURRICULUM_TOTAL_STAGES } from '@/lib/site-data';
 import { getLessonsSummary } from '@/lib/curriculum';
 import PageHero from '@/components/shared/PageHero';
 import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
@@ -21,10 +21,10 @@ export default function SyllabusAtAGlancePage() {
     <div className="rd-page">
       <PageHero
         id="syllabus-hero-title"
-        eyebrowPrimary="Forex Academy"
-        eyebrowSecondary="Syllabus at a Glance \u2022 40 Lessons"
-        title="The Complete 40-Lesson Syllabus at a Glance"
-        description="All 40 lessons across five progressive stages on a single printable reference sheet, including every stage learning outcome and direct lesson links."
+        eyebrowPrimary="Forex &amp; Order Flow Academy"
+        eyebrowSecondary={`Syllabus at a Glance \u2022 ${CURRICULUM_TOTAL_LESSONS} Lessons`}
+        title={`The Complete ${CURRICULUM_TOTAL_LESSONS}-Lesson Syllabus at a Glance`}
+        description={`All ${CURRICULUM_TOTAL_LESSONS} lessons across ${CURRICULUM_TOTAL_STAGES} progressive stages—from currency fundamentals and ICT structure to Volume Profile, Liquidity Heatmaps, Footprint Clusters, and Net Gamma Exposure (GEX)—on a single printable reference sheet.`}
         actions={[
           { label: 'Back to Forex Academy', href: '/academy', variant: 'outline', showArrow: false },
           { label: 'Browse Trading Glossary', href: '/academy/glossary', variant: 'outline', showArrow: false },
@@ -51,10 +51,10 @@ export default function SyllabusAtAGlancePage() {
                 <span>PRINTABLE REFERENCE SHEET</span>
               </div>
               <h2 id="syllabus-sheet-title" className="rd-h2" style={{ marginBottom: '6px' }}>
-                40 Structured Lessons Across 5 Progressive Stages
+                {CURRICULUM_TOTAL_LESSONS} Structured Lessons Across {CURRICULUM_TOTAL_STAGES} Progressive Stages
               </h2>
               <p className="rd-section-intro">
-                Lessons marked with a Draft badge are scheduled curriculum expansions awaiting final content approval.
+                Every lesson includes learning objectives, real-market execution examples, institutional diagrams, and unassisted comprehension assessments.
               </p>
             </div>
 

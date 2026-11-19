@@ -70,5 +70,6 @@ export function getStageNumberForLesson(globalNum: number): number {
   if (globalNum <= 18) return 2;
   if (globalNum <= 26) return 3;
   if (globalNum <= 33) return 4;
-  return 5;
+  if (globalNum <= 40) return 5;
+  return 6;
 }

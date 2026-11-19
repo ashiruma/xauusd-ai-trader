@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { QuizQuestion } from '@/lib/curriculum';
 import {
   COURSE_PROGRESS_STORAGE_KEY,
+  COURSE_LESSON_COUNT,
+  COURSE_STAGE_COUNT,
   parseCourseProgress,
   saveCourseProgress,
 } from '@/lib/courseProgress';
@@ -294,7 +296,7 @@ export default function LessonQuiz({
               Foundation Track: {foundationCompletedCount} of 5 Lessons Completed
             </span>
             <span className="lesson-quiz-progress-secondary" style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)' }}>
-              Advanced Quantitative Track: Lessons 6&ndash;40 (5 Progressive Stages)
+              Advanced Quantitative Track: Lessons 6&ndash;{COURSE_LESSON_COUNT} ({COURSE_STAGE_COUNT} Progressive Stages)
             </span>
           </div>
 
@@ -302,7 +304,7 @@ export default function LessonQuiz({
             <div
               className="lesson-quiz-progress-foundation"
               style={{
-                width: `${Math.min(100, (foundationCompletedCount / 5) * 100 * (5 / 40))}%`,
+                width: `${Math.min(100, (foundationCompletedCount / 5) * 100 * (5 / COURSE_LESSON_COUNT))}%`,
                 height: '100%',
                 background: 'var(--accent-green)',
                 transition: 'width 0.4s ease'
@@ -311,7 +313,7 @@ export default function LessonQuiz({
             <div
               className="lesson-quiz-progress-sponsored"
               style={{
-                width: `${(35 / 40) * 100}%`,
+                width: `${((COURSE_LESSON_COUNT - 5) / COURSE_LESSON_COUNT) * 100}%`,
                 height: '100%',
                 background: 'var(--accent-gold-subtle)',
                 marginLeft: '2px'
@@ -858,7 +860,7 @@ export default function LessonQuiz({
             </h2>
 
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '20px' }}>
-              Congratulations on mastering Lessons 1 to 5! To unlock the remaining advanced curriculum (Lessons 6 through 40) and finish school, fund your linked JustMarkets account (minimum deposit from $10 on Standard Cent or $50 on Standard).
+              Congratulations on mastering Lessons 1 to 5! To unlock the remaining advanced curriculum (Lessons 6 through {COURSE_LESSON_COUNT}) and finish school, fund your linked JustMarkets account (minimum deposit from $10 on Standard Cent or $50 on Standard).
             </p>
 
             {/* 4 Compelling Value Drivers */}
@@ -877,7 +879,7 @@ export default function LessonQuiz({
             }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>
-                <span><strong>Full Curriculum Access:</strong> Lessons 6 to 40 unlocked, covering institutional order blocks, FVGs, liquidity sweeps, and multi-session models.</span>
+                <span><strong>Full Curriculum Access:</strong> Lessons 6 to {COURSE_LESSON_COUNT} unlocked, covering institutional order blocks, FVGs, liquidity sweeps, Volume Profile, Heatmaps, Footprint, and Net Gamma Exposure (GEX).</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <span style={{ color: 'var(--accent-gold)', fontWeight: 800, flexShrink: 0 }}>[+]</span>

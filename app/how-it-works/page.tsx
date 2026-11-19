@@ -424,7 +424,7 @@ export default function HowItWorksPage() {
                     margin: 0,
                   }}
                 >
-                  All 40 lessons are available without a broker account. Education comes before any
+                  All 48 lessons across 6 stages are available without a broker account. Education comes before any
                   capital decision.
                 </p>
               </div>

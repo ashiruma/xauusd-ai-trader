@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   COURSE_PROGRESS_STORAGE_KEY,
   COURSE_PROGRESS_CHANGED_EVENT,
+  COURSE_LESSON_COUNT,
   parseCourseProgress,
   nextCourseLesson,
 } from '@/lib/courseProgress';
@@ -153,7 +154,7 @@ export default function CourseProgressGate({
   }
 
   // Calculate next allowed lesson in sequential progression
-  const nextAllowed = nextCourseLesson(completed, 40);
+  const nextAllowed = nextCourseLesson(completed, COURSE_LESSON_COUNT);
   const isAlreadyCompleted = completed.includes(lessonNum);
   const isNextInSequence = lessonNum === nextAllowed;
 
@@ -346,7 +347,7 @@ export default function CourseProgressGate({
     );
   }
 
-  // 5. Checkpoint 02: Lessons 6 to 40 require funded JustMarkets account ("they MUST fund their accounts to finish school")
+  // 5. Checkpoint 02: Lessons 6 to 48 require funded JustMarkets account ("they MUST fund their accounts to finish school")
   if (lessonNum >= 6 && !isFunded) {
     return (
       <div style={{ maxWidth: '820px', margin: '40px auto 80px', padding: '0 20px' }}>
@@ -408,7 +409,7 @@ export default function CourseProgressGate({
               margin: '0 auto 24px',
             }}
           >
-            Congratulations on completing the Foundation Stage! To unlock the remaining advanced curriculum (Lessons 6 through 40), access live algorithmic execution models, and finish school, fund your linked JustMarkets account.
+            Congratulations on completing the Foundation Stage! To unlock the remaining advanced curriculum (Lessons 6 through {COURSE_LESSON_COUNT}), covering Smart Money Concepts, Order Flow, Footprint Charts, and GEX, fund your linked JustMarkets account.
           </p>
 
           <div

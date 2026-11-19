@@ -716,3 +716,595 @@ export function DiagramTeaserPreview({ lessonNum }: { lessonNum: number }) {
     </div>
   );
 }
+
+// ============================================================================
+// 6. VOLUME PROFILE & AUCTION MARKET THEORY DIAGRAM (LESSON 42)
+// ============================================================================
+export function VolumeProfileDiagram() {
+  const profileBars = [
+    { y: 52, w: 48, type: 'tail' },
+    { y: 70, w: 68, type: 'tail' },
+    { y: 88, w: 122, type: 'va' },
+    { y: 106, w: 42, type: 'lvn' },
+    { y: 124, w: 158, type: 'va' },
+    { y: 142, w: 196, type: 'va' },
+    { y: 160, w: 256, type: 'poc' },
+    { y: 178, w: 204, type: 'va' },
+    { y: 196, w: 168, type: 'va' },
+    { y: 214, w: 136, type: 'va' },
+    { y: 232, w: 112, type: 'va' },
+    { y: 250, w: 58, type: 'tail' },
+    { y: 268, w: 40, type: 'tail' },
+  ];
+
+  return (
+    <div style={{ width: '100%', background: '#062F25', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#F59E0B', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.3)', padding: '2px 8px', borderRadius: '4px' }}>
+            VOLUME PROFILE
+          </span>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
+            POC &bull; 70% Value Area (VAH / VAL) &bull; Low Volume Node + FVG Confluence
+          </span>
+        </div>
+        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'rgba(253, 252, 248, 0.7)' }}>
+          GC / XAUUSD AUCTION MAP
+        </span>
+      </div>
+
+      <div style={{ width: '100%', overflowX: 'auto' }}>
+        <svg viewBox="0 0 860 340" style={{ width: '100%', minWidth: '640px', height: 'auto', display: 'block', background: '#062F25' }} role="img" aria-label="Volume Profile POC VAH VAL and LVN Diagram">
+          <defs>
+            <pattern id="grid-pattern-vp" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(197, 160, 89, 0.2)" strokeWidth="0.7" strokeDasharray="2,2" />
+            </pattern>
+          </defs>
+          <rect width="860" height="340" fill="url(#grid-pattern-vp)" />
+
+          {/* Shaded 70% Value Area */}
+          <rect x="60" y="88" width="740" height="156" fill="rgba(56, 189, 248, 0.06)" />
+          <line x1="60" y1="88" x2="800" y2="88" stroke="#38BDF8" strokeWidth="1.4" strokeDasharray="5,4" />
+          <text x="70" y="80" fill="#7DD3FC" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            VALUE AREA HIGH (VAH) &bull; $2,648.00
+          </text>
+
+          {/* LVN + FVG Highlight Band */}
+          <rect x="60" y="102" width="740" height="22" fill="rgba(244, 63, 94, 0.14)" stroke="#F43F5E" strokeWidth="1" strokeDasharray="3,3" />
+          <text x="530" y="117" fill="#FDA4AF" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            LVN + BEARISH FVG REJECTION ZONE
+          </text>
+
+          {/* POC Line */}
+          <line x1="60" y1="167" x2="800" y2="167" stroke="#F59E0B" strokeWidth="2" />
+          <text x="70" y="160" fill="#FDE68A" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="800">
+            POINT OF CONTROL (POC / nPOC TARGET) &bull; $2,641.50
+          </text>
+
+          {/* VAL Line */}
+          <line x1="60" y1="244" x2="800" y2="244" stroke="#38BDF8" strokeWidth="1.4" strokeDasharray="5,4" />
+          <text x="70" y="260" fill="#7DD3FC" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            VALUE AREA LOW (VAL) &bull; $2,634.00
+          </text>
+
+          {/* Horizontal Volume Histogram on Left */}
+          {profileBars.map((b, i) => {
+            const fill =
+              b.type === 'poc'
+                ? '#F59E0B'
+                : b.type === 'lvn'
+                ? '#F43F5E'
+                : b.type === 'va'
+                ? 'rgba(56, 189, 248, 0.55)'
+                : 'rgba(148, 163, 184, 0.35)';
+            return <rect key={i} x={60} y={b.y} width={b.w} height="13" rx="2" fill={fill} />;
+          })}
+
+          {/* Price Action Sequence (Sweep above VAH -> Breakdown through LVN -> Retest LVN -> Drop to POC) */}
+          <polyline
+            points="350,210 385,180 415,192 450,152 485,168 515,62 550,136 585,112 645,167 705,235"
+            fill="none"
+            stroke="#FFFDF7"
+            strokeWidth="2.4"
+          />
+          <circle cx="515" cy="62" r="5" fill="#F59E0B" />
+          <text x="526" y="64" fill="#FDE68A" fontSize="10" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            SWEEP ABOVE VAH
+          </text>
+
+          <circle cx="585" cy="112" r="6" fill="#F43F5E" stroke="#FFFDF7" strokeWidth="1.5" />
+          <text x="598" y="138" fill="#10B981" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            SHORT ENTRY @ LVN + FVG
+          </text>
+
+          <circle cx="645" cy="167" r="5" fill="#10B981" />
+          <text x="656" y="182" fill="#6EE7B7" fontSize="10" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            TP1 @ POC
+          </text>
+        </svg>
+      </div>
+
+      <div style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: 'rgba(253, 252, 248, 0.72)', borderTop: '1px solid rgba(197, 160, 89, 0.25)', paddingTop: '10px' }}>
+        <div><strong style={{ color: '#FDE68A' }}>POC:</strong> Highest traded volume acceptance level and prime mean-reversion magnet.</div>
+        <div><strong style={{ color: '#FDA4AF' }}>LVN + FVG:</strong> Low-volume inefficiency where price moves rapidly and rejects sharply on retest.</div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 7. LIQUIDITY HEATMAP & DOM ABSORPTION DIAGRAM (LESSON 43)
+// ============================================================================
+export function LiquidityHeatmapDiagram() {
+  return (
+    <div style={{ width: '100%', background: '#062F25', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#F43F5E', background: 'rgba(244, 63, 94, 0.14)', border: '1px solid rgba(244, 63, 94, 0.35)', padding: '2px 8px', borderRadius: '4px' }}>
+            HEAT MAP / DOM
+          </span>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
+            Resting Limit Liquidity &bull; Stacking Absorption vs. Pulled Bait Walls
+          </span>
+        </div>
+        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'rgba(253, 252, 248, 0.7)' }}>
+          DEPTH OF MARKET OVER TIME
+        </span>
+      </div>
+
+      <div style={{ width: '100%', overflowX: 'auto' }}>
+        <svg viewBox="0 0 860 340" style={{ width: '100%', minWidth: '640px', height: 'auto', display: 'block', background: '#051B15' }} role="img" aria-label="Liquidity Heatmap Stacking vs Pulling Diagram">
+          <defs>
+            <linearGradient id="heat-stack-ask" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.35" />
+              <stop offset="65%" stopColor="#F43F5E" stopOpacity="0.85" />
+              <stop offset="100%" stopColor="#F43F5E" stopOpacity="0.2" />
+            </linearGradient>
+            <linearGradient id="heat-pull" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.65" />
+              <stop offset="55%" stopColor="#F59E0B" stopOpacity="0.55" />
+              <stop offset="58%" stopColor="#F59E0B" stopOpacity="0.04" />
+              <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.04" />
+            </linearGradient>
+          </defs>
+
+          <rect width="860" height="340" fill="#051B15" />
+
+          {/* Stacked Genuine Ask Wall */}
+          <rect x="60" y="62" width="730" height="20" rx="2" fill="url(#heat-stack-ask)" />
+          <text x="72" y="54" fill="#FDA4AF" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="800">
+            STACKED ASK LIQUIDITY WALL (480 -&gt; 720 CONTRACTS) &bull; REAL RESISTANCE
+          </text>
+
+          {/* Pulled / Spoofed Ask Wall Lower Down */}
+          <rect x="60" y="152" width="420" height="14" rx="2" fill="url(#heat-pull)" />
+          <text x="72" y="144" fill="#FDE68A" fontSize="10" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            PULLED OFFER WALL (VANISHES BEFORE CONTACT) &rarr; NO RESISTANCE
+          </text>
+
+          {/* Resting Bid Support Band Below */}
+          <rect x="60" y="272" width="730" height="18" rx="2" fill="rgba(16, 185, 129, 0.45)" />
+          <text x="72" y="306" fill="#6EE7B7" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            RESTING BID SUPPORT POOL &bull; TARGET LIQUIDITY SHELF
+          </text>
+
+          {/* Price Line Driving Through Pulled Wall and Absorbing at Stacked Ask Wall */}
+          <polyline
+            points="80,255 150,235 210,248 260,185 320,170 365,135 440,108 510,72 560,115 640,210 730,275"
+            fill="none"
+            stroke="#FFFDF7"
+            strokeWidth="2.5"
+          />
+
+          {/* Pulled Wall Cross Point */}
+          <circle cx="320" cy="170" r="5" fill="#F59E0B" />
+          <line x1="320" y1="170" x2="320" y2="210" stroke="#F59E0B" strokeWidth="1" strokeDasharray="3,2" />
+          <text x="330" y="216" fill="#FDE68A" fontSize="10" fontFamily="var(--font-mono, monospace)">
+            ORDERS PULLED: DO NOT SHORT HERE
+          </text>
+
+          {/* Absorption Event at Top Stacked Wall */}
+          <circle cx="510" cy="72" r="11" fill="rgba(244, 63, 94, 0.35)" stroke="#F43F5E" strokeWidth="2" />
+          <text x="530" y="76" fill="#FFFDF7" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="800">
+            ABSORPTION CONFIRMED -&gt; SHORT TO BID POOL
+          </text>
+        </svg>
+      </div>
+
+      <div style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: 'rgba(253, 252, 248, 0.72)', borderTop: '1px solid rgba(197, 160, 89, 0.25)', paddingTop: '10px' }}>
+        <div><strong style={{ color: '#FDA4AF' }}>Stacking:</strong> Limit size grows as price arrives—institutions are absorbing market flow.</div>
+        <div><strong style={{ color: '#FDE68A' }}>Pulling:</strong> Limit orders cancel right before touch—step aside as price slices through.</div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 8. DELTA DIVERGENCE & BIG TRADES ABSORPTION DIAGRAM (LESSON 44)
+// ============================================================================
+export function DeltaAbsorptionDiagram() {
+  return (
+    <div style={{ width: '100%', background: '#062F25', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#10B981', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '2px 8px', borderRadius: '4px' }}>
+            DELTA &amp; BIG TRADES
+          </span>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
+            Passive Absorption &bull; Trapped Big Trades &bull; CVD Divergence
+          </span>
+        </div>
+        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'rgba(253, 252, 248, 0.7)' }}>
+          AGGRESSIVE VS PASSIVE FLOW
+        </span>
+      </div>
+
+      <div style={{ width: '100%', overflowX: 'auto' }}>
+        <svg viewBox="0 0 860 360" style={{ width: '100%', minWidth: '640px', height: 'auto', display: 'block', background: '#062F25' }} role="img" aria-label="Delta Divergence and Big Trades Absorption Diagram">
+          <defs>
+            <pattern id="grid-pattern-da" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(197, 160, 89, 0.2)" strokeWidth="0.7" strokeDasharray="2,2" />
+            </pattern>
+          </defs>
+          <rect width="860" height="360" fill="url(#grid-pattern-da)" />
+
+          {/* Upper Panel Label */}
+          <text x="36" y="28" fill="#FDE68A" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            PRICE &amp; BIG TRADES PANEL (UPPER)
+          </text>
+          <line x1="30" y1="74" x2="780" y2="74" stroke="#F59E0B" strokeWidth="1.2" strokeDasharray="5,4" />
+          <text x="580" y="66" fill="#F59E0B" fontSize="10" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            EQUAL HIGHS SWEEP ZONE
+          </text>
+
+          {/* Price Line making Higher High Sweep */}
+          <polyline
+            points="60,165 150,120 220,145 310,74 390,115 480,54 555,108 650,175 740,192"
+            fill="none"
+            stroke="#FFFDF7"
+            strokeWidth="2.5"
+          />
+          <circle cx="310" cy="74" r="4" fill="#10B981" />
+          <circle cx="480" cy="54" r="16" fill="rgba(16, 185, 129, 0.28)" stroke="#10B981" strokeWidth="2" />
+          <text x="505" y="48" fill="#6EE7B7" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="800">
+            BIG TRADES: +920 ASK ABSORBED!
+          </text>
+          <text x="505" y="62" fill="#FDA4AF" fontSize="10" fontFamily="var(--font-mono, monospace)">
+            Higher High Sweep + Price Fails to Hold
+          </text>
+
+          {/* Divider between Price and CVD */}
+          <line x1="30" y1="215" x2="830" y2="215" stroke="rgba(197, 160, 89, 0.35)" strokeWidth="1.5" />
+          <text x="36" y="236" fill="#7DD3FC" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            CUMULATIVE VOLUME DELTA (CVD) PANEL (LOWER)
+          </text>
+
+          {/* CVD Making Lower High while Price Made Higher High */}
+          <polyline
+            points="60,320 150,275 220,295 310,248 390,285 480,268 555,310 650,338 740,345"
+            fill="none"
+            stroke="#38BDF8"
+            strokeWidth="2.4"
+          />
+          <line x1="310" y1="248" x2="480" y2="268" stroke="#F43F5E" strokeWidth="2" strokeDasharray="4,3" />
+          <circle cx="310" cy="248" r="4.5" fill="#38BDF8" />
+          <circle cx="480" cy="268" r="5" fill="#F43F5E" />
+          <text x="498" y="268" fill="#FDA4AF" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="800">
+            BEARISH CVD DIVERGENCE (LOWER HIGH)
+          </text>
+          <text x="498" y="286" fill="#CBD5E1" fontSize="10" fontFamily="var(--font-mono, monospace)">
+            Sellers hit Bid aggressively after trapping 920 buyers
+          </text>
+        </svg>
+      </div>
+
+      <div style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '11px', color: 'rgba(253, 252, 248, 0.72)', borderTop: '1px solid rgba(197, 160, 89, 0.25)', paddingTop: '10px' }}>
+        <div><strong style={{ color: '#6EE7B7' }}>Big Trades Trap:</strong> Oversized Ask buys stall at resistance, leaving aggressive buyers underwater.</div>
+        <div><strong style={{ color: '#FDA4AF' }}>CVD Divergence:</strong> Price prints a Higher High while CVD prints a Lower High—passive sellers own the top.</div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 9. FOOTPRINT BID x ASK CLUSTER ANATOMY DIAGRAM (LESSON 45)
+// ============================================================================
+export function FootprintClusterDiagram() {
+  const candle1Rows = [
+    { bid: '0', ask: '42', tag: 'finished', note: 'FINISHED AUCTION (0x42)' },
+    { bid: '110', ask: '680', tag: 'trapped', note: 'TRAPPED POSITIVE DELTA' },
+    { bid: '240', ask: '195', tag: 'poc', note: 'CANDLE POC' },
+    { bid: '310', ask: '90', tag: 'sell', note: 'SELLERS STEP IN' },
+  ];
+
+  const candle2Rows = [
+    { bid: '420', ask: '85', tag: 'imb', note: '300%+ SELL IMBALANCE' },
+    { bid: '390', ask: '70', tag: 'imb', note: 'STACKED IMBALANCE (2)' },
+    { bid: '510', ask: '95', tag: 'imb', note: 'STACKED IMBALANCE (3)' },
+    { bid: '185', ask: '140', tag: 'unfin', note: 'UNFINISHED AUCTION' },
+  ];
+
+  return (
+    <div style={{ width: '100%', background: '#062F25', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#38BDF8', background: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.35)', padding: '2px 8px', borderRadius: '4px' }}>
+            FOOTPRINT CLUSTER
+          </span>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
+            Bid &times; Ask Inside the Candle &bull; 300%+ Stacked Imbalances &amp; Auctions
+          </span>
+        </div>
+        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'rgba(253, 252, 248, 0.7)' }}>
+          BID (LEFT) x ASK (RIGHT)
+        </span>
+      </div>
+
+      <div style={{ width: '100%', overflowX: 'auto' }}>
+        <svg viewBox="0 0 860 320" style={{ width: '100%', minWidth: '640px', height: 'auto', display: 'block', background: '#062F25' }} role="img" aria-label="Footprint Bid Ask Cluster and Stacked Imbalances Diagram">
+          <rect width="860" height="320" fill="#062F25" />
+
+          {/* Candle 1: Sweep & Absorption */}
+          <text x="150" y="34" fill="#FDE68A" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="800" textAnchor="middle">
+            CANDLE 1: SWEEP WICK (DELTA: -340)
+          </text>
+          {candle1Rows.map((r, i) => {
+            const y = 52 + i * 44;
+            const bg =
+              r.tag === 'trapped'
+                ? 'rgba(16, 185, 129, 0.18)'
+                : r.tag === 'poc'
+                ? 'rgba(245, 158, 11, 0.16)'
+                : 'rgba(12, 36, 26, 0.9)';
+            const border =
+              r.tag === 'poc' ? '#F59E0B' : r.tag === 'finished' ? '#38BDF8' : 'rgba(197, 160, 89, 0.25)';
+            return (
+              <g key={i}>
+                <rect x="45" y={y} width="210" height="34" rx="4" fill={bg} stroke={border} strokeWidth="1.2" />
+                <text x="98" y={y + 21} fill="#FDA4AF" fontSize="12" fontFamily="var(--font-mono, monospace)" fontWeight="700" textAnchor="middle">
+                  {r.bid}
+                </text>
+                <text x="150" y={y + 21} fill="rgba(253,252,248,0.45)" fontSize="11" fontFamily="var(--font-mono, monospace)" textAnchor="middle">
+                  x
+                </text>
+                <text x="202" y={y + 21} fill="#6EE7B7" fontSize="12" fontFamily="var(--font-mono, monospace)" fontWeight="700" textAnchor="middle">
+                  {r.ask}
+                </text>
+                <text x="268" y={y + 21} fill={r.tag === 'finished' ? '#7DD3FC' : '#FDE68A'} fontSize="10" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+                  {r.note}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Candle 2: Bearish Displacement with Stacked Sell Imbalances */}
+          <text x="615" y="34" fill="#FDA4AF" fontSize="11" fontFamily="var(--font-mono, monospace)" fontWeight="800" textAnchor="middle">
+            CANDLE 2: DISPLACEMENT (DELTA: -1,215)
+          </text>
+          {candle2Rows.map((r, i) => {
+            const y = 96 + i * 44;
+            const isImb = r.tag === 'imb';
+            return (
+              <g key={i}>
+                <rect
+                  x="485"
+                  y={y}
+                  width="210"
+                  height="34"
+                  rx="4"
+                  fill={isImb ? 'rgba(244, 63, 94, 0.22)' : 'rgba(12, 36, 26, 0.9)'}
+                  stroke={isImb ? '#F43F5E' : '#F59E0B'}
+                  strokeWidth={isImb ? '1.6' : '1.1'}
+                />
+                <text x="538" y={y + 21} fill="#FDA4AF" fontSize="12" fontFamily="var(--font-mono, monospace)" fontWeight="800" textAnchor="middle">
+                  {r.bid}
+                </text>
+                <text x="590" y={y + 21} fill="rgba(253,252,248,0.45)" fontSize="11" fontFamily="var(--font-mono, monospace)" textAnchor="middle">
+                  x
+                </text>
+                <text x="642" y={y + 21} fill="#CBD5E1" fontSize="12" fontFamily="var(--font-mono, monospace)" fontWeight="600" textAnchor="middle">
+                  {r.ask}
+                </text>
+                <text x="708" y={y + 21} fill={isImb ? '#FDA4AF' : '#FDE68A'} fontSize="10" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+                  {r.note}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Diagonal comparison arrow hint */}
+          <rect x="45" y="246" width="380" height="48" rx="5" fill="#0C241A" stroke="rgba(197, 160, 89, 0.3)" />
+          <text x="60" y="266" fill="#FDE68A" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+            DIAGONAL IMBALANCE MATH: Compare Bid(P) vs Ask(P + 1 tick)
+          </text>
+          <text x="60" y="284" fill="#CBD5E1" fontSize="10" fontFamily="var(--font-mono, monospace)">
+            420 Bid vs 70 Ask (600%) + 390 vs 95 (410%) = STACKED DEFENSE FVG
+          </text>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 10. NET GAMMA EXPOSURE (GEX) DEALER REGIME DIAGRAM (LESSON 46)
+// ============================================================================
+export function NetGammaExposureDiagram() {
+  const strikes = [
+    { label: '5,920 PUT WALL', val: -185, color: '#F43F5E', tag: '-GEX' },
+    { label: '5,940', val: -120, color: '#F43F5E', tag: '-GEX' },
+    { label: '5,960', val: -65, color: '#FB7185', tag: '-GEX' },
+    { label: '5,975 GAMMA FLIP', val: 8, color: '#F59E0B', tag: 'ZERO' },
+    { label: '6,000', val: 110, color: '#10B981', tag: '+GEX' },
+    { label: '6,015', val: 145, color: '#10B981', tag: '+GEX' },
+    { label: '6,030 CALL WALL', val: 235, color: '#34D399', tag: '+GEX' },
+  ];
+
+  return (
+    <div style={{ width: '100%', background: '#062F25', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '10px', padding: '20px 16px', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#F59E0B', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.3)', padding: '2px 8px', borderRadius: '4px' }}>
+            NET GAMMA EXP (GEX)
+          </span>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
+            Dealer Hedging Regimes: Negative Gamma (-GEX) vs. Positive Gamma (+GEX)
+          </span>
+        </div>
+        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'rgba(253, 252, 248, 0.7)' }}>
+          SPX / GC OPTIONS STRUCTURE
+        </span>
+      </div>
+
+      <div style={{ width: '100%', overflowX: 'auto' }}>
+        <svg viewBox="0 0 860 320" style={{ width: '100%', minWidth: '640px', height: 'auto', display: 'block', background: '#062F25' }} role="img" aria-label="Net Gamma Exposure GEX Strikes Diagram">
+          <rect width="860" height="320" fill="#062F25" />
+
+          {/* Zero Gamma Axis */}
+          <line x1="420" y1="24" x2="420" y2="296" stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="4,3" />
+          <text x="420" y="16" fill="#FDE68A" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="800" textAnchor="middle">
+            ZERO GAMMA AXIS
+          </text>
+
+          {/* Left Box (-GEX Regime) */}
+          <rect x="24" y="28" width="165" height="68" rx="4" fill="rgba(244, 63, 94, 0.14)" stroke="#F43F5E" />
+          <text x="106" y="48" fill="#FDA4AF" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="800" textAnchor="middle">
+            NEGATIVE GAMMA (-GEX)
+          </text>
+          <text x="106" y="66" fill="#CBD5E1" fontSize="9.5" fontFamily="var(--font-mono, monospace)" textAnchor="middle">
+            Dealers sell drops / buy rips
+          </text>
+          <text x="106" y="82" fill="#FDA4AF" fontSize="9.5" fontFamily="var(--font-mono, monospace)" textAnchor="middle">
+            Volatility Expansion Regime
+          </text>
+
+          {/* Right Box (+GEX Regime) */}
+          <rect x="670" y="220" width="168" height="68" rx="4" fill="rgba(16, 185, 129, 0.14)" stroke="#10B981" />
+          <text x="754" y="240" fill="#6EE7B7" fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="800" textAnchor="middle">
+            POSITIVE GAMMA (+GEX)
+          </text>
+          <text x="754" y="258" fill="#CBD5E1" fontSize="9.5" fontFamily="var(--font-mono, monospace)" textAnchor="middle">
+            Dealers sell rips / buy dips
+          </text>
+          <text x="754" y="274" fill="#6EE7B7" fontSize="9.5" fontFamily="var(--font-mono, monospace)" textAnchor="middle">
+            Pinning &amp; Mean Reversion
+          </text>
+
+          {/* Strike Bars */}
+          {strikes.map((s, idx) => {
+            const y = 38 + idx * 36;
+            const isNeg = s.val < 0;
+            const barW = Math.abs(s.val);
+            const barX = isNeg ? 420 - barW : 420;
+            return (
+              <g key={s.label}>
+                <text x="206" y={y + 15} fill={s.tag === 'ZERO' ? '#FDE68A' : '#E2E8F0'} fontSize="10.5" fontFamily="var(--font-mono, monospace)" fontWeight="700">
+                  {s.label}
+                </text>
+                <rect x={barX} y={y} width={Math.max(barW, 8)} height="22" rx="3" fill={s.color} opacity="0.88" />
+                <text
+                  x={isNeg ? barX - 8 : barX + barW + 8}
+                  y={y + 15}
+                  fill={s.color}
+                  fontSize="10"
+                  fontFamily="var(--font-mono, monospace)"
+                  fontWeight="700"
+                  textAnchor={isNeg ? 'end' : 'start'}
+                >
+                  {s.tag}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 11. UNIFIED 5-LAYER CONFLUENCE STACK DIAGRAM (LESSONS 41, 47, 48)
+// ============================================================================
+export function OrderFlowIctConfluenceDiagram() {
+  const layers = [
+    {
+      num: 'LAYER 01',
+      title: 'REGIME: GEX & MACRO BIAS',
+      detail: '+GEX Pinning vs -GEX Expansion + DXY & US 10Y Real Yields',
+      color: '#F59E0B',
+    },
+    {
+      num: 'LAYER 02',
+      title: 'LOCATION: ICT + VOLUME PROFILE',
+      detail: 'London/NY Killzone Sweep + FVG / OB overlapping LVN, VAH/VAL or nPOC',
+      color: '#38BDF8',
+    },
+    {
+      num: 'LAYER 03',
+      title: 'INTENT: LIQUIDITY HEATMAP (DOM)',
+      detail: 'Verify resting Bid/Ask walls are stacking—abort if liquidity pulls',
+      color: '#F43F5E',
+    },
+    {
+      num: 'LAYER 04',
+      title: 'TRIGGER: DELTA, BIG TRADES & FOOTPRINT',
+      detail: 'Confirm Absorption, CVD Divergence & 300%+ Stacked Imbalance Shift',
+      color: '#10B981',
+    },
+    {
+      num: 'LAYER 05',
+      title: 'GOVERNANCE: EFP BASIS & RISK SHIELD',
+      detail: 'Map GC Futures to XAUUSD MT5, SL behind wall, max 1–2% risk, >=1:2.5 R:R',
+      color: '#A7F3D0',
+    },
+  ];
+
+  return (
+    <div style={{ width: '100%', background: '#062F25', border: '1px solid rgba(197, 160, 89, 0.25)', borderRadius: '10px', padding: '22px 18px', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: '#10B981', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '2px 8px', borderRadius: '4px' }}>
+            CONFLUENCE ARCHITECTURE
+          </span>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#FFFDF7' }}>
+            Beyond Static ICT Boxes: The 5-Layer Institutional Stack
+          </span>
+        </div>
+        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'rgba(253, 252, 248, 0.7)' }}>
+          STAGE 06 BLUEPRINT
+        </span>
+      </div>
+
+      <div style={{ display: 'grid', gap: '10px' }}>
+        {layers.map((layer) => (
+          <div
+            key={layer.num}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '105px 1fr',
+              gap: '14px',
+              alignItems: 'center',
+              background: '#0C241A',
+              border: '1px solid rgba(197, 160, 89, 0.22)',
+              borderLeft: `3px solid ${layer.color}`,
+              borderRadius: '5px',
+              padding: '12px 14px',
+            }}
+          >
+            <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', fontWeight: 800, color: layer.color }}>
+              {layer.num}
+            </span>
+            <div>
+              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFDF7', marginBottom: '2px' }}>
+                {layer.title}
+              </div>
+              <div style={{ fontSize: '11.5px', color: 'rgba(253, 252, 248, 0.75)', lineHeight: 1.45 }}>
+                {layer.detail}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

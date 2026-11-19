@@ -127,7 +127,7 @@ const TIMEZONE_TO_COUNTRY: Record<string, { code: string; name: string; city: st
 const KNOWN_PAGES: Record<string, { name: string; isUpdate: boolean }> = {
   '/': { name: 'Home (Editorial Sovereign Thesis)', isUpdate: true },
   '/academy': { name: 'Forex Academy & Study Desk', isUpdate: true },
-  '/academy/syllabus': { name: '40-Lesson Institutional Syllabus', isUpdate: true },
+  '/academy/syllabus': { name: '48-Lesson Institutional Syllabus', isUpdate: true },
   '/academy/glossary': { name: 'Institutional Terminology & Lexicon', isUpdate: true },
   '/strategies': { name: 'Algorithmic Strategy & Models', isUpdate: true },
   '/technology': { name: 'Technology Stack & Execution Engine', isUpdate: true },
