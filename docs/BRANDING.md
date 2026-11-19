@@ -7,7 +7,7 @@ Velarion is an autonomous financial education institution and specialized instit
 ### Brand Archetype
 - **Tone**: Rigorous, institutional, sovereign, restrained.
 - **Visual Stance**: High-end financial institution with Swiss watchmaker precision and central bank clarity.
-- **Iconography**: Zero emojis across all touchpoints (strictly enforced via automated CI checks). Only clean SVG geometric line art and typographic status badges.
+- **Iconography**: Zero emojis and zero decorative dots across all touchpoints (strictly enforced). Only clean SVG geometric line art and typographic status badges.
 
 ---
 
@@ -23,7 +23,7 @@ The vermilion emblem crest is the signature visual mark of Velarion, distinguish
 - **Hover State**: `#F04F40` / `#FF735E`
 - **Subtle Fill / Glow**: `rgba(227, 66, 52, 0.08)` to `rgba(255, 90, 67, 0.14)`
 - **Border**: `rgba(227, 66, 52, 0.28)` to `rgba(255, 90, 67, 0.40)`
-- **Usage**: Brand emblem mark ("V" crest), high-conviction liquidity sweep alerts, active live terminal pulse dots, and signature focus callouts.
+- **Usage**: Brand emblem mark ("V" crest), high-conviction liquidity sweep alerts, and signature focus callouts.
 
 ### Pillar II: Bullion Gold
 Represents the sovereign asset class: Spot Gold (XAU/USD).
@@ -125,5 +125,4 @@ All brand assets are synchronized across `public/`, `dashboard/static/`, and `di
 .bg-vermilion-subtle { background-color: var(--brand-vermilion-subtle) !important; }
 .border-vermilion { border-color: var(--brand-vermilion-border) !important; }
 .badge-vermilion { ... }
-.brand-vermilion-dot { ... }
 ```

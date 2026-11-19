@@ -171,7 +171,6 @@ export default function HomePage() {
         <div className="rd-container">
           <div className={styles.heroTopBar}>
             <span className={styles.heroTopLeft}>
-              <span className="brand-vermilion-dot" style={{ marginRight: '7px' }} />
               VELARION ACADEMY &mdash; FOREX EDUCATION
             </span>
             <span className={styles.heroTopRight}>

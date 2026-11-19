@@ -220,15 +220,6 @@ html[data-theme="dark"] {
   text-transform: uppercase;
 }
 
-.brand-vermilion-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--brand-vermilion);
-  box-shadow: 0 0 8px var(--brand-vermilion-glow);
-  display: inline-block;
-}
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -3875,14 +3866,6 @@ html[data-theme="dark"] .rd-risk-strip {
   margin-bottom: 14px;
   max-width: 280px;
   line-height: 1.35;
-}
-
-.rd-footer-custody-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--rd-gold);
-  flex-shrink: 0;
 }
 
 .rd-footer-partner-btn {

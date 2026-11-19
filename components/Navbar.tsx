@@ -338,7 +338,6 @@ export default function Navbar() {
                 borderRadius: '4px',
               }}
             >
-              <span className="brand-vermilion-dot" />
               <span>XAU/USD</span>
             </span>
             {isTerminalPage && (

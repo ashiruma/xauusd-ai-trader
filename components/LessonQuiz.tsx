@@ -293,8 +293,7 @@ export default function LessonQuiz({
             <span className="lesson-quiz-progress-primary" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-green)' }}>
               Foundation Track: {foundationCompletedCount} of 5 Lessons Completed
             </span>
-            <span className="lesson-quiz-progress-secondary" style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-gold)' }} />
+            <span className="lesson-quiz-progress-secondary" style={{ fontSize: '11px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--accent-gold)' }}>
               Advanced Quantitative Track: Lessons 6&ndash;40 (5 Progressive Stages)
             </span>
           </div>

@@ -48,7 +48,6 @@ export default function Footer() {
 
             <div>
               <div className="rd-footer-custody-badge">
-                <span className="rd-footer-custody-dot" aria-hidden="true" />
                 <span>Funds remain with regulated broker &bull; Non-custodial</span>
               </div>
             </div>
