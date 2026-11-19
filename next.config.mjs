@@ -19,6 +19,9 @@ const csp = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  experimental: {
+    agentUpgrade: 'security',
+  },
   // No /api/py proxy: the unconnected Python service is not an access authority.
   async headers() {
     return [
