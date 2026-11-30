@@ -7,6 +7,7 @@ Signal Fusion -> Deterministic Risk Engine -> Execution -> Journaling.
 from datetime import datetime, timezone
 import json
 import logging
+import math
 from pathlib import Path
 import time
 from typing import Dict, List, Optional, Any, Set
@@ -23,6 +24,10 @@ from strategy.trend_pullback import TrendPullbackStrategy
 from strategy.session_breakout import SessionBreakoutStrategy
 from strategy.mean_reversion import MeanReversionStrategy
 from strategy.liquidity_sweep import LiquiditySweepStrategy
+from strategy.orderflow_confluence import OrderFlowConfluenceStrategy
+from orderflow.engine import orderflow_engine
+from orderflow.feeds import orderflow_feed_manager
+from orderflow.models import FeedGranularity
 from ai.analyst import AIAnalyst
 from fusion.signal_fusion import SignalFusionEngine
 import legacy_oct19
@@ -49,10 +54,14 @@ class TradingCoordinator:
         self.engine_profile: str = str(getattr(settings, "engine_profile", "OCT19_PROVEN")).upper()
         self.use_oct19_core: bool = self.engine_profile == "OCT19_PROVEN"
 
+        self.orderflow_engine = orderflow_engine
+        self.orderflow_feed_manager = orderflow_feed_manager
+
         if self.use_oct19_core:
             self.strategies: List[BaseStrategy] = legacy_oct19.build_strategies()
         else:
             self.strategies: List[BaseStrategy] = [
+                OrderFlowConfluenceStrategy(self.orderflow_engine),
                 IctSmcConfluenceStrategy(),
                 TrendContinuationV2Strategy(),
                 LiquiditySweepStrategy(),
@@ -111,6 +120,7 @@ class TradingCoordinator:
         self._last_ai_setup_key: Optional[str] = None
         self.latest_ai_decision: Optional[AISignalDecision] = None
         self.latest_order_result: Optional[Order] = None
+        self._initial_risk_dist_by_ticket: Dict[int, float] = {}
 
         # Prime market state and risk metrics without blocking import on live MT5 IPC
         if settings.trading_mode != TradingMode.LIVE or self.mt5_adapter._connected:
@@ -475,7 +485,12 @@ class TradingCoordinator:
             logger.info("Open position closed. Mandatory 180s anti-churn cooldown initiated.")
 
         if not positions:
+            self._initial_risk_dist_by_ticket.clear()
             return []
+
+        open_tickets = {p.ticket for p in positions}
+        for stale_ticket in [t for t in self._initial_risk_dist_by_ticket if t not in open_tickets]:
+            del self._initial_risk_dist_by_ticket[stale_ticket]
 
         modifications = []
         point_size = settings.contract.point_size  # 0.01
@@ -494,7 +509,7 @@ class TradingCoordinator:
         step2_trigger = 190.0
         step2_lock = 105.0
         tier_label = "STANDARD"
-        launch_trailing_at_be = getattr(settings.risk, "launch_trailing_at_break_even", True)
+        launch_trailing_at_be = getattr(settings.risk, "launch_trailing_at_break_even", False)
 
         if is_live_oct19:
             # Prevent premature break-even scratches on live XAUUSD M15 setups
@@ -521,16 +536,21 @@ class TradingCoordinator:
                 trailing_trigger = be_trigger
 
         for pos in positions:
-            # Determine structural risk distance (R)
-            risk_dist = 0.0
-            if pos.take_profit > pos.entry_price and pos.side == OrderSide.BUY:
+            # Record initial structural risk distance (1.0R) from the protective stop
+            # before break-even/trailing ratchets advance SL past entry.
+            if pos.stop_loss > 0:
+                if pos.side == OrderSide.BUY and pos.entry_price > pos.stop_loss:
+                    self._initial_risk_dist_by_ticket.setdefault(pos.ticket, round(pos.entry_price - pos.stop_loss, 2))
+                elif pos.side == OrderSide.SELL and pos.stop_loss > pos.entry_price:
+                    self._initial_risk_dist_by_ticket.setdefault(pos.ticket, round(pos.stop_loss - pos.entry_price, 2))
+
+            cached_r = self._initial_risk_dist_by_ticket.get(pos.ticket)
+            if cached_r and cached_r > 0:
+                risk_dist = cached_r
+            elif pos.take_profit > pos.entry_price and pos.side == OrderSide.BUY:
                 risk_dist = round((pos.take_profit - pos.entry_price) / 2.0, 2)
             elif pos.take_profit > 0 and pos.take_profit < pos.entry_price and pos.side == OrderSide.SELL:
                 risk_dist = round((pos.entry_price - pos.take_profit) / 2.0, 2)
-            elif pos.stop_loss > 0 and pos.entry_price > pos.stop_loss and pos.side == OrderSide.BUY:
-                risk_dist = round(pos.entry_price - pos.stop_loss, 2)
-            elif pos.stop_loss > 0 and pos.stop_loss > pos.entry_price and pos.side == OrderSide.SELL:
-                risk_dist = round(pos.stop_loss - pos.entry_price, 2)
             else:
                 risk_dist = 8.00
 
@@ -693,6 +713,11 @@ class TradingCoordinator:
             open_positions_count=len(open_positions),
             is_news_active=is_news_active
         )
+        if self.latest_market_state and self.latest_market_state.current_price > 0:
+            self.orderflow_engine.update_spot_price(
+                self.latest_market_state.current_price,
+                ts=self.latest_market_state.timestamp,
+            )
         
         # Persist market state snapshot throttled via the non-blocking in-memory queue
         now_ts = time.time()
@@ -702,11 +727,11 @@ class TradingCoordinator:
             db.record_market_state(state_id, self.latest_market_state)
             self._last_state_record_ts = now_ts
 
-        # 2. Strategy Engine Evaluation
+        # 2. Strategy Engine Evaluation (+ optional live CME GC Order Flow wall filter)
         self.latest_candidate_setups = []
         for strat in self.strategies:
             setup = strat.evaluate(self.latest_market_state)
-            if setup:
+            if setup and self._passes_orderflow_filter(setup, self.latest_market_state):
                 self.latest_candidate_setups.append(setup)
                 setup_key = f"{setup.strategy_id}:{setup.side}:{round(setup.entry, 1)}"
                 if (now_ts - self._last_setup_record_map.get(setup_key, 0.0)) >= 30.0:
@@ -848,6 +873,81 @@ class TradingCoordinator:
         if order_res:
             self.latest_order_result = order_res
 
+    @staticmethod
+    def _step_down_lot_for_stop(
+        lot_size: float,
+        max_loss_usd: float,
+        stop_points: float,
+        contract_sz: float,
+        point_sz: float,
+        min_lot: float,
+        lot_step: float,
+        spread_pts: float = 0.0,
+        slippage_pts: float = 0.0,
+        commission_per_lot: float = 0.0,
+    ) -> float:
+        """
+        Step lot size down (preserving structural SL) so worst-case loss stays within max_loss_usd.
+        """
+        if lot_size <= min_lot or max_loss_usd <= 0 or stop_points <= 0:
+            return lot_size
+        loss_per_lot = ((stop_points + spread_pts + slippage_pts) * point_sz * contract_sz) + commission_per_lot
+        if loss_per_lot <= 0:
+            return lot_size
+        step = lot_step if lot_step > 0 else 0.01
+        affordable = math.floor((max_loss_usd / loss_per_lot) / step) * step
+        affordable = round(min(lot_size, max(min_lot, affordable)), 2)
+        return affordable
+
+    @staticmethod
+    def _resolve_bracket_levels(
+        side: OrderSide,
+        entry: float,
+        raw_sl: float,
+        raw_tp: float,
+        max_pts: float,
+        point_sz: float,
+        min_rr: float = 2.0,
+    ) -> tuple[bool, float, float, str]:
+        """
+        Validate and resolve SL/TP bracket without cutting SL inside the structural invalidation extreme.
+        Rejects if the structural SL exceeds the active max_pts risk cap.
+        """
+        min_broker_pts = 20.0
+        if raw_sl > 0:
+            if side == OrderSide.BUY and raw_sl >= entry:
+                return False, 0.0, 0.0, f"Invalid BUY SL ({raw_sl:.2f}) >= entry ({entry:.2f})"
+            if side == OrderSide.SELL and raw_sl <= entry:
+                return False, 0.0, 0.0, f"Invalid SELL SL ({raw_sl:.2f}) <= entry ({entry:.2f})"
+            raw_sl_pts = round(abs(entry - raw_sl) / point_sz, 1)
+            if raw_sl_pts > max_pts:
+                return (
+                    False,
+                    0.0,
+                    0.0,
+                    f"Structural SL ({raw_sl_pts:.1f} pts) exceeds risk-shield cap ({max_pts:.1f} pts); refusing to cut stop inside invalidation extreme.",
+                )
+            if raw_sl_pts < min_broker_pts:
+                if min_broker_pts > max_pts:
+                    return False, 0.0, 0.0, f"Minimum stop ({min_broker_pts:.1f} pts) exceeds risk-shield cap ({max_pts:.1f} pts)"
+                offset = min_broker_pts * point_sz
+                effective_sl = round(entry - offset, 2) if side == OrderSide.BUY else round(entry + offset, 2)
+            else:
+                effective_sl = round(raw_sl, 2)
+        else:
+            offset = max_pts * point_sz
+            effective_sl = round(entry - offset, 2) if side == OrderSide.BUY else round(entry + offset, 2)
+
+        sl_dist = abs(entry - effective_sl)
+        if side == OrderSide.BUY:
+            min_tp = round(entry + (sl_dist * min_rr), 2)
+            effective_tp = max(raw_tp, min_tp) if raw_tp > entry else min_tp
+        else:
+            min_tp = round(entry - (sl_dist * min_rr), 2)
+            effective_tp = min(raw_tp, min_tp) if (0 < raw_tp < entry) else min_tp
+
+        return True, effective_sl, effective_tp, "OK"
+
     def _evaluate_and_execute_signal(self, signal: Optional[FusedSignal] = None) -> Optional[Order]:
         """
         Deterministic Risk Evaluation & Single Configured Account Execution
@@ -866,9 +966,9 @@ class TradingCoordinator:
             primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
             equity = float(acc_info.get("equity") or 50.0)
             cur_balance = float(acc_info.get("balance") or equity)
-            req_entry = self.latest_fused_signal.entry
-            raw_sl = self.latest_fused_signal.stop_loss
-            raw_tp = self.latest_fused_signal.take_profit
+            req_entry = target_signal.entry
+            raw_sl = target_signal.stop_loss
+            raw_tp = target_signal.take_profit
             point_sz = settings.contract.point_size
             eval_now = self.latest_market_state.timestamp if (self.latest_market_state and self.latest_market_state.timestamp) else datetime.now(timezone.utc)
             if eval_now.tzinfo is None:
@@ -937,12 +1037,14 @@ class TradingCoordinator:
                     )
 
                 # 4. Mitigated Zone Lockout ($0.50 radius for 3 minutes)
-                if can_proceed and self._is_zone_mitigated(self.latest_fused_signal.side, req_entry, eval_now):
+                if can_proceed and self._is_zone_mitigated(target_signal.side, req_entry, eval_now):
                     can_proceed = False
-                    gate_reason = f"Mitigated zone lockout: {self.latest_fused_signal.side.value} near {req_entry:.2f} already traded within 3m."
+                    gate_reason = f"Mitigated zone lockout: {target_signal.side.value} near {req_entry:.2f} already traded within 3m."
 
             if can_proceed:
                 saved_daily_pnl = self.risk_engine.daily_pnl
+                prev_recent_sig = self.risk_engine._recent_signals.get(target_signal.strategy_id)
+                prev_mitigated_zones = list(getattr(self.risk_engine, "_mitigated_zones", []))
                 symbol_specs = adapter.get_symbol_specs() if hasattr(adapter, "get_symbol_specs") else None
                 effective_contract_sz = getattr(symbol_specs, "contract_size", settings.contract.contract_size) if symbol_specs else settings.contract.contract_size
                 try:
@@ -951,7 +1053,7 @@ class TradingCoordinator:
                         self.risk_engine.daily_pnl = min(saved_daily_pnl, max(0.0, round(cur_balance - self.yesterday_closing_balance, 2)))
                     risk_decision = legacy_oct19.legacy_evaluate(
                         self.risk_engine,
-                        signal=self.latest_fused_signal,
+                        signal=target_signal,
                         market_state=self.latest_market_state,
                         account_equity=equity,
                         open_positions_count=len(open_positions),
@@ -963,44 +1065,71 @@ class TradingCoordinator:
 
                 if risk_decision.approved and risk_decision.lot_size > 0:
                     exec_lot = risk_decision.lot_size
+                    bracket_ok = True
+                    bracket_reason = "OK"
                     if enforce_live_shield:
-                        # If compounding above yesterday on >min_lot, tighten lot_size if needed so floor holds
+                        # If compounding above yesterday on >min_lot, step lot_size down to fit structural SL inside shield
                         if self.yesterday_closing_balance is not None and (cur_balance - self.yesterday_closing_balance) >= 1.00 and exec_lot > settings.contract.min_lot:
                             surplus_now = round(cur_balance - self.yesterday_closing_balance, 2)
                             prot_floor = max(0.50, round(surplus_now * 0.40, 2))
                             avail_risk = round(surplus_now - prot_floor, 2)
                             spread_pts_now = self.latest_market_state.spread_points if self.latest_market_state else 25.0
-                            per_pt_lot = exec_lot * effective_contract_sz * point_sz
-                            fric_lot = round(((max(spread_pts_now, 20.0) + 2.0) * per_pt_lot) + (exec_lot * 6.0), 2)
-                            pts_at_lot = round((avail_risk - fric_lot) / max(per_pt_lot, 0.0001), 1)
-                            if pts_at_lot < 125.0:
-                                exec_lot = settings.contract.min_lot
-                            else:
+                            raw_sl_pts = round(abs(req_entry - raw_sl) / point_sz, 1) if raw_sl > 0 else 125.0
+                            exec_lot = self._step_down_lot_for_stop(
+                                lot_size=exec_lot,
+                                max_loss_usd=avail_risk,
+                                stop_points=raw_sl_pts,
+                                contract_sz=effective_contract_sz,
+                                point_sz=point_sz,
+                                min_lot=settings.contract.min_lot,
+                                lot_step=settings.contract.lot_step,
+                                spread_pts=max(spread_pts_now, 20.0),
+                                slippage_pts=2.0,
+                                commission_per_lot=6.0,
+                            )
+                            if exec_lot > settings.contract.min_lot:
+                                per_pt_lot = exec_lot * effective_contract_sz * point_sz
+                                fric_lot = round(((max(spread_pts_now, 20.0) + 2.0) * per_pt_lot) + (exec_lot * 6.0), 2)
+                                pts_at_lot = round((avail_risk - fric_lot) / max(per_pt_lot, 0.0001), 1)
                                 max_pts = min(max_pts, pts_at_lot)
 
-                        if self.latest_fused_signal.side == OrderSide.BUY:
-                            min_sl = round(req_entry - (max_pts * point_sz), 2)
-                            max_valid_sl = round(req_entry - (20.0 * point_sz), 2)
-                            effective_sl = min(max(raw_sl, min_sl), max_valid_sl) if raw_sl > 0 else min_sl
-                            sl_dist = abs(req_entry - effective_sl)
-                            effective_tp = max(raw_tp, round(req_entry + (sl_dist * 2.0), 2))
-                        else:
-                            max_sl = round(req_entry + (max_pts * point_sz), 2)
-                            min_valid_sl = round(req_entry + (20.0 * point_sz), 2)
-                            effective_sl = max(min(raw_sl, max_sl), min_valid_sl) if raw_sl > 0 else max_sl
-                            sl_dist = abs(req_entry - effective_sl)
-                            effective_tp = min(raw_tp, round(req_entry - (sl_dist * 2.0), 2))
+                        bracket_ok, effective_sl, effective_tp, bracket_reason = self._resolve_bracket_levels(
+                            side=target_signal.side,
+                            entry=req_entry,
+                            raw_sl=raw_sl,
+                            raw_tp=raw_tp,
+                            max_pts=max_pts,
+                            point_sz=point_sz,
+                            min_rr=2.0,
+                        )
                     else:
                         effective_sl = raw_sl
                         effective_tp = raw_tp
 
+                    if not bracket_ok:
+                        if prev_recent_sig is None:
+                            self.risk_engine._recent_signals.pop(target_signal.strategy_id, None)
+                        else:
+                            self.risk_engine._recent_signals[target_signal.strategy_id] = prev_recent_sig
+                        if hasattr(self.risk_engine, "_mitigated_zones"):
+                            self.risk_engine._mitigated_zones = prev_mitigated_zones
+                        logger.warning("Signal %s skipped: %s", target_signal.signal_id, bracket_reason)
+                        db.record_system_event(
+                            severity="WARNING",
+                            component="TradingCoordinator",
+                            event_type="REJECT_STRUCTURAL_SL_EXCEEDS_RISK_SHIELD",
+                            message=bracket_reason,
+                            correlation_id=target_signal.signal_id,
+                        )
+                        return None
+
                     order = Order(
                         order_id=f"ORD_{uuid.uuid4().hex[:12]}",
-                        signal_id=self.latest_fused_signal.signal_id,
-                        strategy_id=self.latest_fused_signal.strategy_id,
+                        signal_id=target_signal.signal_id,
+                        strategy_id=target_signal.strategy_id,
                         magic_number=settings.mt5.magic_number,
-                        symbol=self.latest_market_state.symbol,
-                        side=self.latest_fused_signal.side,
+                        symbol=self.latest_market_state.symbol if self.latest_market_state else target_signal.symbol,
+                        side=target_signal.side,
                         lot_size=exec_lot,
                         requested_price=req_entry,
                         stop_loss=effective_sl,
@@ -1010,17 +1139,19 @@ class TradingCoordinator:
                     order_result = adapter.submit_order(order)
                     if order_result and order_result.status == OrderStatus.FILLED:
                         filled_px = float(order_result.filled_price or req_entry)
-                        self._mitigated_live_zones.append((eval_now, self.latest_fused_signal.side, filled_px))
+                        self._mitigated_live_zones.append((eval_now, target_signal.side, filled_px))
+                        if order_result.ticket:
+                            self._initial_risk_dist_by_ticket[order_result.ticket] = round(abs(filled_px - effective_sl), 2)
             else:
                 logger.info(f"Primary account #{primary_acc_id} live shield hold: {gate_reason}")
 
-        elif self.latest_fused_signal.is_valid and self.latest_fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
+        elif target_signal.is_valid and target_signal.side in (OrderSide.BUY, OrderSide.SELL):
             acc_info = adapter.get_account_info()
             primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
             equity = acc_info.get("equity") or 50.0
-            req_entry = self.latest_fused_signal.entry
-            raw_sl = self.latest_fused_signal.stop_loss
-            raw_tp = self.latest_fused_signal.take_profit
+            req_entry = target_signal.entry
+            raw_sl = target_signal.stop_loss
+            raw_tp = target_signal.take_profit
             point_sz = settings.contract.point_size
 
             # 5a. Primary connection execution
@@ -1031,10 +1162,12 @@ class TradingCoordinator:
                 now=eval_now
             )
             if can_trade_primary:
+                prev_recent_sig = self.risk_engine._recent_signals.get(target_signal.strategy_id)
+                prev_mitigated_zones = list(getattr(self.risk_engine, "_mitigated_zones", []))
                 symbol_specs = adapter.get_symbol_specs() if hasattr(adapter, "get_symbol_specs") else None
                 effective_contract_sz = getattr(symbol_specs, "contract_size", settings.contract.contract_size) if symbol_specs else settings.contract.contract_size
                 risk_decision = self.risk_engine.evaluate(
-                    signal=self.latest_fused_signal,
+                    signal=target_signal,
                     market_state=self.latest_market_state,
                     account_equity=equity,
                     open_positions_count=len(open_positions),
@@ -1046,42 +1179,71 @@ class TradingCoordinator:
                 if risk_decision.approved and risk_decision.lot_size > 0:
                     # Enforce physical maximum stop-loss distance ($2.00 structural cap), Green-Day Profit Floor, and >= 2.0:1 R:R
                     max_pts = 200.0
+                    exec_lot = risk_decision.lot_size
+                    min_v = getattr(symbol_specs, "min_volume", settings.contract.min_lot) if symbol_specs else settings.contract.min_lot
+                    v_step = getattr(symbol_specs, "volume_step", settings.contract.lot_step) if symbol_specs else settings.contract.lot_step
 
                     primary_session = multi_account_governor.get_or_register_account(primary_acc_id, current_balance=equity)
                     safe_risk_cap_usd = primary_session.get_max_safe_risk_usd()
-                    if safe_risk_cap_usd is not None and risk_decision.lot_size > 0:
-                        per_pt_usd = risk_decision.lot_size * effective_contract_sz * point_sz
+                    if safe_risk_cap_usd is not None and exec_lot > 0:
+                        raw_sl_pts = round(abs(req_entry - raw_sl) / point_sz, 1) if raw_sl > 0 else max_pts
+                        exec_lot = self._step_down_lot_for_stop(
+                            lot_size=exec_lot,
+                            max_loss_usd=safe_risk_cap_usd,
+                            stop_points=raw_sl_pts,
+                            contract_sz=effective_contract_sz,
+                            point_sz=point_sz,
+                            min_lot=min_v,
+                            lot_step=v_step,
+                        )
+                        per_pt_usd = exec_lot * effective_contract_sz * point_sz
                         if per_pt_usd > 0:
                             shield_max_pts = max(80.0, round(safe_risk_cap_usd / per_pt_usd, 1))
                             max_pts = min(max_pts, shield_max_pts)
 
-                    if target_signal.side == OrderSide.BUY:
-                        min_sl = round(req_entry - (max_pts * point_sz), 2)
-                        max_valid_sl = round(req_entry - (20.0 * point_sz), 2)
-                        effective_sl = min(max(raw_sl, min_sl), max_valid_sl) if raw_sl > 0 else min_sl
-                        sl_dist = abs(req_entry - effective_sl)
-                        effective_tp = max(raw_tp, round(req_entry + (sl_dist * 2.0), 2))
-                    else:
-                        max_sl = round(req_entry + (max_pts * point_sz), 2)
-                        min_valid_sl = round(req_entry + (20.0 * point_sz), 2)
-                        effective_sl = max(min(raw_sl, max_sl), min_valid_sl) if raw_sl > 0 else max_sl
-                        sl_dist = abs(req_entry - effective_sl)
-                        effective_tp = min(raw_tp, round(req_entry - (sl_dist * 2.0), 2))
+                    bracket_ok, effective_sl, effective_tp, bracket_reason = self._resolve_bracket_levels(
+                        side=target_signal.side,
+                        entry=req_entry,
+                        raw_sl=raw_sl,
+                        raw_tp=raw_tp,
+                        max_pts=max_pts,
+                        point_sz=point_sz,
+                        min_rr=2.0,
+                    )
+                    if not bracket_ok:
+                        if prev_recent_sig is None:
+                            self.risk_engine._recent_signals.pop(target_signal.strategy_id, None)
+                        else:
+                            self.risk_engine._recent_signals[target_signal.strategy_id] = prev_recent_sig
+                        if hasattr(self.risk_engine, "_mitigated_zones"):
+                            self.risk_engine._mitigated_zones = prev_mitigated_zones
+                        logger.warning("Signal %s skipped: %s", target_signal.signal_id, bracket_reason)
+                        db.record_system_event(
+                            severity="WARNING",
+                            component="TradingCoordinator",
+                            event_type="REJECT_STRUCTURAL_SL_EXCEEDS_RISK_SHIELD",
+                            message=bracket_reason,
+                            correlation_id=target_signal.signal_id,
+                        )
+                        return None
 
                     order = Order(
                         order_id=f"ORD_{uuid.uuid4().hex[:12]}",
                         signal_id=target_signal.signal_id,
                         strategy_id=target_signal.strategy_id,
                         magic_number=settings.mt5.magic_number,
-                        symbol=self.latest_market_state.symbol,
+                        symbol=self.latest_market_state.symbol if self.latest_market_state else target_signal.symbol,
                         side=target_signal.side,
-                        lot_size=risk_decision.lot_size,
+                        lot_size=exec_lot,
                         requested_price=req_entry,
                         stop_loss=effective_sl,
                         take_profit=effective_tp,
                         created_at=datetime.now(timezone.utc)
                     )
                     order_result = adapter.submit_order(order)
+                    if order_result and order_result.status == OrderStatus.FILLED and order_result.ticket:
+                        filled_px = float(order_result.filled_price or req_entry)
+                        self._initial_risk_dist_by_ticket[order_result.ticket] = round(abs(filled_px - effective_sl), 2)
             else:
                 logger.info(f"Primary account #{primary_acc_id} trading paused: {primary_reason}")
 
@@ -1210,6 +1372,103 @@ class TradingCoordinator:
         scalp_risk_pts = 350.0
         return True, scalp_risk_pts, "ELIGIBLE_MULTI_TRADE_SCALPING"
 
+    def _passes_orderflow_filter(self, setup: CandidateSetup, market_state: MarketState) -> bool:
+        """
+        Optional CME GC L2 orderflow confluence gate:
+        - When REQUIRE_ORDERFLOW is set, blocks setups if L2 feed is offline/stale.
+        - When L2 feed is live, prevents entries directly into persistent opposing DOM walls.
+        """
+        cfg = settings.orderflow
+        gate_mode = (cfg.strategy_gate_mode or "CONFIRM_WHEN_LIVE").upper()
+        if not cfg.enabled or gate_mode == "ADVISORY_ONLY":
+            return True
+
+        snap = self.orderflow_engine.get_snapshot(now=market_state.timestamp)
+        if not snap.connected or snap.granularity != FeedGranularity.L2_DEPTH_AND_TRADES or not snap.tradeable:
+            # Offline, stale, historical replay, or non-CME proxy data: never used to approve or veto entries
+            return gate_mode != "REQUIRE_ORDERFLOW"
+
+        if setup.strategy_id == "XAU_ORDERFLOW_ABSORPTION":
+            return True
+        if not snap.basis.is_valid or snap.basis.basis_offset is None or snap.dom is None:
+            return gate_mode != "REQUIRE_ORDERFLOW"
+
+        gc_entry = round(setup.entry + snap.basis.basis_offset, 2)
+        proximity = max(cfg.tick_size * 3.0, 0.30)
+        if setup.side == OrderSide.BUY:
+            opposing_ask_wall = any(
+                a.is_persistent_wall and 0.0 <= (a.price - gc_entry) <= proximity
+                for a in snap.dom.asks
+            )
+            return not opposing_ask_wall
+        if setup.side == OrderSide.SELL:
+            opposing_bid_wall = any(
+                b.is_persistent_wall and 0.0 <= (gc_entry - b.price) <= proximity
+                for b in snap.dom.bids
+            )
+            return not opposing_bid_wall
+        return True
+
+    def get_risk_policy(self, account_equity: Optional[float] = None) -> Dict[str, Any]:
+        """Return effective deterministic risk & profit-lock policy synchronized with runtime settings."""
+        equity = account_equity
+        if equity is None:
+            try:
+                adapter = self.get_active_adapter()
+                acc = adapter.get_account_info()
+                equity = float(acc.get("equity") or 0.0)
+            except Exception:
+                equity = 0.0
+
+        tier_params = settings.risk.get_tier_parameters(equity if equity and equity > 0 else 100.0)
+        max_positions = min(
+            settings.risk.max_open_positions,
+            tier_params.get("max_concurrent_positions", settings.risk.max_open_positions),
+        )
+        is_live_oct19 = self.use_oct19_core and settings.trading_mode == TradingMode.LIVE
+        launch_trailing_at_be = getattr(settings.risk, "launch_trailing_at_break_even", False)
+        be_trigger = max(settings.risk.break_even_trigger_points, 160.0) if is_live_oct19 else settings.risk.break_even_trigger_points
+        be_lock = max(settings.risk.break_even_lock_points, 35.0) if is_live_oct19 else settings.risk.break_even_lock_points
+        if launch_trailing_at_be:
+            trailing_trigger = be_trigger
+        elif is_live_oct19:
+            trailing_trigger = max(settings.risk.trailing_trigger_points, 240.0)
+        else:
+            trailing_trigger = settings.risk.trailing_trigger_points
+        trailing_dist = max(settings.risk.trailing_distance_points, 110.0) if is_live_oct19 else settings.risk.trailing_distance_points
+
+        if equity and equity > 0 and equity < 50.0:
+            eff_daily_loss_pct = max(settings.risk.max_daily_loss_pct, 20.0)
+        elif equity and equity > 0 and self.use_oct19_core and equity < 250.0:
+            eff_daily_loss_pct = max(settings.risk.max_daily_loss_pct, 8.0)
+        else:
+            eff_daily_loss_pct = settings.risk.max_daily_loss_pct
+
+        of_snap = self.orderflow_engine.get_snapshot()
+        return {
+            "engine_profile": self.engine_profile,
+            "feed_granularity": of_snap.granularity.value,
+            "orderflow_provider": of_snap.provider,
+            "orderflow_connected": of_snap.connected,
+            "orderflow_source_class": of_snap.data_source_class.value,
+            "orderflow_tradeable": of_snap.tradeable,
+            "tier": tier_params.get("tier", "STANDARD"),
+            "max_risk_per_trade_pct": settings.risk.max_risk_per_trade_pct,
+            "max_daily_loss_pct": settings.risk.max_daily_loss_pct,
+            "effective_daily_loss_pct": eff_daily_loss_pct,
+            "max_open_positions": settings.risk.max_open_positions,
+            "effective_max_positions": max_positions,
+            "min_risk_reward_ratio": settings.risk.min_risk_reward_ratio,
+            "enable_break_even": settings.risk.enable_break_even,
+            "break_even_trigger_points": be_trigger,
+            "break_even_lock_points": be_lock,
+            "enable_trailing_stop": settings.risk.enable_trailing_stop,
+            "trailing_trigger_points": trailing_trigger,
+            "trailing_distance_points": trailing_dist,
+            "contract_size": settings.contract.contract_size,
+            "point_size": settings.contract.point_size,
+        }
+
     def get_system_status(self) -> Dict[str, Any]:
         adapter = self.get_active_adapter()
         acc = adapter.get_account_info()
@@ -1251,6 +1510,7 @@ class TradingCoordinator:
             "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
             "open_positions": [p.model_dump(mode="json") for p in adapter.get_open_positions()],
             "performance": perf,
+            "risk_policy": self.get_risk_policy(account_equity=float(acc.get("equity") or 0.0)),
             "ai_provider": type(self.ai_analyst.provider).__name__,
             "last_heartbeat": datetime.now(timezone.utc).isoformat()
         }

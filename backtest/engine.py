@@ -21,6 +21,7 @@ from strategy.trend_pullback import TrendPullbackStrategy
 from strategy.mean_reversion import MeanReversionStrategy
 from ai.analyst import AIAnalyst
 from fusion.signal_fusion import SignalFusionEngine
+import legacy_oct19
 from risk.risk_engine import RiskEngine
 from execution.order_validator import OrderValidator
 from performance.metrics import PerformanceEngine
@@ -35,7 +36,8 @@ class BacktestEngine:
         spread_points: float = 25.0,
         slippage_points: float = 2.0,
         persist_to_db: bool = False,
-        execution_latency_ms: float = 150.0
+        execution_latency_ms: float = 150.0,
+        engine_profile: Optional[str] = None
     ):
         self.initial_balance = initial_balance
         self.balance = initial_balance
@@ -45,18 +47,23 @@ class BacktestEngine:
         self.slippage_points = slippage_points
         self.persist_to_db = persist_to_db
         self.execution_latency_ms = execution_latency_ms
-        
-        # Core engines
-        self.strategies: List[BaseStrategy] = [
-            SessionBreakoutStrategy(),
-            LiquiditySweepStrategy(),
-            IctSmcConfluenceStrategy(),
-            TrendContinuationV2Strategy(),
-            TrendPullbackStrategy(),
-            MeanReversionStrategy()
-        ]
+        self.engine_profile = str(engine_profile or getattr(settings, "engine_profile", "CURRENT")).upper()
+
+        # Core engines aligned with active engine_profile (OCT19_PROVEN vs CURRENT)
+        if self.engine_profile == "OCT19_PROVEN":
+            self.strategies: List[BaseStrategy] = legacy_oct19.build_strategies()
+            self.fusion_engine = legacy_oct19.build_fusion_engine()
+        else:
+            self.strategies: List[BaseStrategy] = [
+                SessionBreakoutStrategy(),
+                LiquiditySweepStrategy(),
+                IctSmcConfluenceStrategy(),
+                TrendContinuationV2Strategy(),
+                TrendPullbackStrategy(),
+                MeanReversionStrategy()
+            ]
+            self.fusion_engine = SignalFusionEngine()
         self.ai_analyst = AIAnalyst()
-        self.fusion_engine = SignalFusionEngine()
         self.risk_engine = RiskEngine()
         self.risk_engine.initial_equity = initial_balance
         self.risk_engine.peak_equity = initial_balance
@@ -119,15 +126,16 @@ class BacktestEngine:
                         exit_price = pos["take_profit"]
                         exit_reason = "TP"
                         closed = True
-                    enable_pos_lock = getattr(settings.risk, "enable_immediate_positive_lock", False)
-                    if enable_pos_lock or settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
-                        profit_pts = (bar_high - pos["entry_price"]) / settings.contract.point_size
-                        if enable_pos_lock and profit_pts >= getattr(settings.risk, "positive_lock_trigger_points", 70.0):
-                            pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (getattr(settings.risk, "positive_lock_points", 25.0) * settings.contract.point_size), 2))
-                        if settings.risk.enable_break_even and profit_pts >= settings.risk.break_even_trigger_points:
-                            pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (settings.risk.break_even_lock_points * settings.contract.point_size), 2))
-                        if settings.risk.enable_trailing_stop and profit_pts >= settings.risk.trailing_trigger_points:
-                            pos["stop_loss"] = max(pos["stop_loss"], round(bar_high - (settings.risk.trailing_distance_points * settings.contract.point_size), 2))
+                    else:
+                        enable_pos_lock = getattr(settings.risk, "enable_immediate_positive_lock", False)
+                        if enable_pos_lock or settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
+                            profit_pts = (bar_high - pos["entry_price"]) / settings.contract.point_size
+                            if enable_pos_lock and profit_pts >= getattr(settings.risk, "positive_lock_trigger_points", 70.0):
+                                pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (getattr(settings.risk, "positive_lock_points", 25.0) * settings.contract.point_size), 2))
+                            if settings.risk.enable_break_even and profit_pts >= settings.risk.break_even_trigger_points:
+                                pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (settings.risk.break_even_lock_points * settings.contract.point_size), 2))
+                            if settings.risk.enable_trailing_stop and profit_pts >= settings.risk.trailing_trigger_points:
+                                pos["stop_loss"] = max(pos["stop_loss"], round(bar_high - (settings.risk.trailing_distance_points * settings.contract.point_size), 2))
 
                 elif pos["side"] == OrderSide.SELL:
                     # Check SL
@@ -248,7 +256,6 @@ class BacktestEngine:
 
                         if risk_decision.approved and risk_decision.lot_size > 0:
                             point_sz = settings.contract.point_size
-                            max_pts = 200.0
 
                             # Compute price drift between signal generation and order fill using next tick or envelope
                             price_drift = 0.0
@@ -266,34 +273,33 @@ class BacktestEngine:
 
                             total_drift_points += round(price_drift / point_sz, 1)
 
+                            eff_sl = round(fused_signal.stop_loss, 2)
+                            eff_tp = round(fused_signal.take_profit, 2)
                             if fused_signal.side == OrderSide.BUY:
                                 base_fill = bar_close + (spread_dollars / 2.0) + slippage_dollars
                                 fill_price = round(base_fill + price_drift, 2)
-                                min_sl = round(fill_price - (max_pts * point_sz), 2)
-                                eff_sl = min(max(fused_signal.stop_loss, min_sl), round(fill_price - 0.20, 2))
-                                eff_tp = max(fused_signal.take_profit, round(fill_price + 2.0 * abs(fill_price - eff_sl), 2))
+                                valid_fill = eff_sl < (fill_price - 0.20) and eff_tp > (fill_price + 0.20)
                             else:
                                 base_fill = bar_close - (spread_dollars / 2.0) - slippage_dollars
                                 fill_price = round(base_fill - price_drift, 2)
-                                max_sl = round(fill_price + (max_pts * point_sz), 2)
-                                eff_sl = max(min(fused_signal.stop_loss, max_sl), round(fill_price + 0.20, 2))
-                                eff_tp = min(fused_signal.take_profit, round(fill_price - 2.0 * abs(eff_sl - fill_price), 2))
+                                valid_fill = eff_sl > (fill_price + 0.20) and eff_tp < (fill_price - 0.20)
 
-                            self.active_position = {
-                                "ticket": 800000 + len(self.trades) + 1,
-                                "signal_id": fused_signal.signal_id,
-                                "strategy_id": fused_signal.strategy_id,
-                                "side": fused_signal.side,
-                                "lots": risk_decision.lot_size,
-                                "entry_price": fill_price,
-                                "stop_loss": eff_sl,
-                                "take_profit": eff_tp,
-                                "entry_time": current_time,
-                                "market_regime": market_state.regime,
-                                "session": market_state.session,
-                                "price_drift": price_drift,
-                                "spread_widening_penalty_pts": spread_widening_penalty_pts
-                            }
+                            if valid_fill:
+                                self.active_position = {
+                                    "ticket": 800000 + len(self.trades) + 1,
+                                    "signal_id": fused_signal.signal_id,
+                                    "strategy_id": fused_signal.strategy_id,
+                                    "side": fused_signal.side,
+                                    "lots": risk_decision.lot_size,
+                                    "entry_price": fill_price,
+                                    "stop_loss": eff_sl,
+                                    "take_profit": eff_tp,
+                                    "entry_time": current_time,
+                                    "market_regime": market_state.regime,
+                                    "session": market_state.session,
+                                    "price_drift": price_drift,
+                                    "spread_widening_penalty_pts": spread_widening_penalty_pts
+                                }
 
             # Record periodic equity curve
             self.equity_curve.append({
@@ -306,6 +312,7 @@ class BacktestEngine:
         db.enabled = db_prev
 
         return {
+            "engine_profile": self.engine_profile,
             "initial_balance": self.initial_balance,
             "final_balance": self.balance,
             "net_profit": round(self.balance - self.initial_balance, 2),
@@ -336,7 +343,8 @@ class BacktestEngine:
             spread_points=self.spread_points,
             slippage_points=self.slippage_points,
             persist_to_db=False,
-            execution_latency_ms=0.0
+            execution_latency_ms=0.0,
+            engine_profile=self.engine_profile
         )
         zero_res = zero_engine.run(historical_candles)
         zero_metrics = PerformanceEngine.compute_metrics(zero_res["trades"], self.initial_balance)
@@ -348,7 +356,8 @@ class BacktestEngine:
             spread_points=self.spread_points,
             slippage_points=self.slippage_points,
             persist_to_db=False,
-            execution_latency_ms=real_latency
+            execution_latency_ms=real_latency,
+            engine_profile=self.engine_profile
         )
         realistic_res = realistic_engine.run(historical_candles)
         realistic_metrics = PerformanceEngine.compute_metrics(realistic_res["trades"], self.initial_balance)

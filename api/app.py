@@ -41,6 +41,7 @@ from data.storage import db
 from backtest.engine import BacktestEngine
 from performance.metrics import PerformanceEngine
 from performance.trade_journal import TradeJournal
+from risk.position_sizer import PositionSizer
 
 # Configure centralized rotating file logging to data/engine.log
 _data_dir = Path(__file__).resolve().parent.parent / "data"
@@ -305,6 +306,12 @@ async def lifespan(app: FastAPI):
         if coordinator.latest_market_state is None:
             coordinator.prime_initial_state()
 
+    # Launch optional CME COMEX GC Order Flow feed if configured & enabled
+    try:
+        coordinator.orderflow_feed_manager.start_configured_feed()
+    except Exception as of_err:
+        logger.warning(f"[STARTUP] OrderFlow feed startup note: {of_err}")
+
     # Launch background VPS remote heartbeat task
     heartbeat_task = asyncio.create_task(_vps_remote_heartbeat_loop())
     yield
@@ -312,6 +319,10 @@ async def lifespan(app: FastAPI):
     try:
         await heartbeat_task
     except asyncio.CancelledError:
+        pass
+    try:
+        coordinator.orderflow_feed_manager.stop()
+    except Exception:
         pass
     from execution.live_trader import live_trader
     if live_trader.is_running:
@@ -639,6 +650,74 @@ async def get_market_stream():
 _recent_signals_cache: Dict[str, Any] = {"ts": 0.0, "rows": []}
 
 
+def _compute_signal_risk_preview() -> Optional[Dict[str, Any]]:
+    sig = coordinator.latest_fused_signal
+    if not sig or not sig.is_valid or sig.side not in (OrderSide.BUY, OrderSide.SELL):
+        return None
+    if sig.entry <= 0 or sig.stop_loss <= 0:
+        return None
+
+    adapter = coordinator.get_active_adapter()
+    equity = 0.0
+    specs = None
+    try:
+        acc = adapter.get_account_info()
+        equity = float(acc.get("equity") or 0.0)
+        if hasattr(adapter, "get_symbol_specs") and adapter.is_connected():
+            specs = adapter.get_symbol_specs()
+    except Exception:
+        pass
+
+    contract_sz = float(getattr(specs, "contract_size", settings.contract.contract_size)) if specs else settings.contract.contract_size
+    pt_sz = float(getattr(specs, "point_size", settings.contract.point_size)) if specs else settings.contract.point_size
+    min_v = float(getattr(specs, "min_volume", settings.contract.min_lot)) if specs else settings.contract.min_lot
+    max_v = float(getattr(specs, "max_volume", settings.contract.max_lot)) if specs else settings.contract.max_lot
+    v_step = float(getattr(specs, "volume_step", settings.contract.lot_step)) if specs else settings.contract.lot_step
+    spread_pts = float(getattr(specs, "estimated_spread_points", 25.0)) if specs else 25.0
+    comm_lot = float(getattr(specs, "commission_per_lot_usd", 6.0)) if specs else 6.0
+    slip_pts = float(getattr(specs, "slippage_allowance_points", 2.0)) if specs else 2.0
+
+    stop_pts = round(abs(sig.entry - sig.stop_loss) / max(pt_sz, 1e-9), 1)
+    tick_val_per_lot = round(contract_sz * pt_sz, 4)
+
+    if equity > 0:
+        tier_params = settings.risk.get_tier_parameters(equity)
+        hard_cap = float(tier_params.get("hard_risk_cap_pct", settings.risk.max_micro_risk_pct))
+        if equity < 50.0:
+            hard_cap = max(hard_cap, 25.0)
+        lot_sz, risk_usd, calc_stop_pts = PositionSizer.calculate_lot_size(
+            account_equity=equity,
+            entry_price=sig.entry,
+            stop_loss=sig.stop_loss,
+            risk_pct=settings.risk.max_risk_per_trade_pct,
+            risk_ceiling_pct=hard_cap,
+            contract_size=contract_sz,
+            point_size=pt_sz,
+            min_lot=min_v,
+            max_lot=max_v,
+            lot_step=v_step,
+            spread_points=spread_pts,
+            commission_per_lot=comm_lot,
+            slippage_points=slip_pts,
+            allow_min_lot_override=settings.risk.allow_min_lot_override,
+        )
+        stop_pts = calc_stop_pts
+    else:
+        lot_sz = min_v
+        risk_usd = round(((stop_pts + spread_pts + slip_pts) * tick_val_per_lot * lot_sz) + (comm_lot * lot_sz), 2)
+
+    return {
+        "lot_size": lot_sz,
+        "risk_usd": risk_usd,
+        "stop_distance_points": stop_pts,
+        "tick_value_per_lot": tick_val_per_lot,
+        "tick_value_at_lot": round(lot_sz * tick_val_per_lot, 4),
+        "contract_size": contract_sz,
+        "point_size": pt_sz,
+        "risk_pct_of_equity": round((risk_usd / equity) * 100.0, 2) if equity > 0 else 0.0,
+    }
+
+
 @app.get("/api/signals/latest")
 def get_latest_signals():
     is_bg_live = bool(getattr(coordinator.mt5_adapter, "_background_managed", False))
@@ -652,23 +731,40 @@ def get_latest_signals():
     return {
         "candidate_setups": [s.model_dump() for s in coordinator.latest_candidate_setups],
         "fused_signal": coordinator.latest_fused_signal.model_dump() if coordinator.latest_fused_signal else None,
+        "risk_preview": _compute_signal_risk_preview(),
         "recent_signals": recent_rows
     }
 
 
+@app.get("/api/orderflow/snapshot", dependencies=[Depends(verify_internal_api_key)])
+def get_orderflow_snapshot():
+    """Return real-time CME COMEX GC Order Flow snapshot (Volume Profile, L2 DOM, Absorption, EFP Basis)."""
+    snap = coordinator.orderflow_engine.get_snapshot()
+    return snap.model_dump(mode="json")
+
+
+@app.post("/api/orderflow/reset-profile", dependencies=[Depends(verify_internal_api_key)])
+def reset_orderflow_profile():
+    """Reset the active session Volume Profile bins."""
+    coordinator.orderflow_engine.volume_profile.reset()
+    return {"success": True, "message": "Order flow volume profile reset"}
+
+
 @app.get("/api/terminal/snapshot", dependencies=[Depends(verify_internal_api_key)])
-def get_terminal_snapshot(days: int = 90, limit: int = 500):
+def get_terminal_snapshot(request: Request, days: int = 90, limit: int = 500):
     """Single-roundtrip RAM-cached snapshot for the web terminal to minimize tunnel latency and VPS CPU."""
-    quote_payload = get_market_quote()
+    quote_payload = get_market_quote(request)
     account_payload = get_account_info()
     positions_payload = get_positions()
     journal_payload = get_trades_history(days=days, limit=limit)
     signals_payload = get_latest_signals()
+    orderflow_payload = get_orderflow_snapshot()
     emergency_active, emergency_reason = coordinator.risk_engine.is_emergency_stop_active()
     mt5_trade_allowed = coordinator.mt5_adapter.is_trade_allowed() if hasattr(coordinator.mt5_adapter, "is_trade_allowed") else False
     adapter = coordinator.get_active_adapter()
     today_utc = datetime.now(timezone.utc).date()
     green_locked = bool(getattr(coordinator, "_green_day_locked_date", None) == today_utc)
+    equity_val = float(account_payload.get("equity") or 0.0) if isinstance(account_payload, dict) else 0.0
     status_payload = {
         "trading_mode": settings.trading_mode.value,
         "data_mode": settings.data_mode.value,
@@ -682,6 +778,7 @@ def get_terminal_snapshot(days: int = 90, limit: int = 500):
         "green_day_locked": green_locked,
         "green_day_lock_reason": getattr(coordinator, "_green_day_lock_reason", None) if green_locked else None,
         "open_positions": positions_payload.get("positions", []),
+        "risk_policy": coordinator.get_risk_policy(account_equity=equity_val),
     }
     return {
         "quote": quote_payload,
@@ -689,6 +786,7 @@ def get_terminal_snapshot(days: int = 90, limit: int = 500):
         "positions": positions_payload,
         "journal": journal_payload,
         "signals": signals_payload,
+        "orderflow": orderflow_payload,
         "status": status_payload,
     }
 

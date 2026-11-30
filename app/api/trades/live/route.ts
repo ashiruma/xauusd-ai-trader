@@ -52,6 +52,7 @@ async function fetchUpstreamTelemetry(apiBase: string, apiHeaders: Record<string
           posData: snap.positions ?? null,
           journalData: Array.isArray(snap.journal) ? snap.journal : [],
           signalsData: snap.signals ?? null,
+          orderflowData: snap.orderflow ?? null,
           statusData: snap.status ?? null,
         };
       }
@@ -104,6 +105,7 @@ async function fetchUpstreamTelemetry(apiBase: string, apiHeaders: Record<string
     posData,
     journalData,
     signalsData,
+    orderflowData: null,
     statusData,
   };
 }
@@ -234,7 +236,7 @@ export async function GET(req: Request) {
       );
     }
 
-    const { quoteRes, accRes, statusRes, quoteData, accData, posData, journalData, signalsData, statusData } = upstream;
+    const { quoteRes, accRes, statusRes, quoteData, accData, posData, journalData, signalsData, orderflowData, statusData } = upstream;
     const brokerServer = resolvedAccount?.server || statusData?.account?.server || quoteData?.server || accData?.server || 'JustMarkets-Demo3';
     const brokerSymbol = quoteData?.symbol || resolvedAccount?.symbol || 'XAUUSD.m';
     const currentSpotPrice = Number(quoteData?.current_price ?? (quoteData?.bid && quoteData?.ask ? (quoteData.bid + quoteData.ask) / 2 : quoteData?.bid ?? 0)) || null;
@@ -435,6 +437,28 @@ export async function GET(req: Request) {
           : Number(Math.max(0, balance - dailyProfit).toFixed(2)))
       : 0;
 
+    const rawCandidateSetups: any[] = Array.isArray(signalsData?.candidate_setups) ? signalsData.candidate_setups : [];
+    const fusedSig = signalsData?.fused_signal || null;
+    const findSetupConsensus = (strategyIds: string[], idleReason: string) => {
+      const match = rawCandidateSetups.find((s) => strategyIds.includes(String(s?.strategy_id || '')));
+      if (match && (match.side === 'BUY' || match.side === 'SELL')) {
+        const isPrimary = fusedSig && fusedSig.strategy_id === match.strategy_id && fusedSig.side === match.side;
+        return {
+          signal: String(match.side),
+          confidence: isPrimary ? Math.round(Number(fusedSig.confidence || 0) * 100) : 65,
+          reason: String(match.reason || match.strategy_id),
+        };
+      }
+      if (fusedSig && strategyIds.includes(String(fusedSig.strategy_id || '')) && (fusedSig.side === 'BUY' || fusedSig.side === 'SELL')) {
+        return {
+          signal: String(fusedSig.side),
+          confidence: Math.round(Number(fusedSig.confidence || 0) * 100),
+          reason: String(fusedSig.strategy_id),
+        };
+      }
+      return { signal: 'NEUTRAL', confidence: 0, reason: idleReason };
+    };
+
     const livePayload = {
       status: 'ONLINE',
       connectionQuality: 'LIVE',
@@ -480,26 +504,25 @@ export async function GET(req: Request) {
         trendDescription: quoteData?.trend_description || 'Range-bound consolidation'
       },
       aiSignals: {
-        fusedSignal: signalsData?.fused_signal || null,
-        candidateSetups: Array.isArray(signalsData?.candidate_setups) ? signalsData.candidate_setups : [],
+        fusedSignal: fusedSig,
+        riskPreview: signalsData?.risk_preview || null,
+        candidateSetups: rawCandidateSetups,
         recentSignals: Array.isArray(signalsData?.recent_signals) ? signalsData.recent_signals : []
       },
+      orderFlow: orderflowData || null,
       fleetStatus: {
         tradingMode: statusData?.trading_mode || 'LIVE',
         emergencyStop: Boolean(statusData?.emergency_stop),
         algoTradingAllowed: Boolean(statusData?.mt5_algo_trading_allowed ?? true),
         greenDayLocked: Boolean(statusData?.green_day_locked),
-        greenDayLockReason: statusData?.green_day_lock_reason || null
+        greenDayLockReason: statusData?.green_day_lock_reason || null,
+        riskPolicy: statusData?.risk_policy || null
       },
       executionModelConsensus: {
-        smcLiquiditySweep: {
-          signal: signalsData?.fused_signal?.side || 'BUY',
-          confidence: Math.round((signalsData?.fused_signal?.confidence || 0.82) * 100),
-          reason: signalsData?.fused_signal?.strategy_id || 'Verified MT5 liquidity retest'
-        },
-        trendPullback: { signal: 'BUY', confidence: 76, reason: '50 EMA alignment' },
-        sessionBreakout: { signal: 'NEUTRAL', confidence: 50, reason: 'Consolidation' },
-        meanReversion: { signal: 'NEUTRAL', confidence: 55, reason: 'Within normal band' }
+        smcLiquiditySweep: findSetupConsensus(['XAU_LIQUIDITY_SWEEP', 'XAU_ICT_SMC_CONFLUENCE'], 'Awaiting liquidity sweep setup'),
+        trendPullback: findSetupConsensus(['XAU_TREND_PULLBACK', 'XAU_TREND_CONTINUATION_V2'], 'Awaiting trend pullback setup'),
+        sessionBreakout: findSetupConsensus(['XAU_SESSION_BREAKOUT'], 'Awaiting session range breakout'),
+        meanReversion: findSetupConsensus(['XAU_MEAN_REVERSION'], 'Awaiting range mean-reversion trigger')
       }
     };
 

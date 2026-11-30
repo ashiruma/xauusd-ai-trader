@@ -229,6 +229,55 @@ class AIConfig(BaseModel):
     max_daily_calls: int = Field(default=500, ge=0, description="Daily paid LLM API call budget cap before deterministic fallback")
 
 
+class OrderFlowConfig(BaseModel):
+    """Real-time CME COMEX GC Order Flow & EFP Basis Configuration."""
+    enabled: bool = Field(default=False, description="Enable live L2 + aggressor orderflow feed ingestion")
+    provider: str = Field(
+        default="none",
+        description="none | databento | tradovate | databento_replay (historical, verification only) | paxg_sandbox (public proxy, verification only)",
+    )
+    futures_symbol: str = Field(default="GC.n.0", description="CME COMEX Gold symbol (e.g., GC.n.0 or GCG7)")
+    tick_size: float = Field(default=0.10, gt=0.0, description="COMEX GC tick increment ($0.10/oz)")
+    value_area_pct: float = Field(default=0.70, ge=0.50, le=0.95, description="Volume Profile Value Area threshold")
+    hvn_prominence_ratio: float = Field(default=1.40, ge=1.05, description="Minimum local maxima prominence ratio for HVN nodes")
+    dom_wall_min_contracts: int = Field(default=25, ge=1, description="Minimum resting contracts on L2 book to qualify as liquidity wall")
+    dom_persistence_seconds: float = Field(default=2.0, ge=0.0, description="Minimum seconds a wall must persist to pass anti-spoof filter")
+    absorption_min_aggressive_volume: int = Field(default=40, ge=1, description="Minimum aggressive sweep volume at level to trigger absorption")
+    absorption_max_advance_ticks: int = Field(default=2, ge=0, description="Max ticks price may advance through wall during absorption")
+    absorption_min_reversal_ticks: int = Field(default=2, ge=1, description="Minimum reversal ticks away from wall to confirm absorption")
+    stale_feed_seconds: float = Field(default=5.0, gt=0.0, description="Max age in seconds before L2 stream is marked stale")
+    strategy_gate_mode: str = Field(default="CONFIRM_WHEN_LIVE", description="ADVISORY_ONLY | CONFIRM_WHEN_LIVE | REQUIRE_ORDERFLOW")
+
+    # Databento GLBX.MDP3 settings
+    databento_api_key: Optional[str] = None
+    databento_dataset: str = "GLBX.MDP3"
+    databento_schema: str = "mbp-10"
+    databento_stype_in: str = "continuous"
+
+    # Tradovate Market Data WebSocket settings
+    tradovate_env: str = Field(default="demo", description="demo | live")
+    tradovate_username: Optional[str] = None
+    tradovate_password: Optional[str] = None
+    tradovate_app_id: str = "VelarionOrderFlow"
+    tradovate_app_version: str = "1.0"
+    tradovate_device_id: Optional[str] = None
+    tradovate_cid: Optional[int] = None
+    tradovate_sec: Optional[str] = None
+    tradovate_symbol: str = "GCG7"
+    tradovate_handshake_timeout_seconds: float = Field(default=10.0, gt=0.0)
+
+    # Databento historical replay (verification only - never tradeable)
+    replay_file_path: Optional[str] = Field(default=None, description="Path to a Databento GLBX.MDP3 .dbn or .dbn.zst capture")
+    replay_speed: float = Field(default=10.0, ge=0.0, description="Replay speed multiplier (0 = as fast as possible)")
+    replay_loop: bool = Field(default=False, description="Restart replay from the beginning when the capture ends")
+    replay_max_gap_seconds: float = Field(default=1.0, gt=0.0, description="Cap on wall-clock sleep between records (skips quiet periods)")
+
+    # Public gold-token proxy sandbox (verification only - not CME data, never tradeable)
+    sandbox_ws_url: str = Field(default="wss://stream.binance.com:9443/stream", description="Public combined-stream WebSocket endpoint")
+    sandbox_symbol: str = Field(default="paxgusdt", description="Gold-backed token pair streamed for proxy verification")
+    sandbox_size_scale: float = Field(default=100.0, gt=0.0, description="Multiplier converting fractional token quantity to integer units (100 = 0.01 oz units)")
+
+
 class Settings(BaseSettings):
     app_name: str = "XAUUSD Quantitative Trading System"
     app_version: str = "1.0.0"
@@ -252,6 +301,7 @@ class Settings(BaseSettings):
     contract: XAUUSDContractSpecs = Field(default_factory=XAUUSDContractSpecs)
     mt5: MT5Config = Field(default_factory=MT5Config)
     ai: AIConfig = Field(default_factory=AIConfig)
+    orderflow: OrderFlowConfig = Field(default_factory=OrderFlowConfig)
     
     # Storage
     db_path: str = "data/xauusd_trader.db"
