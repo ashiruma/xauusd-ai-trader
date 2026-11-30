@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import type { OrderFlowSnapshotData } from './OrderFlowPanel';
 
 interface PositionItem {
   ticket: number;
@@ -48,6 +49,7 @@ export default function CockpitTerminal() {
   const [candles, setCandles] = useState<CandlePoint[]>([]);
   const [isBridgeConnected, setIsBridgeConnected] = useState<boolean>(false);
   const [pnlHistory, setPnlHistory] = useState<number[]>([]);
+  const [orderFlow, setOrderFlow] = useState<OrderFlowSnapshotData | null>(null);
   const [focusedRow, setFocusedRow] = useState<number>(0);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
@@ -73,10 +75,14 @@ export default function CockpitTerminal() {
       if (res.ok) {
         const data = await res.json();
         if (data && data.isConnected && typeof data.price === 'number') {
+          const bidVal = typeof data.bid === 'number' ? data.bid : data.price;
+          const askVal = typeof data.ask === 'number' ? data.ask : data.price;
           setMidPrice(data.price);
           setBidPrice(data.bid ?? null);
           setAskPrice(data.ask ?? null);
-          setCommandText(`BUY 0.10 XAUUSD @ LMT ${data.price.toFixed(2)}`);
+          setCommandText(
+            `L1 QUOTE ONLINE: XAUUSD BID ${bidVal.toFixed(2)} / ASK ${askVal.toFixed(2)} | 0.01L = $0.01/PT ($1.00/$1)`
+          );
         } else {
           setMidPrice(null);
           setBidPrice(null);
@@ -98,6 +104,9 @@ export default function CockpitTerminal() {
       const res = await fetch('/api/trades/live', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
+        if (data.orderFlow) {
+          setOrderFlow(data.orderFlow as OrderFlowSnapshotData);
+        }
         const connected = Boolean(data.isLiveBrokerConnection && data.status === 'ONLINE');
         setIsBridgeConnected(connected);
 
@@ -304,7 +313,8 @@ export default function CockpitTerminal() {
       ctx.fillText(pVal.toFixed(2), plotW + 6, yy + 4);
     }
 
-    // Render Candles
+    // Render Candles & Max-Normalized Volume Histogram
+    const maxVolume = Math.max(...candles.map((k) => (k.v > 0 ? k.v : 0)), 1);
     candles.forEach((k, i) => {
       const cx = i * candleW + candleW / 2;
       const isUp = k.c >= k.o;
@@ -325,8 +335,9 @@ export default function CockpitTerminal() {
       ctx.fillStyle = color;
       ctx.fillRect(cx - bw / 2, topY, bw, Math.max(botY - topY, 1.5));
 
-      // Volume histogram
-      const vHeight = Math.min(volH, k.v * volH);
+      // Volume histogram normalized against visible max volume
+      const normVol = Math.max(0, Math.min(1, k.v / maxVolume));
+      const vHeight = normVol * volH;
       ctx.fillStyle = isUp ? 'rgba(38, 208, 124, 0.35)' : 'rgba(255, 77, 77, 0.35)';
       ctx.fillRect(cx - bw / 2, chartH + 12 + (volH - vHeight), bw, vHeight);
     });
@@ -410,29 +421,43 @@ export default function CockpitTerminal() {
     ctx.fill();
   }, [pnlHistory]);
 
-  // Compute 8 Asks and 8 Bids for DOM when midPrice is available
-  const domRows = [];
-  if (midPrice !== null && isBridgeConnected) {
-    for (let i = 8; i >= 1; i--) {
-      const askP = midPrice + i * 0.25;
-      const sz = Math.floor(45 + i * 18);
-      const depth = Math.min(100, Math.floor(25 + i * 9));
-      domRows.push({ type: 'ask' as const, price: askP, size: sz, depth });
-    }
-    for (let i = 1; i <= 8; i++) {
-      const bidP = midPrice - i * 0.25;
-      const sz = Math.floor(40 + i * 16);
-      const depth = Math.min(100, Math.floor(20 + i * 9));
-      domRows.push({ type: 'bid' as const, price: bidP, size: sz, depth });
-    }
-  }
+  // Verified Top-of-Book L1 Quote OR Live CME GC L2 DOM when configured & streaming
+  const isLiveL2 = Boolean(orderFlow?.connected && orderFlow.granularity === 'L2_DEPTH_AND_TRADES' && orderFlow.dom);
+  const isTradeableCmeLive = Boolean(isLiveL2 && orderFlow?.tradeable === true && orderFlow?.data_source_class === 'CME_LIVE');
+  const isProxyOrReplay = Boolean(isLiveL2 && !isTradeableCmeLive);
+  const verifiedAsk = askPrice ?? midPrice;
+  const verifiedBid = bidPrice ?? midPrice;
+  const spreadPips =
+    verifiedAsk !== null && verifiedBid !== null
+      ? Math.max(0, (verifiedAsk - verifiedBid) * 10).toFixed(1)
+      : '—';
+  const gcAsks = isLiveL2 ? [...(orderFlow?.dom?.asks || [])].slice(0, 8).sort((a, b) => b.price - a.price) : [];
+  const gcBids = isLiveL2 ? [...(orderFlow?.dom?.bids || [])].slice(0, 8).sort((a, b) => b.price - a.price) : [];
+  const maxGcSz = Math.max(...[...gcAsks, ...gcBids].map((l) => l.size), 1);
 
   const handleSelectPrice = (p: number, side: 'BUY' | 'SELL') => {
-    setCommandText(`${side} 0.10 XAUUSD @ LMT ${p.toFixed(2)}`);
+    if (!isTradeableCmeLive && orderFlow?.connected) {
+      setCommandText(
+        `VERIFICATION FEED ONLY (${orderFlow.data_source_class || orderFlow.provider}) - NOT TRADEABLE ON XAUUSD`
+      );
+      return;
+    }
+    setCommandText(
+      `STAGED ${side} 0.01 XAUUSD @ ${p.toFixed(2)} | $0.01/PT | ATTACH SL/TP BEFORE SEND`
+    );
   };
 
   return (
-    <div className="cockpit-terminal" style={{ width: '100%', minHeight: '760px', display: 'flex', flexDirection: 'column' }}>
+    <div
+      className="cockpit-terminal"
+      style={{
+        width: '100%',
+        minHeight: '760px',
+        display: 'flex',
+        flexDirection: 'column',
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
 
       {/* 1. TOP TELEMETRY STATUS BAR */}
       <div
@@ -461,16 +486,20 @@ export default function CockpitTerminal() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 12px', borderRight: '1px solid var(--line)' }}>
-            <span style={{ color: 'var(--fog)' }}>LATENCY</span>
-            <span style={{ color: isBridgeConnected ? 'var(--bid)' : 'var(--fog)' }}>
-              {isBridgeConnected ? '12ms' : 'OFFLINE'}
+            <span style={{ color: 'var(--fog)' }}>GRANULARITY</span>
+            <span style={{ color: isLiveL2 ? 'var(--bid)' : isBridgeConnected ? 'var(--gold)' : 'var(--fog)' }}>
+              {isLiveL2 ? 'L2 GC + L1' : isBridgeConnected ? 'L1 BBO' : 'OFFLINE'}
             </span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 12px', borderRight: '1px solid var(--line)' }}>
             <span style={{ color: 'var(--fog)' }}>FEED</span>
             <span style={{ color: '#F8FAFC' }}>
-              {isBridgeConnected ? 'JUSTMARKETS / MT5 / COMEX' : 'JUSTMARKETS / MT5 (OFFLINE)'}
+              {isLiveL2
+                ? `JUSTMARKETS MT5 + ${orderFlow?.provider?.toUpperCase()} GC`
+                : isBridgeConnected
+                ? 'JUSTMARKETS / MT5 (L1)'
+                : 'JUSTMARKETS / MT5 (OFFLINE)'}
             </span>
           </div>
         </div>
@@ -492,9 +521,9 @@ export default function CockpitTerminal() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 12px', borderLeft: '1px solid var(--line)' }}>
-            <span style={{ color: 'var(--fog)' }}>BP</span>
+            <span style={{ color: 'var(--fog)' }}>TICK VAL</span>
             <span style={{ color: '#F8FAFC', fontWeight: 700 }}>
-              {isBridgeConnected ? `$${(equity * 100).toLocaleString('en-US', { minimumFractionDigits: 0 })}` : '$0.00'}
+              $1.00/PT (1L)
             </span>
           </div>
 
@@ -520,7 +549,7 @@ export default function CockpitTerminal() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#FCA5A5' }}>
             <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono, monospace)' }}>[OFFLINE]</span>
-            <span>MT5 Bridge is disconnected. Live market quotes, depth of market, and automated execution are suspended.</span>
+            <span>MT5 Bridge is disconnected. Live market quotes, L1 book telemetry, and automated execution are suspended.</span>
           </div>
           <button
             onClick={syncAll}
@@ -540,10 +569,10 @@ export default function CockpitTerminal() {
         </div>
       )}
 
-      {/* 2. MAIN SPLIT GRID: LEFT DOM SIDEBAR + RIGHT CHARTS & BLOTTER */}
+      {/* 2. MAIN SPLIT GRID: LEFT L1 BOOK SIDEBAR + RIGHT CHARTS & BLOTTER */}
       <div className="cockpit-main-grid">
 
-        {/* LEFT COLUMN: DEPTH OF MARKET (DOM) ORDER BOOK */}
+        {/* LEFT COLUMN: VERIFIED L1 TOP-OF-BOOK LADDER (NO FABRICATED L2 DEPTH) */}
         <div className="cockpit-dom-pane" style={{ backgroundColor: 'var(--p1)', display: 'flex', flexDirection: 'column' }}>
           <div
             className="cockpit-t10"
@@ -555,8 +584,20 @@ export default function CockpitTerminal() {
               borderBottom: '1px solid var(--line)',
             }}
           >
-            <span style={{ color: '#F8FAFC', fontWeight: 700, letterSpacing: '0.15em' }}>ORDER BOOK / XAUUSD</span>
-            <span style={{ color: 'var(--gold)', fontWeight: 700 }}>DOM</span>
+            <span style={{ color: '#F8FAFC', fontWeight: 700, letterSpacing: '0.15em' }}>
+              {isLiveL2
+                ? `${orderFlow?.data_source_class === 'PROXY_SANDBOX' ? 'PROXY DOM' : orderFlow?.data_source_class === 'CME_REPLAY' ? 'GC REPLAY' : 'CME GC L2 DOM'} (${orderFlow?.futures_symbol})`
+                : 'TOP OF BOOK / XAUUSD'}
+            </span>
+            <span style={{ color: isTradeableCmeLive ? 'var(--bid)' : isProxyOrReplay ? 'var(--gold)' : 'var(--gold)', fontWeight: 700 }}>
+              {isTradeableCmeLive
+                ? 'L2 LIVE'
+                : orderFlow?.data_source_class === 'CME_REPLAY'
+                ? 'REPLAY'
+                : orderFlow?.data_source_class === 'PROXY_SANDBOX'
+                ? 'PROXY'
+                : 'L1 QUOTE'}
+            </span>
           </div>
 
           <div
@@ -569,61 +610,46 @@ export default function CockpitTerminal() {
               color: 'var(--fog)',
             }}
           >
-            <span>SIZE</span>
+            <span>{isLiveL2 ? 'SIZE' : 'SIDE'}</span>
             <span style={{ textAlign: 'center' }}>PRICE</span>
-            <span style={{ textAlign: 'right' }}>DEPTH</span>
+            <span style={{ textAlign: 'right' }}>{isLiveL2 ? 'PERSIST' : 'DEPTH'}</span>
           </div>
 
-          {/* DOM Ladder Rows or Disconnected State */}
+          {/* Verified L2 CME GC Book OR Verified L1 Bid/Ask */}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-            {!isBridgeConnected || midPrice === null ? (
-              <div style={{ padding: '36px 16px', textAlign: 'center', color: 'var(--fog)' }}>
-                <div style={{ color: 'var(--gold)', fontWeight: 700, marginBottom: '6px' }}>DOM FEED OFFLINE</div>
-                <div style={{ fontSize: '11px', lineHeight: 1.5 }}>
-                  Depth of Market requires an active JustMarkets MT5 bridge connection.
-                </div>
-              </div>
-            ) : (
+            {isLiveL2 ? (
               <>
-                {/* Asks (Top, Red) */}
-                {domRows.filter((r) => r.type === 'ask').map((r, idx) => (
-                  <div
-                    key={`ask-${idx}`}
-                    onClick={() => handleSelectPrice(r.price, 'SELL')}
-                    className="cockpit-t12 cockpit-row-focus"
-                    tabIndex={0}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr 1fr',
-                      height: '24px',
-                      alignItems: 'center',
-                      padding: '0 12px',
-                      position: 'relative',
-                      borderBottom: '1px solid #11182B',
-                      cursor: 'pointer',
-                    }}
-                  >
+                {gcAsks.map((r) => {
+                  const pct = Math.round((r.size / maxGcSz) * 100);
+                  const basis = orderFlow?.basis?.basis_offset ?? 0;
+                  return (
                     <div
+                      key={`gc-ask-${r.price}`}
+                      onClick={() => handleSelectPrice(r.price - basis, 'SELL')}
+                      className="cockpit-t12 cockpit-row-focus"
+                      tabIndex={0}
                       style={{
-                        position: 'absolute',
-                        right: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: `${r.depth}%`,
-                        backgroundColor: 'rgba(255, 77, 77, 0.12)',
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr 1fr',
+                        height: '24px',
+                        alignItems: 'center',
+                        padding: '0 12px',
+                        position: 'relative',
+                        borderBottom: '1px solid #11182B',
+                        cursor: 'pointer',
                       }}
-                    />
-                    <span style={{ position: 'relative', color: '#CDD6E4' }}>{r.size}</span>
-                    <span style={{ position: 'relative', textAlign: 'center', color: 'var(--ask)', fontWeight: 700 }}>
-                      {r.price.toFixed(2)}
-                    </span>
-                    <span className="cockpit-t10" style={{ position: 'relative', textAlign: 'right', color: 'var(--fog)' }}>
-                      {r.depth}%
-                    </span>
-                  </div>
-                ))}
-
-                {/* SPREAD BAR */}
+                    >
+                      <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: `${pct}%`, backgroundColor: 'rgba(255, 77, 77, 0.14)' }} />
+                      <span style={{ position: 'relative', color: '#CDD6E4' }}>{r.size}</span>
+                      <span style={{ position: 'relative', textAlign: 'center', color: 'var(--ask)', fontWeight: r.is_persistent_wall ? 700 : 500 }}>
+                        {r.price.toFixed(2)}
+                      </span>
+                      <span className="cockpit-t10" style={{ position: 'relative', textAlign: 'right', color: r.is_persistent_wall ? 'var(--gold)' : 'var(--fog)' }}>
+                        {r.persistence_seconds > 0 ? `${r.persistence_seconds.toFixed(1)}s` : '—'}
+                      </span>
+                    </div>
+                  );
+                })}
                 <div
                   className="cockpit-t12"
                   style={{
@@ -637,50 +663,137 @@ export default function CockpitTerminal() {
                     borderBottom: '1px solid var(--gold)',
                   }}
                 >
-                  <span className="cockpit-t10" style={{ color: 'var(--gold)', fontWeight: 700 }}>SPREAD</span>
-                  <span style={{ textAlign: 'center', color: 'var(--gold)', fontWeight: 700 }}>{midPrice.toFixed(2)}</span>
+                  <span className="cockpit-t10" style={{ color: 'var(--gold)', fontWeight: 700 }}>EFP BASIS</span>
+                  <span style={{ textAlign: 'center', color: 'var(--gold)', fontWeight: 700 }}>
+                    {orderFlow?.basis?.basis_offset !== null && orderFlow?.basis?.basis_offset !== undefined
+                      ? `${orderFlow.basis.basis_offset >= 0 ? '+' : ''}${orderFlow.basis.basis_offset.toFixed(2)}`
+                      : '—'}
+                  </span>
                   <span className="cockpit-t10" style={{ textAlign: 'right', color: 'var(--gold)' }}>
-                    {askPrice && bidPrice ? ((askPrice - bidPrice) * 10).toFixed(1) : '2.6'} pips
+                    {midPrice ? `$${midPrice.toFixed(2)}` : '—'}
+                  </span>
+                </div>
+                {gcBids.map((r) => {
+                  const pct = Math.round((r.size / maxGcSz) * 100);
+                  const basis = orderFlow?.basis?.basis_offset ?? 0;
+                  return (
+                    <div
+                      key={`gc-bid-${r.price}`}
+                      onClick={() => handleSelectPrice(r.price - basis, 'BUY')}
+                      className="cockpit-t12 cockpit-row-focus"
+                      tabIndex={0}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr 1fr',
+                        height: '24px',
+                        alignItems: 'center',
+                        padding: '0 12px',
+                        position: 'relative',
+                        borderBottom: '1px solid #11182B',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, backgroundColor: 'rgba(38, 208, 124, 0.14)' }} />
+                      <span style={{ position: 'relative', color: '#CDD6E4' }}>{r.size}</span>
+                      <span style={{ position: 'relative', textAlign: 'center', color: 'var(--bid)', fontWeight: r.is_persistent_wall ? 700 : 500 }}>
+                        {r.price.toFixed(2)}
+                      </span>
+                      <span className="cockpit-t10" style={{ position: 'relative', textAlign: 'right', color: r.is_persistent_wall ? 'var(--gold)' : 'var(--fog)' }}>
+                        {r.persistence_seconds > 0 ? `${r.persistence_seconds.toFixed(1)}s` : '—'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </>
+            ) : !isBridgeConnected || verifiedAsk === null || verifiedBid === null ? (
+              <div style={{ padding: '36px 16px', textAlign: 'center', color: 'var(--fog)' }}>
+                <div style={{ color: 'var(--gold)', fontWeight: 700, marginBottom: '6px' }}>L1 FEED OFFLINE</div>
+                <div style={{ fontSize: '11px', lineHeight: 1.5 }}>
+                  Top-of-book quotes require an active JustMarkets MT5 bridge connection.
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Best Ask (Top, Red) */}
+                <div
+                  onClick={() => handleSelectPrice(verifiedAsk, 'SELL')}
+                  className="cockpit-t12 cockpit-row-focus"
+                  tabIndex={0}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr 1fr',
+                    height: '28px',
+                    alignItems: 'center',
+                    padding: '0 12px',
+                    borderBottom: '1px solid #11182B',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span style={{ color: 'var(--ask)', fontWeight: 700 }}>BEST ASK</span>
+                  <span style={{ textAlign: 'center', color: 'var(--ask)', fontWeight: 700 }}>
+                    {verifiedAsk.toFixed(2)}
+                  </span>
+                  <span className="cockpit-t10" style={{ textAlign: 'right', color: 'var(--fog)' }}>
+                    L1
                   </span>
                 </div>
 
-                {/* Bids (Bottom, Green) */}
-                {domRows.filter((r) => r.type === 'bid').map((r, idx) => (
-                  <div
-                    key={`bid-${idx}`}
-                    onClick={() => handleSelectPrice(r.price, 'BUY')}
-                    className="cockpit-t12 cockpit-row-focus"
-                    tabIndex={0}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr 1fr',
-                      height: '24px',
-                      alignItems: 'center',
-                      padding: '0 12px',
-                      position: 'relative',
-                      borderBottom: '1px solid #11182B',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div
-                      style={{
-                        position: 'absolute',
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: `${r.depth}%`,
-                        backgroundColor: 'rgba(38, 208, 124, 0.12)',
-                      }}
-                    />
-                    <span style={{ position: 'relative', color: '#CDD6E4' }}>{r.size}</span>
-                    <span style={{ position: 'relative', textAlign: 'center', color: 'var(--bid)', fontWeight: 700 }}>
-                      {r.price.toFixed(2)}
-                    </span>
-                    <span className="cockpit-t10" style={{ position: 'relative', textAlign: 'right', color: 'var(--fog)' }}>
-                      {r.depth}%
-                    </span>
+                {/* SPREAD BAR */}
+                <div
+                  className="cockpit-t12"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr 1fr',
+                    height: '26px',
+                    alignItems: 'center',
+                    padding: '0 12px',
+                    backgroundColor: 'rgba(245, 196, 81, 0.14)',
+                    borderTop: '1px solid var(--gold)',
+                    borderBottom: '1px solid var(--gold)',
+                  }}
+                >
+                  <span className="cockpit-t10" style={{ color: 'var(--gold)', fontWeight: 700 }}>SPREAD</span>
+                  <span style={{ textAlign: 'center', color: 'var(--gold)', fontWeight: 700 }}>
+                    {midPrice !== null ? midPrice.toFixed(2) : '—'}
+                  </span>
+                  <span className="cockpit-t10" style={{ textAlign: 'right', color: 'var(--gold)' }}>
+                    {spreadPips} pips
+                  </span>
+                </div>
+
+                {/* Best Bid (Bottom, Green) */}
+                <div
+                  onClick={() => handleSelectPrice(verifiedBid, 'BUY')}
+                  className="cockpit-t12 cockpit-row-focus"
+                  tabIndex={0}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr 1fr',
+                    height: '28px',
+                    alignItems: 'center',
+                    padding: '0 12px',
+                    borderBottom: '1px solid #11182B',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span style={{ color: 'var(--bid)', fontWeight: 700 }}>BEST BID</span>
+                  <span style={{ textAlign: 'center', color: 'var(--bid)', fontWeight: 700 }}>
+                    {verifiedBid.toFixed(2)}
+                  </span>
+                  <span className="cockpit-t10" style={{ textAlign: 'right', color: 'var(--fog)' }}>
+                    L1
+                  </span>
+                </div>
+
+                {/* Explicit L2 Orderbook Unavailability Notice */}
+                <div style={{ padding: '20px 14px', marginTop: '12px', borderTop: '1px solid var(--line)', color: 'var(--fog)' }}>
+                  <div className="cockpit-t10" style={{ color: 'var(--gold)', fontWeight: 700, marginBottom: '6px' }}>
+                    L2 DOM DEPTH UNAVAILABLE
                   </div>
-                ))}
+                  <div style={{ fontSize: '11px', lineHeight: 1.5 }}>
+                    JustMarkets MT5 supplies L1 top-of-book quotes only. Resting limit depth and footprint aggressor delta require an L2 orderbook feed.
+                  </div>
+                </div>
               </>
             )}
           </div>
@@ -869,7 +982,7 @@ export default function CockpitTerminal() {
                 }}
               >
                 <div>
-                  <div className="cockpit-t10" style={{ color: 'var(--fog)' }}>NET P&L</div>
+                  <div className="cockpit-t10" style={{ color: 'var(--fog)' }}>UNREALIZED P&amp;L</div>
                   <div className="cockpit-t16" style={{ fontWeight: 700, color: netPnl >= 0 ? 'var(--bid)' : 'var(--ask)' }}>
                     {netPnl >= 0 ? '+' : '-'}${Math.abs(netPnl).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </div>

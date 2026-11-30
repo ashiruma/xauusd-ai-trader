@@ -33,52 +33,58 @@ function TradingViewChartComponent({
     const container = containerRef.current;
     if (!container) return;
 
-    // Clear previous widget on symbol / interval / theme change
+    let cancelled = false;
     container.innerHTML = '';
 
-    const widgetWrapper = document.createElement('div');
-    widgetWrapper.className = 'tradingview-widget-container__widget';
-    widgetWrapper.style.height = typeof height === 'number' ? `${height}px` : height;
-    widgetWrapper.style.width = '100%';
-    container.appendChild(widgetWrapper);
+    const timerId = window.setTimeout(() => {
+      if (cancelled || !container.isConnected) return;
 
-    const script = document.createElement('script');
-    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-    script.type = 'text/javascript';
-    script.async = true;
-    script.innerHTML = JSON.stringify({
-      autosize: true,
-      symbol: currentSymbol,
-      interval: interval,
-      timezone: 'Etc/UTC',
-      theme: theme === 'light' ? 'light' : 'dark',
-      style: '1',
-      locale: 'en',
-      enable_publishing: false,
-      allow_symbol_change: true,
-      calendar: false,
-      support_host: 'https://www.tradingview.com',
-      backgroundColor: theme === 'light' ? '#FFFFFF' : '#090D16',
-      gridColor: theme === 'light' ? 'rgba(226, 232, 240, 0.8)' : 'rgba(30, 41, 59, 0.4)',
-      hide_top_toolbar: false,
-      hide_legend: false,
-      save_image: false,
-      show_popup_button: false,
-      studies: [
-        'STD;EMA',
-        'STD;MACD',
-        'STD;RSI'
-      ],
-      toolbar_bg: theme === 'light' ? '#F8FAFC' : '#090D16',
-      withdateranges: true,
-      hide_side_toolbar: false,
-      details: true,
-      hotlist: false
-    });
+      const widgetWrapper = document.createElement('div');
+      widgetWrapper.className = 'tradingview-widget-container__widget';
+      widgetWrapper.style.height = typeof height === 'number' ? `${height}px` : height;
+      widgetWrapper.style.width = '100%';
+      container.appendChild(widgetWrapper);
 
-    container.appendChild(script);
+      const script = document.createElement('script');
+      script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+      script.type = 'text/javascript';
+      script.async = true;
+      script.innerHTML = JSON.stringify({
+        autosize: true,
+        symbol: currentSymbol,
+        interval: interval,
+        timezone: 'Etc/UTC',
+        theme: theme === 'light' ? 'light' : 'dark',
+        style: '1',
+        locale: 'en',
+        enable_publishing: false,
+        allow_symbol_change: true,
+        calendar: false,
+        support_host: 'https://www.tradingview.com',
+        backgroundColor: theme === 'light' ? '#FDFBF6' : '#0B1511',
+        gridColor: theme === 'light' ? 'rgba(229, 222, 201, 0.65)' : 'rgba(42, 64, 53, 0.38)',
+        hide_top_toolbar: false,
+        hide_legend: false,
+        save_image: false,
+        show_popup_button: false,
+        studies: [
+          'STD;EMA',
+          'STD;MACD',
+          'STD;RSI'
+        ],
+        toolbar_bg: theme === 'light' ? '#F6F2EA' : '#0B1511',
+        withdateranges: true,
+        hide_side_toolbar: false,
+        details: true,
+        hotlist: false
+      });
+
+      container.appendChild(script);
+    }, 0);
 
     return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
       if (container) {
         container.innerHTML = '';
       }

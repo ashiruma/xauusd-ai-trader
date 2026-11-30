@@ -73,15 +73,15 @@ export default async function TerminalPage() {
   const accountId = resolved.accountNumber || 'UNLINKED';
 
   return (
-    <div style={{ backgroundColor: 'var(--rd-bg, #FDFBF6)', color: 'var(--rd-text, #141A16)', minHeight: '100vh' }}>
-      {/* LIVE ANALYTICAL TERMINAL WORKSPACE (IMMEDIATELY VISIBLE ABOVE THE FOLD) */}
+    <div style={{ backgroundColor: 'var(--rd-bg, #FDFBF6)', color: 'var(--rd-text, #141A16)', minHeight: 'calc(100dvh - 58px)' }}>
+      {/* LIVE ANALYTICAL TERMINAL WORKSPACE */}
       <section
         id="analytical-workspace"
         style={
           {
-            backgroundColor: 'var(--rd-bg-alt, #F6F2EA)',
+            backgroundColor: 'var(--rd-bg, #FDFBF6)',
             color: 'var(--rd-text, #141A16)',
-            padding: '28px 24px 56px',
+            padding: '24px 24px 56px',
             borderBottom: '1px solid var(--rd-border, #E5DEC9)',
           } as React.CSSProperties
         }
@@ -90,15 +90,22 @@ export default async function TerminalPage() {
           <header
             style={{
               display: 'flex',
-              alignItems: 'flex-start',
+              alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: '20px',
+              marginBottom: '18px',
               flexWrap: 'wrap',
-              gap: '16px',
+              gap: '14px',
             }}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <img
+                  src="/velarion_emblem_vermilion.png"
+                  alt="Velarion Crest"
+                  width={26}
+                  height={26}
+                  style={{ borderRadius: '4px', objectFit: 'contain' }}
+                />
                 <h1
                   style={{
                     fontSize: '26px',

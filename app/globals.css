@@ -51,12 +51,12 @@
   --brand-vermilion-border: rgba(227, 66, 52, 0.28);
   --text-vermilion: #C92A14;
 
-  /* Typography System */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Azeret Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-display: 'Playfair Display', 'Newsreader', Georgia, serif;
-  --font-serif: 'Playfair Display', 'Newsreader', Georgia, serif;
-  --font-editorial: 'Playfair Display', Georgia, serif;
+  /* Typography System (backed by next/font/google CSS variables on <html>) */
+  --font-heading: var(--font-display, 'Space Grotesk'), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: var(--font-sans, 'Inter'), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-code: var(--font-mono, 'JetBrains Mono'), monospace;
+  --font-serif: var(--font-heading);
+  --font-editorial: var(--font-heading);
 
   /* Readdy Editorial Design System Tokens */
   --rd-bg: #FDFBF6;
@@ -239,13 +239,84 @@ html {
 body {
   background-color: var(--bg-base);
   color: var(--text-primary);
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-size: 14px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+.font-sans {
+  font-family: var(--font-body);
+}
+
+.antialiased {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Hero Headline: "Learn Forex Trading. Build Skills. Trade With Discipline." */
+.hero-headline {
+  font-family: var(--font-heading);
+  font-size: clamp(2.125rem, 4.2vw, 3.5rem); /* 34px -> 56px */
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+/* Section Headers: "What Velarion Offers", "The 48-Lesson Learning Programme" */
+.section-heading {
+  font-family: var(--font-heading);
+  font-size: clamp(1.625rem, 2.8vw, 2.375rem); /* 26px -> 38px */
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+
+/* Card & Module Titles: "Forex Academy", "Trend Pullback Strategy" */
+.card-title {
+  font-family: var(--font-heading);
+  font-size: clamp(1.25rem, 1.8vw, 1.5rem); /* 20px -> 24px */
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+/* Telemetry Eyebrows & Badges: "01 / PLATFORM OVERVIEW", "STAGE 01", "XAU/USD" */
+.telemetry-label {
+  font-family: var(--font-code);
+  font-size: 0.75rem; /* 12px */
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+}
+
+/* Numeric Counters & Session Clocks: "48 STRUCTURED LESSONS", "07:00-10:00 UTC", "0%" */
+.metric-value {
+  font-family: var(--font-code);
+  font-size: 0.875rem; /* 14px */
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Syllabus Copy & Strategy Explanations */
+.lesson-body {
+  font-family: var(--font-body);
+  font-size: 0.9375rem; /* 15px */
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+/* Risk Warnings & Broker Disclosures */
+.legal-disclosure {
+  font-family: var(--font-body);
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 400;
+  line-height: 1.55;
 }
 
 a {
@@ -1683,7 +1754,7 @@ footer a:hover {
 }
 
 .nova-story h2 {
-  font-family: var(--font-display, 'Fraunces', Georgia, serif);
+  font-family: var(--font-heading);
   font-size: clamp(32px, 3.8vw, 48px);
   font-weight: 500;
   line-height: 1.15;
@@ -1748,7 +1819,7 @@ html[data-theme="dark"] .nova-panel {
 }
 
 .nova-panel h1 {
-  font-family: var(--font-display, 'Fraunces', Georgia, serif);
+  font-family: var(--font-heading);
   font-size: 32px;
   margin: 0 0 8px;
   font-weight: 500;
@@ -2025,9 +2096,9 @@ html[data-theme="dark"] .nova-submit-btn:hover:not(:disabled) {
   --hb-hairline-amber: #D5DED5;
   --hb-hairline-citron: #D5DED5;
   --hb-hairline-cream: #E2EAE2;
-  --font-herbaria-display: 'Space Grotesk', Arial, sans-serif;
-  --font-herbaria-body: 'DM Sans', Arial, sans-serif;
-  --font-herbaria-mono: 'Space Grotesk', 'JetBrains Mono', monospace;
+  --font-herbaria-display: var(--font-heading);
+  --font-herbaria-body: var(--font-body);
+  --font-herbaria-mono: var(--font-code);
 }
 
 html[data-theme="dark"] {
@@ -2404,7 +2475,7 @@ html[data-theme="dark"] .herbaria-btn-citron:hover {
 .header-wrapper .nav-link-item,
 .header-home .nav-link-item {
   padding-inline: 14px;
-  font-family: var(--font-sans, 'DM Sans', sans-serif) !important;
+  font-family: var(--font-body) !important;
   font-size: 14.5px !important;
   font-weight: 500 !important;
   letter-spacing: 0 !important;

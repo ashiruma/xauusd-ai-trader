@@ -142,11 +142,12 @@ export default function Navbar() {
   } | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
-  // Synchronize client eye-comfort theme preference
+  // Synchronize client eye-comfort theme preference (terminal defaults to Obsidian dark cockpit)
   useEffect(() => {
     try {
+      const terminalSaved = localStorage.getItem('velarion_terminal_theme') as 'light' | 'dark' | null;
       const saved = localStorage.getItem('velarion_theme') as 'light' | 'dark' | null;
-      const effective = saved || 'light';
+      const effective = isTerminalPage ? (terminalSaved || saved || 'dark') : (saved || 'light');
       setTheme(effective);
       if (effective === 'dark') {
         document.documentElement.setAttribute('data-theme', 'dark');

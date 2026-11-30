@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import styles from './TradingViewTerminal.module.css';
 import TradingViewChart from './TradingViewChart';
+import OrderFlowPanel, { type OrderFlowSnapshotData } from './OrderFlowPanel';
+import ExecutiveBentoOverview from './ExecutiveBentoOverview';
 import { voiceManager } from '@/lib/voice/voice-manager';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 
@@ -61,6 +63,37 @@ interface FusedSignal {
   reasons: string[];
 }
 
+interface RiskPreview {
+  lot_size: number;
+  risk_usd: number;
+  stop_distance_points: number;
+  tick_value_per_lot: number;
+  tick_value_at_lot: number;
+  contract_size: number;
+  point_size: number;
+  risk_pct_of_equity: number;
+}
+
+interface RiskPolicy {
+  engine_profile: string;
+  feed_granularity: string;
+  tier: string;
+  max_risk_per_trade_pct: number;
+  max_daily_loss_pct: number;
+  effective_daily_loss_pct: number;
+  max_open_positions: number;
+  effective_max_positions: number;
+  min_risk_reward_ratio: number;
+  enable_break_even: boolean;
+  break_even_trigger_points: number;
+  break_even_lock_points: number;
+  enable_trailing_stop: boolean;
+  trailing_trigger_points: number;
+  trailing_distance_points: number;
+  contract_size: number;
+  point_size: number;
+}
+
 function formatSignedUsd(value: number): string {
   if (value > 0) return `+$${value.toFixed(2)}`;
   if (value < 0) return `-$${Math.abs(value).toFixed(2)}`;
@@ -96,12 +129,14 @@ export default function TradingViewTerminal({
   accountId?: string;
   isOwner?: boolean;
 }) {
-  const [activeTab, setActiveTab] = useState<'positions' | 'history' | 'signals' | 'governor'>('positions');
+  const [activeTab, setActiveTab] = useState<'positions' | 'history' | 'signals' | 'orderflow' | 'governor'>('positions');
   const [activeSymbol, setActiveSymbol] = useState<string>('OANDA:XAUUSD');
   const [activeInterval, setActiveInterval] = useState<string>('15');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [closingTickets, setClosingTickets] = useState<Set<number>>(new Set());
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [historyFilter, setHistoryFilter] = useState<'ALL' | 'WIN' | 'LOSS' | 'BUY' | 'SELL'>('ALL');
+  const [historyQuery, setHistoryQuery] = useState<string>('');
 
   // Live Telemetry & Bridge
   const [isBridgeConnected, setIsBridgeConnected] = useState<boolean>(false);
@@ -135,6 +170,9 @@ export default function TradingViewTerminal({
 
   // AI Quant Signals & Autonomous Execution
   const [fusedSignal, setFusedSignal] = useState<FusedSignal | null>(null);
+  const [riskPreview, setRiskPreview] = useState<RiskPreview | null>(null);
+  const [riskPolicy, setRiskPolicy] = useState<RiskPolicy | null>(null);
+  const [orderFlowSnapshot, setOrderFlowSnapshot] = useState<OrderFlowSnapshotData | null>(null);
   const [candidateSetups, setCandidateSetups] = useState<CandidateSetup[]>([]);
   const [isMt5AlgoAllowed, setIsMt5AlgoAllowed] = useState<boolean>(false);
   const [isEmergencyStop, setIsEmergencyStop] = useState<boolean>(false);
@@ -148,6 +186,43 @@ export default function TradingViewTerminal({
     ? Number(closedTrades.reduce((acc, t) => acc + (t.pnl || 0), 0).toFixed(2))
     : realizedPnl;
   const todaySessionNetPnl = Number((dailyPnl + floatingPnl).toFixed(2));
+
+  const filteredClosedTrades = closedTrades.filter((t) => {
+    if (historyFilter === 'WIN' && t.pnl <= 0) return false;
+    if (historyFilter === 'LOSS' && t.pnl >= 0) return false;
+    if (historyFilter === 'BUY' && t.side !== 'BUY') return false;
+    if (historyFilter === 'SELL' && t.side !== 'SELL') return false;
+    const q = historyQuery.trim().toLowerCase();
+    if (q) {
+      const hay = `#${t.ticket} ${t.side} ${t.exitReason || ''} ${t.closeTime || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const handleToggleCockpitTheme = useCallback(() => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    try {
+      localStorage.setItem('velarion_terminal_theme', next);
+      localStorage.setItem('velarion_theme', next);
+    } catch {
+      // ignore
+    }
+    if (typeof document !== 'undefined') {
+      if (next === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    if (!actionNotice) return;
+    const id = window.setTimeout(() => setActionNotice(null), 6500);
+    return () => window.clearTimeout(id);
+  }, [actionNotice]);
 
   // Connection hysteresis & snapshot preservation across transient VPS blips
   const consecutiveFailuresRef = useRef<number>(0);
@@ -336,6 +411,7 @@ export default function TradingViewTerminal({
 
         if (data.aiSignals) {
           setFusedSignal(data.aiSignals.fusedSignal ?? null);
+          setRiskPreview(data.aiSignals.riskPreview ?? null);
           const liveSetups = Array.isArray(data.aiSignals.candidateSetups) ? data.aiSignals.candidateSetups : [];
           if (liveSetups.length > 0) {
             setCandidateSetups(liveSetups);
@@ -373,6 +449,11 @@ export default function TradingViewTerminal({
           }
         } else if (!connected && consecutiveFailuresRef.current >= 5) {
           setFusedSignal(null);
+          setRiskPreview(null);
+        }
+
+        if (data.orderFlow) {
+          setOrderFlowSnapshot(data.orderFlow as OrderFlowSnapshotData);
         }
 
         if (data.fleetStatus && (connected || !hasLoadedLiveSnapshotRef.current)) {
@@ -381,6 +462,9 @@ export default function TradingViewTerminal({
           }
           if (typeof data.fleetStatus.emergencyStop === 'boolean') {
             setIsEmergencyStop(data.fleetStatus.emergencyStop);
+          }
+          if (data.fleetStatus.riskPolicy) {
+            setRiskPolicy(data.fleetStatus.riskPolicy);
           }
         }
 
@@ -540,6 +624,29 @@ export default function TradingViewTerminal({
     };
   }, [syncLiveState]);
 
+  // Fast-poll live CME GC Order Flow snapshot when the Order Flow & DOM tab is active
+  useEffect(() => {
+    if (activeTab !== 'orderflow') return;
+    let active = true;
+    const pollOrderFlow = async () => {
+      try {
+        const res = await fetch('/api/orderflow', { cache: 'no-store' });
+        if (res.ok && active) {
+          const snap = (await res.json()) as OrderFlowSnapshotData;
+          setOrderFlowSnapshot(snap);
+        }
+      } catch {
+        // Non-fatal
+      }
+    };
+    void pollOrderFlow();
+    const id = window.setInterval(pollOrderFlow, 1000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [activeTab]);
+
   // Handle Immediate Position Close
   const handleClosePosition = async (ticket: number) => {
     setClosingTickets((prev) => new Set(prev).add(ticket));
@@ -614,13 +721,42 @@ export default function TradingViewTerminal({
     ? 'Managed in MT5'
     : '—';
 
+  const contractSize = riskPolicy?.contract_size ?? 100;
+  const pointSize = riskPolicy?.point_size ?? 0.01;
+  const maxTradeRiskPct = riskPolicy?.max_risk_per_trade_pct ?? 2.0;
+  const dailyLossCapPct = riskPolicy?.effective_daily_loss_pct ?? riskPolicy?.max_daily_loss_pct ?? 3.0;
+  const effectiveMaxPositions = riskPolicy?.effective_max_positions ?? riskPolicy?.max_open_positions ?? 5;
+  const beTriggerPips = (riskPolicy?.break_even_trigger_points ?? 140) / 10;
+  const beLockPips = (riskPolicy?.break_even_lock_points ?? 35) / 10;
+
+  let resolvedLotSize: number | null = null;
+  let resolvedTickValAtLot: number | null = null;
+  let resolvedDollarRisk: number | null = null;
+  if (hasVerifiedDirectionalSignal && fusedSignal && fusedSignal.entry > 0 && fusedSignal.stop_loss > 0) {
+    if (riskPreview && riskPreview.lot_size > 0) {
+      resolvedLotSize = riskPreview.lot_size;
+      resolvedTickValAtLot = riskPreview.tick_value_at_lot;
+      resolvedDollarRisk = riskPreview.risk_usd;
+    } else {
+      const stopDistDollars = Math.abs(fusedSignal.entry - fusedSignal.stop_loss);
+      const lossPerLot = stopDistDollars * contractSize;
+      const riskBudget = equity > 0 ? equity * (maxTradeRiskPct / 100) : 0;
+      const flooredLot = lossPerLot > 0 && riskBudget > 0
+        ? Math.max(0.01, Math.floor((riskBudget / lossPerLot) * 100) / 100)
+        : 0.01;
+      resolvedLotSize = Number(flooredLot.toFixed(2));
+      resolvedTickValAtLot = Number((resolvedLotSize * contractSize * pointSize).toFixed(4));
+      resolvedDollarRisk = Number((resolvedLotSize * lossPerLot).toFixed(2));
+    }
+  }
+
   return (
     <div className={styles.terminalRoot}>
       {/* =====================================================================
-          1. MAIN ACCOUNT OVERVIEW (Section 4B)
+          1. COMPACT BROKER GATEWAY HEADER + EXECUTIVE BENTO OVERVIEW
           ===================================================================== */}
-      <section className={styles.accountOverviewCard} aria-label="Account Overview">
-        <div className={styles.accountHeaderRow}>
+      <section className={styles.accountOverviewCard} style={{ padding: '14px 20px' }} aria-label="Account Overview">
+        <div className={styles.accountHeaderRow} style={{ paddingBottom: 0, borderBottom: 'none' }}>
           <div className={styles.brokerIdentityGroup}>
             <div className={styles.brokerIconBox} aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -665,15 +801,43 @@ export default function TradingViewTerminal({
             ) : null}
 
             <span
-              className={`${styles.statusBadge} ${isBridgeConnected ? styles.badgePositive : styles.badgeNegative}`}
+              className={`${styles.statusBadge} ${
+                isBridgeConnected && bidPrice > 0
+                  ? styles.badgePositive
+                  : isBridgeConnected
+                  ? styles.badgeGold
+                  : styles.badgeNegative
+              }`}
             >
               <span
                 className={styles.statusDot}
-                style={{ backgroundColor: isBridgeConnected ? 'var(--term-positive)' : 'var(--term-negative)' }}
+                style={{
+                  backgroundColor:
+                    isBridgeConnected && bidPrice > 0
+                      ? 'var(--term-positive)'
+                      : isBridgeConnected
+                      ? 'var(--term-gold)'
+                      : 'var(--term-negative)',
+                }}
                 aria-hidden="true"
               />
-              <span>{isBridgeConnected ? 'MT5 Gateway Online' : 'MT5 Disconnected'}</span>
+              <span>
+                {isBridgeConnected && bidPrice > 0
+                  ? 'MT5 Gateway Online'
+                  : isBridgeConnected
+                  ? 'Paper Preview Active'
+                  : 'MT5 Disconnected'}
+              </span>
             </span>
+
+            <button
+              type="button"
+              onClick={handleToggleCockpitTheme}
+              className={styles.filterPillBtn}
+              title="Toggle Velarion Dark Forest or Warm Ivory Theme"
+            >
+              {theme === 'dark' ? 'Velarion Dark' : 'Warm Ivory'}
+            </button>
 
             {lastSyncTime && (
               <span className={styles.syncTimestamp} title="Last telemetry synchronization">
@@ -682,94 +846,39 @@ export default function TradingViewTerminal({
             )}
           </div>
         </div>
-
-        <div className={styles.accountMetricsGrid}>
-          {/* 1. Balance */}
-          <div className={styles.metricCell}>
-            <span className={styles.metricLabel}>Account Balance</span>
-            <div className={styles.metricMajorValue}>
-              ${balance.toFixed(2)}
-            </div>
-            <span className={styles.metricSubtext}>Settled ledger capital</span>
-          </div>
-
-          {/* 2. Equity */}
-          <div className={styles.metricCell}>
-            <span className={styles.metricLabel}>Account Equity</span>
-            <div className={styles.metricMajorValue}>
-              ${equity.toFixed(2)}
-            </div>
-            <span className={styles.metricSubtext}>Live liquidation value</span>
-          </div>
-
-          {/* 3. Live Bid / Ask Quote */}
-          <div className={styles.metricCell}>
-            <span className={styles.metricLabel}>Live Quote (Bid / Ask)</span>
-            <div className={styles.quoteRow}>
-              <span className={isBridgeConnected && bidPrice > 0 ? styles.textPositive : styles.textMuted}>
-                {isBridgeConnected && bidPrice > 0 ? bidPrice.toFixed(2) : '—'}
-              </span>
-              <span className={styles.quoteSeparator}>/</span>
-              <span className={isBridgeConnected && askPrice > 0 ? styles.textNegative : styles.textMuted}>
-                {isBridgeConnected && askPrice > 0 ? askPrice.toFixed(2) : '—'}
-              </span>
-              {isBridgeConnected && spreadPips > 0 && (
-                <span className={styles.spreadTag}>
-                  {spreadPips.toFixed(1)} pips
-                </span>
-              )}
-            </div>
-            <span className={styles.metricSubtext}>
-              {isBridgeConnected && spreadPoints > 0
-                ? `${spreadPoints} pts ECN spread`
-                : isBridgeConnected
-                ? 'Direct MT5 tick stream'
-                : 'Quote stream offline'}
-            </span>
-          </div>
-
-          {/* 4. Floating P&L */}
-          <div className={styles.metricCell}>
-            <span className={styles.metricLabel}>Floating P&amp;L</span>
-            <div className={`${styles.metricSecondaryValue} ${getSignedColorClass(floatingPnl)}`}>
-              {formatSignedUsd(floatingPnl)}
-            </div>
-            <span className={styles.metricSubtext}>
-              {positions.length} active {positions.length === 1 ? 'position' : 'positions'}
-            </span>
-          </div>
-
-          {/* 5. Today's P&L */}
-          <div className={styles.metricCell}>
-            <span className={styles.metricLabel}>Today&apos;s P&amp;L</span>
-            <div className={`${styles.metricSecondaryValue} ${getSignedColorClass(dailyPnl)}`}>
-              {formatSignedUsd(dailyPnl)}
-            </div>
-            <span className={styles.metricSubtext}>
-              {dailyTradesCount} {dailyTradesCount === 1 ? 'trade' : 'trades'} closed today
-            </span>
-          </div>
-
-          {/* 6. Weekly & Monthly P&L */}
-          <div className={styles.metricCell}>
-            <span className={styles.metricLabel}>Period Performance</span>
-            <div className={styles.periodDualStack}>
-              <div className={styles.periodDualRow}>
-                <span className={styles.periodDualLabel}>Weekly</span>
-                <span className={`${styles.periodDualVal} ${getSignedColorClass(weeklyPnl)}`}>
-                  {formatSignedUsd(weeklyPnl)}
-                </span>
-              </div>
-              <div className={styles.periodDualRow}>
-                <span className={styles.periodDualLabel}>Monthly</span>
-                <span className={`${styles.periodDualVal} ${getSignedColorClass(monthlyPnl)}`}>
-                  {formatSignedUsd(monthlyPnl)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </section>
+
+      <ExecutiveBentoOverview
+        balance={balance}
+        equity={equity}
+        freeMargin={freeMargin ?? equity}
+        bidPrice={bidPrice}
+        askPrice={askPrice}
+        spreadPips={spreadPips}
+        spreadPoints={spreadPoints}
+        floatingPnl={floatingPnl}
+        dailyPnl={dailyPnl}
+        todaySessionNetPnl={todaySessionNetPnl}
+        dailyTradesCount={dailyTradesCount}
+        weeklyPnl={weeklyPnl}
+        monthlyPnl={monthlyPnl}
+        closedTrades={closedTrades}
+        positions={positions}
+        candidateSetups={candidateSetups}
+        fusedSignal={fusedSignal}
+        riskPolicy={riskPolicy}
+        orderFlowSnapshot={orderFlowSnapshot}
+        isBridgeConnected={isBridgeConnected}
+        isMt5AlgoAllowed={isMt5AlgoAllowed}
+        marketRegime={marketRegime}
+        resolvedLotSize={resolvedLotSize}
+        resolvedDollarRisk={resolvedDollarRisk}
+        formatSignedUsd={formatSignedUsd}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          blotterRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }}
+      />
 
       {/* =====================================================================
           2. STATUS & INTELLIGENCE CARDS (Section 4C)
@@ -875,16 +984,36 @@ export default function TradingViewTerminal({
                   : '—'}
               </span>
             </div>
+            <div className={styles.setupLevelItem}>
+              <span className={styles.setupLevelLabel}>Lot Size</span>
+              <span className={styles.setupLevelVal}>
+                {resolvedLotSize !== null ? `${resolvedLotSize.toFixed(2)} L` : '—'}
+              </span>
+            </div>
+            <div className={styles.setupLevelItem}>
+              <span className={styles.setupLevelLabel}>Tick Value</span>
+              <span className={styles.setupLevelVal}>
+                {resolvedTickValAtLot !== null
+                  ? `$${resolvedTickValAtLot.toFixed(2)}/pt`
+                  : `$${(contractSize * pointSize * 0.01).toFixed(2)}/pt (0.01L)`}
+              </span>
+            </div>
+            <div className={styles.setupLevelItem}>
+              <span className={styles.setupLevelLabel}>Est. Risk</span>
+              <span className={styles.setupLevelVal}>
+                {resolvedDollarRisk !== null ? `$${resolvedDollarRisk.toFixed(2)}` : '—'}
+              </span>
+            </div>
           </div>
 
           <div className={styles.engineMetaRow}>
             <span>Engine:</span>
             <span className={styles.engineMetaStrong}>
               {hasVerifiedDirectionalSignal && fusedSignal?.strategy_id
-                ? fusedSignal.strategy_id
+                ? `${fusedSignal.strategy_id} (${orderFlowSnapshot?.tradeable && orderFlowSnapshot.granularity === 'L2_DEPTH_AND_TRADES' ? 'L2 GC + EFP' : 'L1 BBO / M15'})`
                 : !isBridgeConnected
                 ? 'Paused — awaiting live MT5 connection'
-                : 'XAU Quantitative Confluence (Awaiting Bar Close)'}
+                : `${riskPolicy?.engine_profile || 'OCT19_PROVEN'} Confluence (${orderFlowSnapshot?.tradeable && orderFlowSnapshot.granularity === 'L2_DEPTH_AND_TRADES' ? 'L2 GC + EFP' : 'L1 BBO / M15'})`}
             </span>
           </div>
         </article>
@@ -912,11 +1041,11 @@ export default function TradingViewTerminal({
             <div className={styles.governorSpecsList}>
               <div className={styles.governorSpecItem}>
                 <span className={styles.governorSpecLabel}>Multi-Trade Cap</span>
-                <span className={styles.governorSpecVal}>Up to 5 Positions</span>
+                <span className={styles.governorSpecVal}>Up to {effectiveMaxPositions} {effectiveMaxPositions === 1 ? 'Position' : 'Positions'}</span>
               </div>
               <div className={styles.governorSpecItem}>
                 <span className={styles.governorSpecLabel}>Daily Loss Ceiling</span>
-                <span className={styles.governorSpecVal}>5.0%</span>
+                <span className={styles.governorSpecVal}>{dailyLossCapPct.toFixed(1)}%</span>
               </div>
             </div>
 
@@ -1152,7 +1281,7 @@ export default function TradingViewTerminal({
               </svg>
             </div>
             <div className={styles.summaryTextStack}>
-              <span className={styles.summaryLabel}>Today&apos;s Session P&amp;L</span>
+              <span className={styles.summaryLabel}>Today&apos;s Combined P&amp;L</span>
               <span className={`${styles.summaryVal} ${getSignedColorClass(todaySessionNetPnl)}`}>
                 {formatSignedUsd(todaySessionNetPnl)}
               </span>
@@ -1274,6 +1403,35 @@ export default function TradingViewTerminal({
               }`}
             >
               {isBridgeConnected ? candidateSetups.length : 0}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            id="blotter-tab-orderflow"
+            role="tab"
+            aria-selected={activeTab === 'orderflow'}
+            aria-controls="blotter-panel-orderflow"
+            onClick={() => setActiveTab('orderflow')}
+            className={`${styles.tabBtn} ${activeTab === 'orderflow' ? styles.tabBtnActive : ''}`}
+          >
+            <span>Order Flow &amp; DOM (GC)</span>
+            <span
+              className={`${styles.tabCountPill} ${
+                orderFlowSnapshot?.connected && orderFlowSnapshot.granularity === 'L2_DEPTH_AND_TRADES'
+                  ? styles.tabCountActive
+                  : ''
+              }`}
+            >
+              {orderFlowSnapshot?.connected && orderFlowSnapshot.granularity === 'L2_DEPTH_AND_TRADES'
+                ? orderFlowSnapshot.tradeable
+                  ? 'L2 LIVE'
+                  : orderFlowSnapshot.data_source_class === 'CME_REPLAY'
+                  ? 'REPLAY'
+                  : orderFlowSnapshot.data_source_class === 'PROXY_SANDBOX'
+                  ? 'PROXY'
+                  : 'L2 FEED'
+                : 'L1 ONLY'}
             </span>
           </button>
 
@@ -1432,9 +1590,41 @@ export default function TradingViewTerminal({
               </div>
             </div>
 
-            {closedTrades.length === 0 ? (
+            <div className={styles.historyFilterBar}>
+              <div className={styles.filterPillGroup} role="group" aria-label="Filter closed trades">
+                {[
+                  { id: 'ALL' as const, label: 'All', count: closedTrades.length },
+                  { id: 'WIN' as const, label: 'Winners', count: winCount },
+                  { id: 'LOSS' as const, label: 'Losers', count: Math.max(0, closedTrades.length - winCount) },
+                  { id: 'BUY' as const, label: 'Long BUY', count: closedTrades.filter((t) => t.side === 'BUY').length },
+                  { id: 'SELL' as const, label: 'Short SELL', count: closedTrades.filter((t) => t.side === 'SELL').length },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setHistoryFilter(f.id)}
+                    className={`${styles.filterPillBtn} ${historyFilter === f.id ? styles.filterPillActive : ''}`}
+                  >
+                    <span>{f.label}</span>
+                    <span className={styles.filterCountTag}>{f.count}</span>
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                value={historyQuery}
+                onChange={(e) => setHistoryQuery(e.target.value)}
+                placeholder="Search ticket or exit reason..."
+                aria-label="Search closed trades"
+                className={styles.historySearchInput}
+              />
+            </div>
+
+            {filteredClosedTrades.length === 0 ? (
               <div className={styles.emptyState}>
-                No closed trades recorded yet for this session.
+                {closedTrades.length === 0
+                  ? 'No closed trades recorded yet for this session.'
+                  : 'No closed trades match the active filter criteria.'}
               </div>
             ) : (
               <div className={styles.tableScroll}>
@@ -1453,7 +1643,7 @@ export default function TradingViewTerminal({
                     </tr>
                   </thead>
                   <tbody>
-                    {closedTrades.map((t) => (
+                    {filteredClosedTrades.map((t) => (
                       <tr key={t.id}>
                         <td className={`${styles.monoTech} ${styles.textSecondary}`}>
                           #{t.ticket}
@@ -1645,7 +1835,19 @@ export default function TradingViewTerminal({
           </div>
         )}
 
-        {/* Tab 4: Risk Governor Specifications */}
+        {/* Tab 4: CME GC Order Flow & DOM */}
+        {activeTab === 'orderflow' && (
+          <div
+            id="blotter-panel-orderflow"
+            role="tabpanel"
+            aria-labelledby="blotter-tab-orderflow"
+            className={styles.blotterBody}
+          >
+            <OrderFlowPanel snapshot={orderFlowSnapshot} />
+          </div>
+        )}
+
+        {/* Tab 5: Risk Governor Specifications */}
         {activeTab === 'governor' && (
           <div
             id="blotter-panel-governor"
@@ -1656,29 +1858,29 @@ export default function TradingViewTerminal({
             <div className={styles.governorTabGrid}>
               <div className={styles.governorInfoCard}>
                 <span className={styles.governorInfoLabel}>Capital Preservation Boundary</span>
-                <div className={styles.governorInfoTitle}>Max 1.5% – 2.0% Risk / Trade</div>
+                <div className={styles.governorInfoTitle}>Max {maxTradeRiskPct.toFixed(1)}% Risk / Trade</div>
                 <p className={styles.governorInfoDesc}>
-                  Every autonomous trade executed by the fleet carries an absolute hard stop loss. Position sizing scales dynamically according to verified account equity.
+                  Every autonomous trade carries an absolute hard stop loss. Position sizing scales dynamically on {contractSize} oz contracts (${(contractSize * pointSize * 0.01).toFixed(2)}/pt per 0.01 lot).
                 </p>
               </div>
 
               <div className={styles.governorInfoCard}>
                 <span className={styles.governorInfoLabel}>Session Drawdown Limit</span>
                 <div className={`${styles.governorInfoTitle} ${styles.textGold}`}>
-                  5.0% Max Daily Loss Ceiling
+                  {dailyLossCapPct.toFixed(1)}% Max Daily Loss Ceiling
                 </div>
                 <p className={styles.governorInfoDesc}>
-                  If daily cumulative drawdown reaches 5.0%, active orders close immediately and execution pauses until the next UTC trading session.
+                  If daily cumulative drawdown reaches {dailyLossCapPct.toFixed(1)}%, new automated entries halt until the next UTC trading session.
                 </p>
               </div>
 
               <div className={styles.governorInfoCard}>
                 <span className={styles.governorInfoLabel}>Dynamic Break-Even Lock</span>
                 <div className={`${styles.governorInfoTitle} ${styles.textPositive}`}>
-                  Lock +15 Pips Into Profit
+                  Trigger +{beTriggerPips.toFixed(1)} Pips / Lock +{beLockPips.toFixed(1)} Pips
                 </div>
                 <p className={styles.governorInfoDesc}>
-                  When XAUUSD advances +15 pips in favor of an active position, the engine shifts Stop Loss to Entry + 2 pips to protect capital.
+                  When XAUUSD advances +{beTriggerPips.toFixed(1)} pips ({Math.round(beTriggerPips * 10)} pts) in favor of an active position, the engine shifts Stop Loss to Entry + {beLockPips.toFixed(1)} pips and never widens SL.
                 </p>
               </div>
 
@@ -1707,6 +1909,19 @@ export default function TradingViewTerminal({
           </div>
         )}
       </section>
+
+      {actionNotice && (
+        <div className={styles.floatingPillToast} role="status" aria-live="polite">
+          <span>{actionNotice}</span>
+          <button
+            type="button"
+            onClick={() => setActionNotice(null)}
+            className={styles.floatingToastBtn}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
     </div>
   );
 }

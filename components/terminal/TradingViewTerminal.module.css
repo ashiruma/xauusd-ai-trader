@@ -4,48 +4,63 @@
    ========================================================================== */
 
 .terminalRoot {
-  /* Readdy Editorial Warm Ivory Design Tokens (Default across Site & Terminal) */
+  /* Velarion Editorial Warm Ivory Design Tokens */
   --term-bg-main: #FDFBF6;
-  --term-bg-secondary: #F6F2EA;
-  --term-bg-card: #FFFFFF;
+  --term-bg-canvas: rgba(246, 242, 234, 0.72);
+  --term-bg-secondary: rgba(255, 255, 255, 0.80);
+  --term-bg-card: rgba(255, 255, 255, 0.90);
   --term-bg-elevated: #FAF7F0;
-  --term-green-primary: #B88628;
-  --term-green-secondary: #D4A03C;
+  --term-glass-highlight: rgba(255, 255, 255, 0.85);
+  --term-card-shadow: 0 10px 28px rgba(18, 40, 30, 0.06);
+  --term-green-primary: #145437;
+  --term-green-secondary: #B88628;
   --term-text-primary: #141A16;
   --term-text-secondary: #3B443E;
-  --term-text-muted: #6E7670;
+  --term-text-muted: #66736C;
   --term-border: #E5DEC9;
   --term-border-subtle: #EDE7D8;
   --term-gold: #B88628;
-  --term-positive: #1E6B47;
-  --term-negative: #B83B3B;
+  --term-cyan: #145437;
+  --term-blue: #B88628;
+  --term-vermilion: #E34234;
+  --term-positive: #145437;
+  --term-negative: #C92A14;
   --term-warning: #9A6F1A;
 
   /* Editorial Tinted Status Surfaces */
   --term-positive-bg: #EBF4EF;
   --term-positive-border: #BDD8C9;
-  --term-negative-bg: #FBECEC;
-  --term-negative-border: #E7BFBF;
+  --term-negative-bg: #FDF1EE;
+  --term-negative-border: #F7C2BA;
   --term-warning-bg: #F6EFE0;
   --term-warning-border: #DFC99B;
   --term-gold-bg: #F6EFE0;
   --term-gold-border: #DFC99B;
+  --term-cyan-bg: #EBF4EF;
+  --term-cyan-border: #BDD8C9;
   --term-neutral-bg: #F6F2EA;
   --term-neutral-border: #E5DEC9;
 
-  /* Typography Families */
-  --term-font-serif: var(--font-serif, 'Newsreader', Georgia, serif);
-  --term-font-sans: var(--font-sans, 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif);
-  --term-font-mono: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace);
+  /* Persistent Velarion Typography Families */
+  --term-font-serif: var(--font-heading, var(--font-display, 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif));
+  --term-font-sans: var(--font-body, var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif));
+  --term-font-mono: var(--font-code, var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace));
 
-  /* Editorial Radii (4px to 6px) */
-  --term-radius-sm: 4px;
-  --term-radius-md: 5px;
-  --term-radius-lg: 6px;
+  /* Institutional Radii */
+  --term-radius-sm: 6px;
+  --term-radius-md: 8px;
+  --term-radius-lg: 12px;
 
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 14px;
+  padding: 20px;
+  background-color: var(--term-bg-canvas);
+  border: 1px solid var(--term-border);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   width: 100%;
   max-width: 100%;
   color: var(--term-text-primary);
@@ -55,34 +70,75 @@
   box-sizing: border-box;
 }
 
-/* Readdy Near-Black Forest Dark Mode Support when explicitly toggled */
+/* Velarion Forest Emerald x Bullion Gold x Cinnabar Dark Glass Cockpit */
 :global(html[data-theme="dark"]) .terminalRoot {
-  --term-bg-main: #0A1410;
-  --term-bg-secondary: #0E1B15;
-  --term-bg-card: #12211A;
-  --term-bg-elevated: #172A21;
-  --term-green-primary: #D4A03C;
-  --term-green-secondary: #B88628;
+  --term-bg-main: #0B1511;
+  --term-bg-canvas: rgba(11, 21, 17, 0.72);
+  --term-bg-secondary: rgba(14, 27, 21, 0.84);
+  --term-bg-card: rgba(16, 29, 23, 0.78);
+  --term-bg-elevated: rgba(23, 42, 33, 0.90);
+  --term-glass-highlight: rgba(216, 180, 94, 0.08);
+  --term-card-shadow: 0 14px 36px rgba(3, 8, 6, 0.45);
+  --term-green-primary: #D8B45E;
+  --term-green-secondary: #00A879;
   --term-text-primary: #F4F1EA;
-  --term-text-secondary: rgba(244, 241, 234, 0.78);
-  --term-text-muted: rgba(244, 241, 234, 0.58);
-  --term-border: rgba(229, 222, 201, 0.16);
-  --term-border-subtle: rgba(229, 222, 201, 0.10);
-  --term-gold: #D4A03C;
-  --term-positive: #34B37A;
-  --term-negative: #E56B6F;
-  --term-warning: #D4A03C;
+  --term-text-secondary: #C6D2CA;
+  --term-text-muted: #83978B;
+  --term-border: rgba(216, 180, 94, 0.16);
+  --term-border-subtle: rgba(255, 255, 255, 0.06);
+  --term-gold: #D8B45E;
+  --term-cyan: #00A879;
+  --term-blue: #D8B45E;
+  --term-vermilion: #FF5A43;
+  --term-positive: #00A879;
+  --term-negative: #FF5A43;
+  --term-warning: #D8B45E;
 
-  --term-positive-bg: rgba(52, 179, 122, 0.12);
-  --term-positive-border: rgba(52, 179, 122, 0.30);
-  --term-negative-bg: rgba(229, 107, 111, 0.12);
-  --term-negative-border: rgba(229, 107, 111, 0.30);
-  --term-warning-bg: rgba(212, 160, 60, 0.12);
-  --term-warning-border: rgba(212, 160, 60, 0.30);
-  --term-gold-bg: rgba(212, 160, 60, 0.14);
-  --term-gold-border: rgba(212, 160, 60, 0.32);
+  --term-positive-bg: rgba(0, 168, 121, 0.14);
+  --term-positive-border: rgba(0, 168, 121, 0.34);
+  --term-negative-bg: rgba(255, 90, 67, 0.14);
+  --term-negative-border: rgba(255, 90, 67, 0.34);
+  --term-warning-bg: rgba(216, 180, 94, 0.14);
+  --term-warning-border: rgba(216, 180, 94, 0.34);
+  --term-gold-bg: rgba(216, 180, 94, 0.14);
+  --term-gold-border: rgba(216, 180, 94, 0.34);
+  --term-cyan-bg: rgba(0, 168, 121, 0.14);
+  --term-cyan-border: rgba(0, 168, 121, 0.34);
   --term-neutral-bg: rgba(244, 241, 234, 0.06);
-  --term-neutral-border: rgba(229, 222, 201, 0.16);
+  --term-neutral-border: rgba(216, 180, 94, 0.16);
+}
+
+/* Soft Velarion Gold & Forest Emerald Ambient Glow Behind Glass Cards */
+.terminalRoot::before,
+.terminalRoot::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border-radius: 999px;
+  filter: blur(92px);
+  z-index: 0;
+  opacity: 0.36;
+}
+
+.terminalRoot::before {
+  width: 440px;
+  height: 440px;
+  top: -130px;
+  right: -70px;
+  background: radial-gradient(circle, rgba(216, 180, 94, 0.24) 0%, rgba(255, 90, 67, 0.08) 48%, transparent 72%);
+}
+
+.terminalRoot::after {
+  width: 520px;
+  height: 520px;
+  bottom: -160px;
+  left: -80px;
+  background: radial-gradient(circle, rgba(0, 168, 121, 0.22) 0%, rgba(216, 180, 94, 0.10) 52%, transparent 74%);
+}
+
+.terminalRoot > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* Numeric & Technical Alignment Utilities */
@@ -127,12 +183,20 @@
 
 .accountOverviewCard {
   background-color: var(--term-bg-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--term-border);
+  box-shadow: inset 0 1px 0 var(--term-glass-highlight), var(--term-card-shadow);
   border-radius: var(--term-radius-lg);
   padding: 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.accountOverviewCard:hover {
+  border-color: var(--term-green-secondary);
 }
 
 .accountHeaderRow {
@@ -392,7 +456,10 @@
 
 .intelCard {
   background-color: var(--term-bg-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--term-border);
+  box-shadow: inset 0 1px 0 var(--term-glass-highlight), var(--term-card-shadow);
   border-radius: var(--term-radius-lg);
   padding: 20px 24px;
   display: flex;
@@ -400,6 +467,12 @@
   justify-content: space-between;
   gap: 14px;
   min-width: 0;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.intelCard:hover {
+  transform: translateY(-2px);
+  border-color: rgba(245, 196, 81, 0.28);
 }
 
 .intelCardHeader {
@@ -603,7 +676,10 @@
 
 .workbenchContainer {
   background-color: var(--term-bg-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--term-border);
+  box-shadow: inset 0 1px 0 var(--term-glass-highlight), var(--term-card-shadow);
   border-radius: var(--term-radius-lg);
   overflow: hidden;
   display: flex;
@@ -702,9 +778,10 @@
 }
 
 .segmentBtnActive {
-  color: var(--term-text-primary);
-  background-color: var(--term-bg-elevated);
-  border-color: var(--term-green-secondary);
+  color: var(--term-gold);
+  background-color: var(--term-gold-bg);
+  border-color: var(--term-gold-border);
+  box-shadow: inset 0 1px 0 var(--term-glass-highlight);
   font-weight: 600;
 }
 
@@ -757,7 +834,10 @@
 
 .tradingSummaryBar {
   background-color: var(--term-bg-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--term-border);
+  box-shadow: inset 0 1px 0 var(--term-glass-highlight), var(--term-card-shadow);
   border-radius: var(--term-radius-lg);
   padding: 14px 24px;
   display: flex;
@@ -848,7 +928,10 @@
 
 .blotterCard {
   background-color: var(--term-bg-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--term-border);
+  box-shadow: inset 0 1px 0 var(--term-glass-highlight), var(--term-card-shadow);
   border-radius: var(--term-radius-lg);
   overflow: hidden;
 }
@@ -1282,12 +1365,558 @@
   }
 }
 
-/* Reduced Motion Preference */
+/* Reduced Motion & Transparency Fallbacks */
+@media (prefers-reduced-transparency: reduce) {
+  .accountOverviewCard,
+  .intelCard,
+  .workbenchContainer,
+  .tradingSummaryBar,
+  .blotterCard,
+  .bentoGlassCard {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--term-bg-elevated);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .terminalRoot *,
   .terminalRoot *::before,
   .terminalRoot *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   7. EXECUTIVE GLASS BENTO OVERHAUL (KPI Sparklines, Equity Area Curve,
+      Target Progress Ring, Live Pulse Histogram, Filter Pills & Floating Toast)
+   ========================================================================== */
+
+@keyframes bentoFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulseLiveDot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.45;
+  }
+}
+
+.terminalRoot button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.bentoGlassCard {
+  background-color: var(--term-bg-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--term-border);
+  box-shadow: inset 0 1px 0 var(--term-glass-highlight), var(--term-card-shadow);
+  border-radius: var(--term-radius-lg);
+  padding: 18px 20px;
+  min-width: 0;
+  animation: bentoFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.bentoGlassCard:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+:global(html:not([data-theme="dark"])) .bentoGlassCard:hover {
+  border-color: rgba(20, 26, 22, 0.22);
+}
+
+.bentoHeroRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.bentoKpiCard {
+  composes: bentoGlassCard;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.bentoKpiHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bentoKpiLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--term-text-muted);
+  letter-spacing: 0.01em;
+}
+
+.bentoKpiBody {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bentoKpiValStack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bentoKpiValue {
+  font-family: var(--term-font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  color: var(--term-text-primary);
+}
+
+.bentoDeltaRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.bentoDeltaPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.bentoDeltaPos {
+  background-color: var(--term-positive-bg);
+  border: 1px solid var(--term-positive-border);
+  color: var(--term-positive);
+}
+
+.bentoDeltaNeg {
+  background-color: var(--term-negative-bg);
+  border: 1px solid var(--term-negative-border);
+  color: var(--term-negative);
+}
+
+.bentoDeltaNeutral {
+  background-color: var(--term-neutral-bg);
+  border: 1px solid var(--term-neutral-border);
+  color: var(--term-text-muted);
+}
+
+.bentoDeltaGold {
+  background-color: var(--term-gold-bg);
+  border: 1px solid var(--term-gold-border);
+  color: var(--term-gold);
+}
+
+.bentoDeltaCyan {
+  background-color: var(--term-cyan-bg);
+  border: 1px solid var(--term-cyan-border);
+  color: var(--term-cyan);
+}
+
+.bentoSubHint {
+  font-size: 11.5px;
+  color: var(--term-text-muted);
+}
+
+/* Main 66/34 Bento Split */
+.bentoMainSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.bentoChartCard {
+  composes: bentoGlassCard;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.bentoCardTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: nowrap;
+}
+
+.bentoCardTitleBlock {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.bentoChartControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bentoChartMetaStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 0 4px;
+  border-top: 1px solid var(--term-border-subtle);
+}
+
+.bentoLegendRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.bentoLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--term-text-muted);
+}
+
+.bentoLegendSwatchGold {
+  width: 14px;
+  height: 2.5px;
+  border-radius: 999px;
+  background-color: var(--term-gold);
+  box-shadow: 0 0 8px rgba(216, 180, 94, 0.55);
+}
+
+.bentoLegendSwatchEma {
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--term-positive);
+}
+
+.bentoChartStatsStrip {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.bentoChartStatCell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.bentoChartStatLabel {
+  color: var(--term-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+}
+
+.bentoChartStatVal {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 11.5px;
+  color: var(--term-text-primary);
+}
+
+.bentoChartCanvasWrap {
+  position: relative;
+  width: 100%;
+  min-height: 226px;
+}
+
+.bentoChartTooltip {
+  position: absolute;
+  top: 6px;
+  z-index: 10;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background-color: var(--term-bg-elevated);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--term-gold-border);
+  box-shadow: 0 10px 26px rgba(3, 8, 6, 0.42);
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .bentoCardTopBar {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+}
+
+.bentoCardHeading {
+  margin: 0;
+  font-family: var(--term-font-serif);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--term-text-primary);
+}
+
+.bentoCardSubtitle {
+  font-size: 12px;
+  color: var(--term-text-muted);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bentoRightStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.bentoRingRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.bentoRingMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+}
+
+.bentoStatLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.bentoStatLineLabel {
+  color: var(--term-text-muted);
+}
+
+.bentoStatLineValue {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--term-text-primary);
+}
+
+.bentoPulseBars {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  align-items: end;
+  gap: 3px;
+  height: 44px;
+  padding: 6px 0 2px;
+}
+
+.bentoPulseBar {
+  border-radius: 3px 3px 1px 1px;
+  min-height: 5px;
+  transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+/* Bottom 3-Card Bento Row */
+.bentoBottomRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.bentoChannelBarTrack {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  background-color: var(--term-neutral-bg);
+}
+
+.bentoProgressTrack {
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background-color: var(--term-neutral-bg);
+}
+
+.bentoProgressFill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.livePulseDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  animation: pulseLiveDot 1.8s ease-in-out infinite;
+}
+
+/* Counted Filter Pills Bar in Blotter */
+.historyFilterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.filterPillGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.filterPillBtn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--term-border);
+  background-color: var(--term-bg-elevated);
+  color: var(--term-text-secondary);
+  font-family: var(--term-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms ease;
+}
+
+.filterPillBtn:hover {
+  border-color: var(--term-gold);
+  color: var(--term-text-primary);
+}
+
+.filterPillActive {
+  background-color: var(--term-gold);
+  border-color: var(--term-gold);
+  color: #0B1511;
+  font-weight: 600;
+}
+
+.filterCountTag {
+  font-family: var(--term-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
+.historySearchInput {
+  height: 30px;
+  min-width: 200px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--term-border);
+  background-color: var(--term-bg-elevated);
+  color: var(--term-text-primary);
+  font-family: var(--term-font-sans);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 160ms ease;
+}
+
+.historySearchInput:focus {
+  border-color: var(--term-blue);
+}
+
+/* Floating High-Contrast Feedback Pill Toast */
+.floatingPillToast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 9px 16px;
+  border-radius: 999px;
+  background-color: #F8FAFC;
+  color: #0F172A;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 16px 36px rgba(2, 6, 16, 0.36);
+  font-size: 12.5px;
+  font-weight: 600;
+  animation: bentoFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.floatingToastBtn {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  background-color: #0F172A;
+  color: #F8FAFC;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 1240px) {
+  .bentoHeroRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bentoMainSplit {
+    grid-template-columns: 1fr;
+  }
+  .bentoBottomRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .terminalRoot {
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .bentoHeroRow {
+    grid-template-columns: 1fr;
   }
 }
