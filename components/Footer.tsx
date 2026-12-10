@@ -3,10 +3,11 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 export default function Footer() {
   const pathname = usePathname();
+  const partner = useActivePartner();
   const isMemberApp =
     pathname.startsWith('/overview') ||
     pathname.startsWith('/accounts') ||
@@ -17,8 +18,8 @@ export default function Footer() {
 
   if (isMemberApp) return null;
 
-  const partnerLink = DEFAULT_PARTNER_CONFIG.primaryLink;
-  const partnerCode = DEFAULT_PARTNER_CONFIG.primaryCode;
+  const partnerLink = partner.link;
+  const partnerCode = partner.code;
 
   return (
     <footer className="footer rd-footer" role="contentinfo">

@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/server';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
 import { getVpsHeartbeatStatus } from '@/lib/bridge-state';
+import { getConfiguredAdminAccountId, hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -60,13 +62,9 @@ export async function GET(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       userId = user.id;
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('mt5_account_id, is_funded, is_admin')
-        .eq('id', user.id)
-        .maybeSingle();
-      profileMt5Id = profile?.mt5_account_id || null;
-      isAdmin = Boolean(profile?.is_admin);
+      const profile = await loadMemberProfile(supabase, user);
+      profileMt5Id = profile.mt5AccountId;
+      isAdmin = profile.isAdmin;
     }
   } catch {
     // Non-blocking Supabase fallback
@@ -76,7 +74,6 @@ export async function GET(req: NextRequest) {
   const session = token ? await verifySession(token) : null;
 
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
-  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
   const isOwner = Boolean(
     hasAdminMasterCookie(adminToken) ||
     session?.role === 'admin' ||

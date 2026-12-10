@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
 import {
   HOME_VALUE_PROPS,
   LEARNER_JOURNEY_STEPS,
@@ -161,8 +162,11 @@ function TrustIcon({ index }: { index: number }) {
   );
 }
 
-export default function HomePage() {
-  const partnerCode = DEFAULT_PARTNER_CONFIG.primaryCode;
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage() {
+  const partnerState = await getPartnerRotationState();
+  const partnerCode = partnerState.activeCode || DEFAULT_PARTNER_CONFIG.primaryCode;
 
   return (
     <div className={styles.page}>

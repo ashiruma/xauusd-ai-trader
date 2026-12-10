@@ -106,9 +106,19 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         self._quote_cache_ts: float = 0.0
         self._quote_cache_ttl: float = 0.0 if is_mock_terminal else 1.5
 
-        self._positions_cache: List[Position] = []
+        self._positions_cache: Optional[List[Position]] = None
         self._positions_cache_ts: float = 0.0
         self._positions_cache_ttl: float = 0.0 if is_mock_terminal else 2.5
+        self._position_snapshot_verified: bool = False
+        self._position_snapshot_error: Optional[str] = "No successful broker position snapshot yet"
+        self._position_snapshot_error_ts: Optional[str] = None
+        self._unprotected_position_tickets: set[int] = set()
+        self._unreconciled_orders: Dict[str, Order] = {}
+
+        self._history_snapshot_verified: bool = False
+        self._history_snapshot_error: Optional[str] = "No successful broker history snapshot yet"
+        self._history_snapshot_error_ts: Optional[str] = None
+        self._history_snapshot_success_ts: Optional[str] = None
 
         self._deals_cache: Optional[List[Dict[str, Any]]] = None
         self._deals_cache_ts: float = 0.0
@@ -378,11 +388,9 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
 
         currency = str(getattr(acc, "currency", "USD")).upper()
         server_str = str(getattr(acc, "server", "")).upper()
-        is_cent = (
-            currency in ("USC", "EUCH", "GBCH", "CENT")
-            or "CENT" in server_str
-            or ".c" in str(self._symbol).lower()
-        )
+        # The account currency is authoritative. A .c symbol suffix alone must
+        # never scale a USD-denominated account balance by 1/100.
+        is_cent = currency in {"USC", "CENT"}
         raw_balance = round(float(getattr(acc, "balance", 0.0)), 2)
         raw_equity = round(float(getattr(acc, "equity", 0.0)), 2)
         raw_margin_free = round(float(getattr(acc, "margin_free", 0.0)), 2)
@@ -421,78 +429,59 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             return bool(self._account_cache.get("is_cent_account"))
         acc = self.get_account_info()
         curr = str(acc.get("currency") or "").upper()
-        if curr in ("USC", "EUCH", "GBCH", "CENT"):
-            return True
-        if "CENT" in str(acc.get("server") or "").upper():
-            return True
-        if ".c" in str(self._symbol).lower() and curr not in ("USD", "EUR", "GBP"):
-            return True
-        return False
+        return curr in {"USC", "CENT"}
 
     def get_symbol_specs(self) -> Any:
-        """Dynamically query MT5 for symbol specifications and account leverage."""
+        """Return fresh broker specs; do not synthesize defaults for live risk calculations."""
         from risk.account_eligibility import BrokerSymbolSpecs
-        is_cent = self.is_cent_account()
-        now_utc = datetime.now(timezone.utc)
-        default_specs = BrokerSymbolSpecs(
-            symbol=self._symbol or ("XAUUSD.c" if is_cent else "XAUUSD.m"),
-            contract_size=1.0 if is_cent else 100.0,
-            point_size=0.01,
-            tick_size=0.01,
-            tick_value=1.0,
-            min_volume=0.01,
-            max_volume=100.0,
-            volume_step=0.01,
-            leverage=500.0,
-            currency="USC" if is_cent else "USD",
-            is_cent_account=is_cent,
-            quote_timestamp=now_utc
-        )
         if not MT5_AVAILABLE or not self.is_connected():
-            return default_specs
+            return None
 
         def _fetch_specs():
             info = mt5.symbol_info(self._symbol)
-            acc = mt5.account_info()
-            if not info:
+            account = mt5.account_info()
+            if info is None or account is None:
                 return None
-            currency = str(getattr(acc, "currency", "USC" if is_cent else "USD")).upper()
-            cs = float(getattr(info, "trade_contract_size", 1.0 if is_cent else 100.0) or (1.0 if is_cent else 100.0))
-            pts = float(getattr(info, "point", 0.01) or 0.01)
-            min_v = float(getattr(info, "volume_min", 0.01) or 0.01)
-            max_v = float(getattr(info, "volume_max", 100.0) or 100.0)
-            v_step = float(getattr(info, "volume_step", 0.01) or 0.01)
-            lev = float(getattr(acc, "leverage", 500.0) or 500.0)
-            spread = float(getattr(info, "spread", 25.0) or 25.0)
-            stops_lvl = float(getattr(info, "trade_stops_level", 20.0) or 20.0)
-
+            currency = str(getattr(account, "currency", "")).upper()
+            if currency not in {"USD", "USC", "CENT"}:
+                raise ValueError(f"Unsupported account currency for USD risk sizing: {currency or 'UNKNOWN'}")
+            values = {
+                "contract_size": float(getattr(info, "trade_contract_size", 0.0) or 0.0),
+                "point_size": float(getattr(info, "point", 0.0) or 0.0),
+                "min_volume": float(getattr(info, "volume_min", 0.0) or 0.0),
+                "max_volume": float(getattr(info, "volume_max", 0.0) or 0.0),
+                "volume_step": float(getattr(info, "volume_step", 0.0) or 0.0),
+            }
+            if any(value <= 0 for value in values.values()):
+                raise ValueError(f"Invalid broker symbol specifications: {values}")
+            now_utc = datetime.now(timezone.utc)
             return BrokerSymbolSpecs(
                 symbol=self._symbol,
-                contract_size=cs,
-                point_size=pts,
-                tick_size=pts,
-                tick_value=float(getattr(info, "trade_tick_value", 1.0) or 1.0),
-                min_volume=min_v,
-                max_volume=max_v,
-                volume_step=v_step,
-                stops_level_points=stops_lvl,
-                leverage=lev,
+                contract_size=values["contract_size"],
+                point_size=values["point_size"],
+                tick_size=float(getattr(info, "trade_tick_size", values["point_size"]) or values["point_size"]),
+                tick_value=float(getattr(info, "trade_tick_value", 0.0) or 0.0),
+                min_volume=values["min_volume"],
+                max_volume=values["max_volume"],
+                volume_step=values["volume_step"],
+                stops_level_points=float(getattr(info, "trade_stops_level", 0.0) or 0.0),
+                leverage=float(getattr(account, "leverage", 0.0) or 0.0),
                 currency=currency,
-                is_cent_account=is_cent,
+                # Equity/history are normalized separately. XAUUSD price movement
+                # times the broker's actual contract size is already USD risk.
+                account_currency_to_usd=1.0,
+                is_cent_account=currency in {"USC", "CENT"},
                 quote_timestamp=now_utc,
-                estimated_spread_points=spread,
-                commission_per_lot_usd=0.0,
-                slippage_allowance_points=2.0
+                estimated_spread_points=float(getattr(info, "spread", 0.0) or 0.0),
+                commission_per_lot_usd=float(getattr(settings.risk, "estimated_commission_per_lot_usd", 6.0)),
+                slippage_allowance_points=float(getattr(settings.risk, "max_slippage_points", 20.0)),
             )
 
         try:
-            specs = run_on_mt5_thread(_fetch_specs, timeout=1.5)
-            if specs:
-                return specs
-        except Exception as e:
-            logger.debug(f"Error fetching symbol specs: {e}")
-
-        return default_specs
+            return run_on_mt5_thread(_fetch_specs, timeout=1.5)
+        except Exception as exc:
+            logger.error("Could not verify broker symbol specifications: %s", exc)
+            return None
 
     def get_account_info(self) -> Dict[str, Any]:
         now = time.time()
@@ -532,12 +521,138 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                 "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
             }
 
+    def _query_raw_positions(self) -> Any:
+        """Fetch all broker positions or raise; None is an MT5 error, never an empty result."""
+        raw_positions = mt5.positions_get(symbol=self._symbol)
+        if raw_positions is None:
+            symbol_error = mt5.last_error() if hasattr(mt5, "last_error") else "unknown MT5 error"
+            raw_positions = mt5.positions_get()
+            if raw_positions is None:
+                account_error = mt5.last_error() if hasattr(mt5, "last_error") else "unknown MT5 error"
+                raise RuntimeError(
+                    f"positions_get failed for symbol ({symbol_error}) and account ({account_error})"
+                )
+            raw_positions = [
+                p for p in raw_positions
+                if "XAU" in str(getattr(p, "symbol", "")).upper()
+                or "GOLD" in str(getattr(p, "symbol", "")).upper()
+            ]
+        return raw_positions
+
+    def _record_position_query_error(self, error: Any) -> None:
+        self._position_snapshot_verified = False
+        self._position_snapshot_error = str(error)
+        self._position_snapshot_error_ts = datetime.now(timezone.utc).isoformat()
+        logger.error("MT5 position snapshot unavailable at %s: %s", self._position_snapshot_error_ts, self._position_snapshot_error)
+
+    def _accept_position_snapshot(self, raw_positions: Any) -> List[Position]:
+        positions = self._hydrate_positions(raw_positions)
+        self._positions_cache = positions
+        self._positions_cache_ts = time.time()
+        active_tickets = {int(position.ticket) for position in positions}
+        self._unprotected_position_tickets.intersection_update(active_tickets)
+
+        for order_id, order in list(self._unreconciled_orders.items()):
+            matches = [
+                position for position in positions
+                if position.symbol == self._symbol
+                and position.magic_number == order.magic_number
+                and position.side == order.side
+            ]
+            if order.position_ticket:
+                by_position = [position for position in matches if position.ticket == order.position_ticket]
+                if by_position:
+                    matches = by_position
+            if len(matches) != 1 and order.broker_order_id:
+                by_order = [position for position in matches if position.ticket == order.broker_order_id]
+                if by_order:
+                    matches = by_order
+            if len(matches) != 1 and order.signal_id:
+                by_signal = [
+                    position for position in matches
+                    if position.signal_id and str(position.signal_id).startswith(order.signal_id[:12])
+                ]
+                if by_signal:
+                    matches = by_signal
+            if len(matches) > 1 and order.actual_volume:
+                by_volume = [
+                    position for position in matches
+                    if abs(position.lots - order.actual_volume) <= max(0.0001, settings.contract.lot_step / 2)
+                ]
+                if len(by_volume) == 1:
+                    matches = by_volume
+            if len(matches) != 1:
+                continue
+            position = matches[0]
+            order.position_ticket = int(position.ticket)
+            order.ticket = int(position.ticket)
+            covered = position.stop_loss > 0 and (
+                (order.side == OrderSide.BUY and position.stop_loss < position.entry_price)
+                or (order.side == OrderSide.SELL and position.stop_loss > position.entry_price)
+            )
+            order.protective_stop_verified = bool(covered)
+            if covered:
+                order.error_message = None
+            else:
+                self._unprotected_position_tickets.add(int(position.ticket))
+                order.error_message = f"Protective stop coverage not confirmed for filled position {position.ticket}"
+            db.record_order(order)
+            self._unreconciled_orders.pop(order_id, None)
+
+        for position in positions:
+            covered = position.stop_loss > 0 and (
+                (position.side == OrderSide.BUY and position.stop_loss < position.entry_price)
+                or (position.side == OrderSide.SELL and position.stop_loss > position.entry_price)
+            )
+            if covered:
+                self._unprotected_position_tickets.discard(position.ticket)
+            else:
+                self._unprotected_position_tickets.add(int(position.ticket))
+        self._position_snapshot_verified = not self._unprotected_position_tickets and not self._unreconciled_orders
+        if self._unprotected_position_tickets:
+            self._position_snapshot_error = (
+                "Protective stop is not confirmed for position(s): "
+                + ",".join(str(ticket) for ticket in sorted(self._unprotected_position_tickets))
+            )
+            self._position_snapshot_error_ts = datetime.now(timezone.utc).isoformat()
+        elif self._unreconciled_orders:
+            self._position_snapshot_error = "One or more executed orders are awaiting broker position reconciliation"
+            self._position_snapshot_error_ts = datetime.now(timezone.utc).isoformat()
+        else:
+            self._position_snapshot_error = None
+            self._position_snapshot_error_ts = None
+        return list(positions)
+
+    def get_position_state_status(self) -> Dict[str, Any]:
+        """Expose whether cached positions represent a fresh, successful broker snapshot."""
+        now = time.time()
+        freshness = max(float(self._positions_cache_ttl), 2.5)
+        age = max(0.0, now - self._positions_cache_ts) if self._positions_cache_ts else None
+        fresh = bool(
+            self._position_snapshot_verified
+            and self._positions_cache is not None
+            and age is not None
+            and age <= freshness
+        )
+        if not fresh and self._position_snapshot_verified:
+            self._position_snapshot_verified = False
+            self._position_snapshot_error = "Last successful broker position snapshot is stale"
+            self._position_snapshot_error_ts = datetime.now(timezone.utc).isoformat()
+        fresh = fresh and not self._unprotected_position_tickets and not self._unreconciled_orders
+        return {
+            "verified": fresh,
+            "stale": self._positions_cache is not None and not fresh,
+            "snapshot_age_seconds": age,
+            "last_success_at": datetime.fromtimestamp(self._positions_cache_ts, timezone.utc).isoformat()
+            if self._positions_cache_ts else None,
+            "last_error": self._position_snapshot_error,
+            "last_error_at": self._position_snapshot_error_ts,
+        }
+
     def refresh_runtime_caches(self) -> None:
-        """
-        Batch-refresh terminal_info, account_info, and open positions in a single
-        MT5SingleThread pass so HTTP status/quote/positions endpoints read straight from RAM.
-        """
+        """Refresh account and position caches without replacing good data on a failed query."""
         if not MT5_AVAILABLE:
+            self._record_position_query_error("MetaTrader5 Python library is unavailable")
             return
 
         def _refresh():
@@ -549,26 +664,18 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             self._terminal_cache_ts = now_inner
             self._connected = is_conn
             if not is_conn:
-                return None
+                raise RuntimeError("MT5 terminal is disconnected")
 
             acc = mt5.account_info()
             if acc is not None:
                 self._update_account_cache_from_obj(acc)
-
-            raw_positions = mt5.positions_get(symbol=self._symbol)
-            if raw_positions is None:
-                raw_positions = mt5.positions_get()
-                if raw_positions:
-                    raw_positions = [p for p in raw_positions if "XAU" in p.symbol.upper() or "GOLD" in p.symbol.upper()]
-            return raw_positions
+            return self._query_raw_positions()
 
         try:
             raw_positions = run_on_mt5_thread(_refresh, timeout=1.2)
-            if self._connected:
-                self._positions_cache = self._hydrate_positions(raw_positions or [])
-                self._positions_cache_ts = time.time()
-        except Exception as e:
-            logger.debug(f"Runtime cache refresh note: {e}")
+            self._accept_position_snapshot(raw_positions)
+        except Exception as exc:
+            self._record_position_query_error(exc)
 
     def get_verified_account_mode(self) -> str:
         """
@@ -700,7 +807,9 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
         return getattr(mt5, "ORDER_FILLING_FOK", getattr(mt5, "ORDER_FILLING_IOC", 0))
 
     def invalidate_positions_cache(self) -> None:
+        # A write can change broker exposure; require a new successful snapshot before another entry.
         self._positions_cache_ts = 0.0
+        self._position_snapshot_verified = False
         self._deals_cache_ts = 0.0
         self._deals_cache_by_days.clear()
 
@@ -801,26 +910,156 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                 db.record_order(order)
                 return order
 
-            if result is None or result.retcode != mt5.TRADE_RETCODE_DONE:
+            done_code = getattr(mt5, "TRADE_RETCODE_DONE", 10009)
+            partial_code = getattr(mt5, "TRADE_RETCODE_DONE_PARTIAL", 10010)
+            placed_code = getattr(mt5, "TRADE_RETCODE_PLACED", 10008)
+            if result is None or error_code == placed_code:
+                order.status = OrderStatus.EXECUTION_UNKNOWN
+                order.broker_order_id = int(getattr(result, "order", 0) or 0) or None if result is not None else None
+                order.error_message = f"MT5 order may be accepted but fill is not confirmed (retcode {error_code}); reconcile before retry"
+                self._unreconciled_orders[order.order_id] = order
+                self.invalidate_positions_cache()
+                logger.critical(order.error_message)
+                db.record_system_event(
+                    severity="CRITICAL", component="MT5ExecutionAdapter",
+                    event_type="ORDER_EXECUTION_UNKNOWN", message=order.error_message,
+                    correlation_id=order.order_id,
+                )
+                db.record_order(order)
+                return order
+
+            if error_code not in (done_code, partial_code):
                 order.status = OrderStatus.REJECTED
                 order.error_message = f"MT5 order_send rejected: retcode {error_code}"
                 logger.error("MT5 order execution failed for configured account #%s: %s", settings.mt5.login, order.error_message)
             else:
-                order.status = OrderStatus.FILLED
-                order.ticket = result.order
-                order.filled_price = result.price
-                order.slippage_points = round(abs(result.price - price) / settings.contract.point_size, 1)
-                order.executed_at = datetime.now(timezone.utc)
-                self.invalidate_positions_cache()
-                logger.info("MT5 order filled for configured account #%s. Ticket=%s, FillPrice=%s", settings.mt5.login, result.order, result.price)
+                requested_volume = float(order.lot_size)
+                reported_volume = getattr(result, "volume", None)
+                actual_volume = requested_volume if reported_volume is None and error_code == done_code else float(reported_volume or 0.0)
+                if not (actual_volume > 0.0 and actual_volume <= requested_volume + max(1e-8, settings.contract.lot_step / 2)):
+                    order.status = OrderStatus.EXECUTION_UNKNOWN
+                    order.error_message = f"MT5 reported fill retcode {error_code} with unverifiable volume {reported_volume!r}; reconcile before retry"
+                    order.broker_order_id = int(getattr(result, "order", 0) or 0) or None
+                    order.broker_deal_id = int(getattr(result, "deal", 0) or 0) or None
+                    order.position_ticket = int(getattr(result, "position", 0) or 0) or None
+                    self._unreconciled_orders[order.order_id] = order
+                    self.invalidate_positions_cache()
+                    logger.critical(order.error_message)
+                    db.record_system_event(
+                        severity="CRITICAL", component="MT5ExecutionAdapter",
+                        event_type="ORDER_FILL_VOLUME_UNVERIFIED", message=order.error_message,
+                        correlation_id=order.order_id,
+                    )
+                else:
+                    order.actual_volume = round(min(actual_volume, requested_volume), 8)
+                    order.lot_size = order.actual_volume
+                    order.broker_order_id = int(getattr(result, "order", 0) or 0) or None
+                    order.broker_deal_id = int(getattr(result, "deal", 0) or 0) or None
+                    order.position_ticket = int(getattr(result, "position", 0) or 0) or None
+                    order.ticket = order.position_ticket or order.broker_order_id
+                    order.status = OrderStatus.PARTIALLY_FILLED if error_code == partial_code else OrderStatus.FILLED
+                    order.filled_price = float(getattr(result, "price", 0.0) or price)
+                    order.slippage_points = round(abs(order.filled_price - price) / settings.contract.point_size, 1)
+                    order.executed_at = datetime.now(timezone.utc)
+                    # Persist before reconciliation so a crash cannot trigger an unsafe retry.
+                    self._unreconciled_orders[order.order_id] = order
+                    self.invalidate_positions_cache()
+                    db.record_order(order)
+                    self._reconcile_order_fill(order)
+                    logger.info(
+                        "MT5 order %s for configured account #%s: order=%s deal=%s position=%s volume=%.4f/%.4f price=%s stop_verified=%s",
+                        order.status.value, settings.mt5.login, order.broker_order_id,
+                        order.broker_deal_id, order.position_ticket, order.actual_volume,
+                        requested_volume, order.filled_price, order.protective_stop_verified,
+                    )
 
         except Exception as exc:
-            order.status = OrderStatus.REJECTED
-            order.error_message = f"MT5 order execution exception: {exc}"
+            # The request may have reached the terminal before an IPC timeout or exception.
+            # Keep it non-retryable until a successful broker reconciliation resolves it.
+            order.status = OrderStatus.EXECUTION_UNKNOWN
+            order.error_message = f"MT5 order execution status unknown: {exc}; reconcile before retry"
+            self._unreconciled_orders[order.order_id] = order
+            self.invalidate_positions_cache()
             logger.error(order.error_message)
+            db.record_system_event(
+                severity="CRITICAL", component="MT5ExecutionAdapter",
+                event_type="ORDER_EXECUTION_UNKNOWN", message=order.error_message,
+                correlation_id=order.order_id,
+            )
 
         db.record_order(order)
         return order
+
+    def _reconcile_order_fill(self, order: Order) -> None:
+        """Read broker positions after a fill and confirm actual volume and SL coverage."""
+        positions = self.get_open_positions()
+        status = self.get_position_state_status()
+        candidates = [
+            position for position in positions
+            if position.symbol == self._symbol
+            and position.magic_number == order.magic_number
+            and position.side == order.side
+        ]
+        if order.position_ticket:
+            matching = [position for position in candidates if position.ticket == order.position_ticket]
+            if matching:
+                candidates = matching
+        if len(candidates) != 1 and order.broker_order_id:
+            matching = [position for position in candidates if position.ticket == order.broker_order_id]
+            if matching:
+                candidates = matching
+        if len(candidates) != 1 and order.signal_id:
+            matching = [
+                position for position in candidates
+                if position.signal_id and str(position.signal_id).startswith(order.signal_id[:12])
+            ]
+            if matching:
+                candidates = matching
+        if len(candidates) > 1 and order.actual_volume:
+            by_volume = [
+                position for position in candidates
+                if abs(position.lots - order.actual_volume) <= max(0.0001, settings.contract.lot_step / 2)
+            ]
+            if len(by_volume) == 1:
+                candidates = by_volume
+        if len(candidates) == 1 and status.get("verified"):
+            position = candidates[0]
+            order.position_ticket = int(position.ticket)
+            order.ticket = int(position.ticket)
+            covered = position.stop_loss > 0 and (
+                (order.side == OrderSide.BUY and position.stop_loss < position.entry_price)
+                or (order.side == OrderSide.SELL and position.stop_loss > position.entry_price)
+            )
+            order.protective_stop_verified = bool(covered)
+            if not covered:
+                self._unprotected_position_tickets.add(int(position.ticket))
+                self._position_snapshot_verified = False
+                order.error_message = f"Protective stop coverage not verified for filled position {position.ticket}"
+                logger.critical("Filled MT5 position %s has no verified protective stop; new entries are blocked", position.ticket)
+                db.record_system_event(
+                    severity="CRITICAL",
+                    component="MT5ExecutionAdapter",
+                    event_type="FILLED_POSITION_STOP_UNVERIFIED",
+                    message=order.error_message,
+                    correlation_id=order.order_id,
+                )
+            return
+        if order.position_ticket and order.protective_stop_verified is not None:
+            # The accepted snapshot matched this fill; _accept_position_snapshot has
+            # already recorded whether its broker-side stop covers the exposure.
+            db.record_order(order)
+            return
+
+        order.protective_stop_verified = False
+        order.error_message = (
+            f"Fill requires reconciliation; order={order.broker_order_id}, deal={order.broker_deal_id}, "
+            f"matched_positions={len(candidates)}, snapshot_verified={status.get('verified')}"
+        )
+        self._unreconciled_orders[order.order_id] = order
+        self._position_snapshot_verified = False
+        self._position_snapshot_error = order.error_message
+        self._position_snapshot_error_ts = datetime.now(timezone.utc).isoformat()
+        logger.critical("MT5 fill could not be reconciled to a broker position: %s", order.error_message)
 
     def _hydrate_positions(self, raw_positions: Any) -> List[Position]:
         buy_type = getattr(mt5, "ORDER_TYPE_BUY", 0)
@@ -885,36 +1124,31 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
 
     def get_open_positions(self) -> List[Position]:
         now = time.time()
-        if (now - self._positions_cache_ts) < self._positions_cache_ttl and self._positions_cache is not None:
+        if (
+            self._position_snapshot_verified
+            and self._positions_cache is not None
+            and (now - self._positions_cache_ts) < self._positions_cache_ttl
+        ):
             return list(self._positions_cache)
 
         if not self.is_connected() or not MT5_AVAILABLE:
-            return []
-
-        def _fetch_raw_positions():
-            raw_positions = mt5.positions_get(symbol=self._symbol)
-            if raw_positions is None:
-                raw_positions = mt5.positions_get()
-                if raw_positions:
-                    raw_positions = [p for p in raw_positions if "XAU" in p.symbol.upper() or "GOLD" in p.symbol.upper()]
-            return raw_positions
+            self._record_position_query_error(
+                self._last_error or "MT5 terminal disconnected; broker positions cannot be verified"
+            )
+            return list(self._positions_cache or [])
 
         try:
-            raw_positions = run_on_mt5_thread(_fetch_raw_positions, timeout=1.5)
-            if raw_positions is None:
-                self._positions_cache = []
-                self._positions_cache_ts = now
-                return []
-
-            positions = self._hydrate_positions(raw_positions)
-            self._positions_cache = positions
-            self._positions_cache_ts = time.time()
-            return positions
-        except Exception as e:
-            logger.debug(f"MT5 positions_get note: {e}")
-            return list(self._positions_cache) if self._positions_cache else []
+            raw_positions = run_on_mt5_thread(self._query_raw_positions, timeout=1.5)
+            return self._accept_position_snapshot(raw_positions)
+        except Exception as exc:
+            # Preserve the last good snapshot for visibility; status remains unverified so entries fail closed.
+            self._record_position_query_error(exc)
+            return list(self._positions_cache or [])
 
     def close_position(self, ticket: int, reason: str = "MANUAL") -> Optional[TradeRecord]:
+        if ticket is None or int(ticket) <= 0:
+            logger.error("Refusing MT5 close request with invalid position ticket: %r", ticket)
+            return None
         if not self.is_connected() or not self.matches_configured_account():
             return None
 
@@ -958,7 +1192,14 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             self.invalidate_positions_cache()
             exit_price = result.price if result.price > 0 else price
             side = OrderSide.BUY if p.type == getattr(mt5, "ORDER_TYPE_BUY", 0) else OrderSide.SELL
-            contract_sz = 1.0 if (self.is_cent_account() or ".c" in str(p.symbol).lower()) else 100.0
+            def _get_contract_size() -> float:
+                symbol_info = mt5.symbol_info(p.symbol)
+                return float(getattr(symbol_info, "trade_contract_size", 0.0) or 0.0) if symbol_info else 0.0
+
+            contract_sz = run_on_mt5_thread(_get_contract_size, timeout=1.0)
+            if contract_sz <= 0:
+                logger.error("Cannot journal close PnL for %s: broker contract size is unavailable", p.symbol)
+                return None
             pnl = (exit_price - p.price_open) * p.volume * contract_sz if side == OrderSide.BUY else (p.price_open - exit_price) * p.volume * contract_sz
 
             trade = TradeRecord(
@@ -1013,102 +1254,184 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             logger.error(f"Modify position exception: {e}")
             return False
 
-    def get_closed_deals(self, days: int = 14) -> List[Dict[str, Any]]:
-        """Retrieve real closed trades from broker history deals, pairing entry and exit deals."""
+    def get_history_state_status(self) -> Dict[str, Any]:
+        return {
+            "verified": self._history_snapshot_verified,
+            "last_success_at": self._history_snapshot_success_ts,
+            "last_error": self._history_snapshot_error,
+            "last_error_at": self._history_snapshot_error_ts,
+        }
+
+    def get_closed_deals(self, days: int = 14) -> Optional[List[Dict[str, Any]]]:
+        """Return exit-deal events; None means retrieval failed, [] means successful empty history."""
         now_ts = time.time()
         query_days = min(max(1, days), 180) if days > 0 else 14
-        effective_ttl = 0.0 if self._deals_cache_ttl <= 0 else (3.0 if query_days <= 2 else self._deals_cache_ttl)
+        effective_ttl = 0.0 if self._deals_cache_ttl <= 0 else min(3.0, self._deals_cache_ttl)
         cached_entry = self._deals_cache_by_days.get(query_days)
         if effective_ttl > 0 and cached_entry is not None and (now_ts - cached_entry[0]) < effective_ttl:
+            self._history_snapshot_verified = True
             return list(cached_entry[1])
 
         if not self.is_connected() or not MT5_AVAILABLE:
-            if cached_entry is not None:
-                return list(cached_entry[1])
-            return list(self._deals_cache) if self._deals_cache else []
+            self._history_snapshot_verified = False
+            self._history_snapshot_error = "MT5 terminal disconnected; broker history cannot be verified"
+            self._history_snapshot_error_ts = datetime.now(timezone.utc).isoformat()
+            return None
 
         def _fetch_deals():
-            now = datetime.now()
+            # MT5 history boundaries are UTC; pass naive UTC datetimes as required by its IPC API.
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
             date_from = now - timedelta(days=query_days)
             date_to = now + timedelta(days=1)
             return mt5.history_deals_get(date_from, date_to)
 
         try:
             deals = run_on_mt5_thread(_fetch_deals, timeout=1.8)
-            if deals is None or len(deals) == 0:
-                self._deals_cache_by_days[query_days] = (now_ts, [])
-                if query_days >= 14:
-                    self._deals_cache = []
-                    self._deals_cache_ts = now_ts
-                return []
+            if deals is None:
+                mt5_error = run_on_mt5_thread(mt5.last_error, timeout=0.5) if hasattr(mt5, "last_error") else "unknown MT5 error"
+                raise RuntimeError(f"history_deals_get returned None: {mt5_error}")
+
+            # A successful empty tuple is a valid empty history response.
+            # MT5 history responses should be unique by ticket. Ignore exact duplicate
+            # rows, but fail closed if the same deal ticket carries conflicting facts.
+            unique_deals: List[Any] = []
+            seen_deal_rows: Dict[int, tuple[Any, ...]] = {}
+            signature_fields = (
+                "position_id", "entry", "type", "time_msc", "time", "volume", "price",
+                "profit", "commission", "swap", "fee", "symbol", "comment",
+            )
+            for deal in deals:
+                deal_ticket = int(getattr(deal, "ticket", 0) or 0)
+                if deal_ticket <= 0:
+                    unique_deals.append(deal)
+                    continue
+                signature = tuple(getattr(deal, field, None) for field in signature_fields)
+                prior = seen_deal_rows.get(deal_ticket)
+                if prior is not None:
+                    if prior != signature:
+                        raise ValueError(f"History contains conflicting rows for deal ticket {deal_ticket}")
+                    continue
+                seen_deal_rows[deal_ticket] = signature
+                unique_deals.append(deal)
 
             positions_map: Dict[int, List[Any]] = {}
-            for d in deals:
-                pos_id = d.position_id
-                if pos_id not in positions_map:
-                    positions_map[pos_id] = []
-                positions_map[pos_id].append(d)
+            entry_code = getattr(mt5, "DEAL_ENTRY_IN", 0)
+            exit_codes = {
+                getattr(mt5, "DEAL_ENTRY_OUT", 1),
+                getattr(mt5, "DEAL_ENTRY_OUT_BY", 3),
+                getattr(mt5, "DEAL_ENTRY_INOUT", 2),
+            }
+            for deal in unique_deals:
+                position_id = int(getattr(deal, "position_id", 0) or 0)
+                if position_id:
+                    positions_map.setdefault(position_id, []).append(deal)
+                elif getattr(deal, "entry", None) in exit_codes:
+                    raise ValueError("History contains an exit deal without a position identifier")
 
-            closed_trades: List[Dict[str, Any]] = []
-            for pos_id, deal_list in positions_map.items():
-                entry_deal = next((d for d in deal_list if d.entry == 0), None)
-                exit_deal = next((d for d in deal_list if d.entry == 1), None)
+            cent_account = self.is_cent_account()
+            closed_events: List[Dict[str, Any]] = []
 
-                if exit_deal:
-                    side = "BUY" if (entry_deal and entry_deal.type == 0) or (not entry_deal and exit_deal.type == 1) else "SELL"
-                    deal_symbol = str(exit_deal.symbol if exit_deal else (entry_deal.symbol if entry_deal else self._symbol))
-                    raw_net_pnl = round(float(exit_deal.profit) + float(exit_deal.commission) + float(exit_deal.swap), 2)
-                    is_cent = self.is_cent_account() and not deal_symbol.lower().endswith(".m")
-                    net_pnl = round(raw_net_pnl / 100.0, 2) if is_cent else raw_net_pnl
-                    entry_price = round(entry_deal.price, 2) if entry_deal else round(exit_deal.price, 2)
-                    exit_price = round(exit_deal.price, 2)
-                    lots = round(entry_deal.volume, 2) if entry_deal else round(exit_deal.volume, 2)
-                    price_diff = exit_price - entry_price if side == "BUY" else entry_price - exit_price
-                    pips = round(price_diff * 10, 1)
+            def cost_of(deal: Any) -> float:
+                return (
+                    float(getattr(deal, "commission", 0.0) or 0.0)
+                    + float(getattr(deal, "swap", 0.0) or 0.0)
+                    + float(getattr(deal, "fee", 0.0) or 0.0)
+                )
 
-                    entry_comment = (entry_deal.comment if entry_deal else "") or ""
-                    exit_comment = (exit_deal.comment if exit_deal else "") or ""
-                    comment = exit_comment or entry_comment or "CLOSED"
-                    strategy_id = "Institutional Model"
-                    if "|" in entry_comment:
-                        strategy_id = entry_comment.split("|")[0]
-                    elif "|" in exit_comment:
-                        strategy_id = exit_comment.split("|")[0]
-                    elif "[sl" in comment.lower():
-                        strategy_id = "Trailing Stop / SL Lock"
-                    elif "[tp" in comment.lower():
-                        strategy_id = "Take Profit Target"
+            for position_id, group in positions_map.items():
+                ordered = sorted(group, key=lambda item: (int(getattr(item, "time_msc", 0) or 0), int(getattr(item, "ticket", 0) or 0)))
+                entries = [item for item in ordered if getattr(item, "entry", None) == entry_code]
+                exits = [item for item in ordered if getattr(item, "entry", None) in exit_codes]
+                if not exits:
+                    continue
+                if not entries:
+                    raise ValueError(f"History is missing entry deals for exited position {position_id}")
 
-                    entry_time_ts = entry_deal.time if entry_deal else exit_deal.time
-                    closed_trades.append({
-                        "id": f"TRD_{pos_id}",
-                        "ticket": pos_id,
-                        "symbol": exit_deal.symbol if exit_deal else (entry_deal.symbol if entry_deal else "XAUUSD"),
+                entry_volume = sum(abs(float(getattr(item, "volume", 0.0) or 0.0)) for item in entries)
+                if entry_volume <= 0:
+                    raise ValueError(f"History entry volume is invalid for exited position {position_id}")
+                entry_commission_total = sum(float(getattr(item, "commission", 0.0) or 0.0) for item in entries)
+                entry_swap_total = sum(float(getattr(item, "swap", 0.0) or 0.0) for item in entries)
+                entry_fee_total = sum(float(getattr(item, "fee", 0.0) or 0.0) for item in entries)
+                entry_price = (
+                    sum(float(item.price) * abs(float(item.volume)) for item in entries) / entry_volume
+                    if entry_volume > 0 else float(exits[0].price)
+                )
+                first_entry = entries[0] if entries else None
+                entry_type = getattr(first_entry, "type", None)
+                remaining_entry_volume = entry_volume
+                cumulative_exit_volume = 0.0
+                all_position_net = sum(float(getattr(item, "profit", 0.0) or 0.0) + cost_of(item) for item in exits)
+                all_position_net += sum(cost_of(item) for item in entries)
+                for exit_deal in exits:
+                    exit_volume = abs(float(getattr(exit_deal, "volume", 0.0) or 0.0))
+                    allocated_volume = min(remaining_entry_volume, exit_volume)
+                    allocation = allocated_volume / entry_volume if entry_volume > 0 else 0.0
+                    remaining_entry_volume = max(0.0, remaining_entry_volume - allocated_volume)
+                    entry_commission_share = entry_commission_total * allocation
+                    entry_swap_share = entry_swap_total * allocation
+                    entry_fee_share = entry_fee_total * allocation
+                    entry_cost_share = entry_commission_share + entry_swap_share + entry_fee_share
+                    exit_commission = float(getattr(exit_deal, "commission", 0.0) or 0.0)
+                    exit_swap = float(getattr(exit_deal, "swap", 0.0) or 0.0)
+                    exit_fee = float(getattr(exit_deal, "fee", 0.0) or 0.0)
+                    raw_profit = float(getattr(exit_deal, "profit", 0.0) or 0.0)
+                    raw_net = raw_profit + exit_commission + exit_swap + exit_fee + entry_cost_share
+                    cumulative_exit_volume += exit_volume
+                    position_closed = bool(entry_volume > 0 and cumulative_exit_volume + max(1e-8, entry_volume * 1e-6) >= entry_volume)
+                    conversion = 100.0 if cent_account else 1.0
+                    net_pnl = round(raw_net / conversion, 2)
+                    exit_type = getattr(exit_deal, "type", None)
+                    side = "BUY" if (entry_type == getattr(mt5, "DEAL_TYPE_BUY", 0) or (first_entry is None and exit_type == getattr(mt5, "DEAL_TYPE_SELL", 1))) else "SELL"
+                    entry_comment = str(getattr(first_entry, "comment", "") or "")
+                    exit_comment = str(getattr(exit_deal, "comment", "") or "")
+                    strategy_id = entry_comment.split("|")[0] if "|" in entry_comment else "Institutional Model"
+                    deal_id = int(getattr(exit_deal, "ticket", 0) or 0)
+                    if deal_id <= 0:
+                        raise ValueError(f"History exit deal for position {position_id} has no stable deal ticket")
+                    exit_time_ts = getattr(exit_deal, "time", 0)
+                    entry_time_ts = getattr(first_entry, "time", exit_time_ts)
+                    closed_events.append({
+                        "id": f"DEAL_{deal_id}",
+                        "ticket": deal_id,
+                        "deal_id": deal_id,
+                        "position_id": position_id,
+                        "symbol": str(getattr(exit_deal, "symbol", self._symbol)),
                         "side": side,
-                        "lots": lots,
-                        "entry_price": entry_price,
-                        "exit_price": exit_price,
+                        "lots": round(exit_volume, 4),
+                        "entry_price": round(entry_price, 5),
+                        "exit_price": round(float(getattr(exit_deal, "price", entry_price)), 5),
                         "pnl": net_pnl,
-                        "raw_pnl": raw_net_pnl,
-                        "pips": pips,
+                        "raw_pnl": round(raw_net, 2),
+                        "commission": round((exit_commission + entry_commission_share) / conversion, 2),
+                        "swap": round((exit_swap + entry_swap_share) / conversion, 2),
+                        "fee": round((exit_fee + entry_fee_share) / conversion, 2),
+                        "position_closed": position_closed,
+                        "position_realized_pnl": round(all_position_net / conversion, 2),
                         "entry_time": self.broker_ts_to_utc(entry_time_ts).isoformat(),
-                        "exit_time": self.broker_ts_to_utc(exit_deal.time).isoformat(),
+                        "exit_time": self.broker_ts_to_utc(exit_time_ts).isoformat(),
                         "strategy_id": strategy_id,
-                        "exit_reason": exit_deal.comment or "CLOSED"
+                        "exit_reason": exit_comment or "CLOSED",
                     })
 
-            closed_trades.sort(key=lambda t: t.get("exit_time", ""), reverse=True)
+            closed_events.sort(key=lambda item: (item.get("exit_time", ""), item.get("deal_id", 0)), reverse=True)
             done_ts = time.time()
-            self._deals_cache_by_days[query_days] = (done_ts, closed_trades)
+            self._deals_cache_by_days[query_days] = (done_ts, closed_events)
             if query_days >= 14 or self._deals_cache is None:
-                self._deals_cache = closed_trades
+                self._deals_cache = list(closed_events)
                 self._deals_cache_ts = done_ts
-            return list(closed_trades)
-        except Exception as e:
-            logger.error(f"Error fetching closed deals: {e}")
-            if cached_entry is not None:
-                return list(cached_entry[1])
-            return list(self._deals_cache) if self._deals_cache else []
+            self._history_snapshot_verified = True
+            self._history_snapshot_error = None
+            self._history_snapshot_error_ts = None
+            self._history_snapshot_success_ts = datetime.now(timezone.utc).isoformat()
+            return list(closed_events)
+        except Exception as exc:
+            self._history_snapshot_verified = False
+            self._history_snapshot_error = str(exc)
+            self._history_snapshot_error_ts = datetime.now(timezone.utc).isoformat()
+            logger.error("MT5 history snapshot unavailable at %s: %s", self._history_snapshot_error_ts, exc)
+            # Keep the cache for diagnostics only; do not return it as a successful reconciliation.
+            return None
 
     def get_candles(self, timeframe_str: str = "M15", count: int = 100) -> List[Candle]:
         """Fetch historical candles from MT5 with single-thread serialization and TTL caching."""

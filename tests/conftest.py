@@ -14,6 +14,16 @@ _test_db_file = tempfile.NamedTemporaryFile(dir=_test_db_dir, suffix="_test_isol
 _test_db_file.close()
 os.environ["DB_PATH"] = _test_db_file.name
 
+_test_risk_state_file = tempfile.NamedTemporaryFile(dir=_test_db_dir, suffix="_risk_state_isolation.json", delete=False)
+_test_risk_state_file.close()
+_test_gov_state_file = tempfile.NamedTemporaryFile(dir=_test_db_dir, suffix="_governor_state_isolation.json", delete=False)
+_test_gov_state_file.close()
+for _state_file in (_test_risk_state_file.name, _test_gov_state_file.name):
+    with open(_state_file, 'w', encoding='utf-8') as _state_handle:
+        _state_handle.write('{}')
+os.environ["RISK__RISK_STATE_PATH"] = _test_risk_state_file.name
+os.environ["RISK__GOVERNOR_STATE_PATH"] = _test_gov_state_file.name
+
 # Existing suites assert the post-Oct-19 (CURRENT) behaviour. The restored
 # OCT19_PROVEN core is covered explicitly in test_oct19_proven_core.py.
 os.environ["ENGINE_PROFILE"] = "CURRENT"
@@ -44,6 +54,8 @@ from config.settings import settings
 import data.storage
 
 settings.db_path = _test_db_file.name
+settings.risk.risk_state_path = _test_risk_state_file.name
+settings.risk.governor_state_path = _test_gov_state_file.name
 data.storage.db.db_path = _test_db_file.name
 data.storage.db.init_tables()
 
@@ -59,12 +71,31 @@ data.storage.db.register_user(
 import pytest
 
 
-@pytest.fixture(scope="session", autouse=True)
-def isolate_test_database():
-    """Ensure database cleanup after test session completes."""
-    yield
+@pytest.fixture(autouse=True)
+def isolate_persisted_risk_between_tests():
+    """Keep risk and governor state from one test from changing another test's result."""
+    for state_path in (_test_risk_state_file.name, _test_gov_state_file.name):
+        with open(state_path, "w", encoding="utf-8") as state_handle:
+            state_handle.write("{}")
     try:
-        if os.path.exists(_test_db_file.name):
-            os.remove(_test_db_file.name)
+        from risk.multi_account_governor import multi_account_governor
+        multi_account_governor._accounts.clear()
+        from risk.risk_engine import RiskEngine, risk_engine
+        fresh_engine = RiskEngine()
+        risk_engine.__dict__.clear()
+        risk_engine.__dict__.update(fresh_engine.__dict__)
     except Exception:
         pass
+    yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def isolate_test_database():
+    """Ensure database and state file cleanup after test session completes."""
+    yield
+    for p in (_test_db_file.name, _test_risk_state_file.name, _test_gov_state_file.name):
+        try:
+            if os.path.exists(p):
+                os.remove(p)
+        except Exception:
+            pass

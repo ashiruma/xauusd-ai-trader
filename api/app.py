@@ -796,6 +796,10 @@ def get_risk_status():
     emergency_active, reason = coordinator.risk_engine.is_emergency_stop_active()
     today_utc = datetime.now(timezone.utc).date()
     green_locked = bool(getattr(coordinator, "_green_day_locked_date", None) == today_utc)
+    win_round_paused, win_round_pause_reason = coordinator.risk_engine.is_win_round_paused(
+        datetime.now(timezone.utc),
+        session_name=coordinator.latest_market_state.session if coordinator.latest_market_state else None,
+    )
     return {
         "emergency_stop": emergency_active,
         "emergency_stop_reason": reason,
@@ -816,13 +820,26 @@ def get_risk_status():
         "green_day_locked": green_locked,
         "green_day_lock_reason": getattr(coordinator, "_green_day_lock_reason", None) if green_locked else None,
         "current_consecutive_losses": coordinator.risk_engine.consecutive_losses,
+        "round_winning_trades": getattr(coordinator.risk_engine, "round_winning_trades", 0),
+        "wins_per_round": getattr(settings.risk, "wins_per_round", 2),
+        "enable_win_round_pause": getattr(settings.risk, "enable_win_round_pause", True),
+        "win_round_pause_mode": getattr(settings.risk, "win_round_pause_mode", "NEXT_SESSION"),
+        "win_round_paused": win_round_paused,
+        "win_round_pause_reason": win_round_pause_reason,
         "peak_equity": coordinator.risk_engine.peak_equity,
+        "enable_immediate_positive_lock": getattr(settings.risk, "enable_immediate_positive_lock", True),
+        "positive_lock_trigger_points": getattr(settings.risk, "positive_lock_trigger_points", 40.0),
+        "positive_lock_points": getattr(settings.risk, "positive_lock_points", 15.0),
         "enable_break_even": settings.risk.enable_break_even,
         "break_even_trigger_points": settings.risk.break_even_trigger_points,
         "break_even_lock_points": settings.risk.break_even_lock_points,
         "enable_trailing_stop": settings.risk.enable_trailing_stop,
         "trailing_trigger_points": settings.risk.trailing_trigger_points,
         "trailing_distance_points": settings.risk.trailing_distance_points,
+        "enable_trend_pyramiding": getattr(settings.risk, "enable_trend_pyramiding", True),
+        "pyramid_require_profit_lock": getattr(settings.risk, "pyramid_require_profit_lock", True),
+        "pyramid_min_step_points": getattr(settings.risk, "pyramid_min_step_points", 100.0),
+        "pyramid_max_add_ons": getattr(settings.risk, "pyramid_max_add_ons", 2),
         "min_guest_deposit_usd": settings.risk.min_guest_deposit_usd
     }
 
@@ -953,26 +970,31 @@ async def verify_partner_account(req: PartnerVerificationRequest):
             "message": f"JustMarkets account #{acc_id} verified under partner code. Terminal unlocked."
         }
 
-    # If JustMarkets Partner API token is configured, check live API
+    cfg = db.get_partner_config()
+    active_code = str(cfg.get("active_code", "tohstb0d83")).strip()
+    valid_codes = cfg.get("valid_codes") or [active_code]
+
+    # If JustMarkets Partner API token is configured, check live API across configured partner codes
     partner_token = os.getenv("JUSTMARKETS_PARTNER_API_TOKEN")
     if partner_token:
         try:
             import httpx
             async with httpx.AsyncClient(timeout=5.0) as client:
-                res = await client.get(
-                    f"https://api.justmarkets.com/v1/partners/referrals/{acc_id}?code=tohstb0d83",
-                    headers={"Authorization": f"Bearer {partner_token}", "Accept": "application/json"}
-                )
-                if res.status_code == 200 and res.json().get("is_verified"):
-                    return {
-                        "success": True,
-                        "account_id": acc_id,
-                        "broker": "JustMarkets Ltd",
-                        "server": req.server or "JustMarkets-Demo3",
-                        "status": "VERIFIED",
-                        "tier": "TIER_1_SUBSIDIZED",
-                        "message": f"JustMarkets account #{acc_id} verified under referral link. Terminal unlocked."
-                    }
+                for p_code in valid_codes:
+                    res = await client.get(
+                        f"https://api.justmarkets.com/v1/partners/referrals/{acc_id}?code={p_code}",
+                        headers={"Authorization": f"Bearer {partner_token}", "Accept": "application/json"}
+                    )
+                    if res.status_code == 200 and res.json().get("is_verified"):
+                        return {
+                            "success": True,
+                            "account_id": acc_id,
+                            "broker": "JustMarkets Ltd",
+                            "server": req.server or "JustMarkets-Demo3",
+                            "status": "VERIFIED",
+                            "tier": "TIER_1_SUBSIDIZED",
+                            "message": f"JustMarkets account #{acc_id} verified under referral link ({p_code}). Terminal unlocked."
+                        }
         except Exception:
             pass
 
@@ -980,7 +1002,7 @@ async def verify_partner_account(req: PartnerVerificationRequest):
         "success": False,
         "account_id": acc_id,
         "status": "UNVERIFIED",
-        "message": f"Account #{acc_id} is not verified under Velarion partner code (tohstb0d83). Please ensure you registered via the official link."
+        "message": f"Account #{acc_id} is not verified under Velarion partner code ({active_code}). Please ensure you registered via the official link."
     }
 
 
@@ -1918,6 +1940,11 @@ def get_profit_manager_status():
     """Returns active profit collection (Break-Even & Trailing Stop) configuration."""
     point_size = settings.contract.point_size
     return {
+        "enable_immediate_positive_lock": getattr(settings.risk, "enable_immediate_positive_lock", True),
+        "positive_lock_trigger_points": getattr(settings.risk, "positive_lock_trigger_points", 40.0),
+        "positive_lock_trigger_usd": round(getattr(settings.risk, "positive_lock_trigger_points", 40.0) * point_size, 2),
+        "positive_lock_points": getattr(settings.risk, "positive_lock_points", 15.0),
+        "positive_lock_usd": round(getattr(settings.risk, "positive_lock_points", 15.0) * point_size, 2),
         "enable_break_even": settings.risk.enable_break_even,
         "break_even_trigger_points": settings.risk.break_even_trigger_points,
         "break_even_trigger_usd": round(settings.risk.break_even_trigger_points * point_size, 2),
@@ -1928,6 +1955,13 @@ def get_profit_manager_status():
         "trailing_trigger_usd": round(settings.risk.trailing_trigger_points * point_size, 2),
         "trailing_distance_points": settings.risk.trailing_distance_points,
         "trailing_distance_usd": round(settings.risk.trailing_distance_points * point_size, 2),
+        "enable_win_round_pause": getattr(settings.risk, "enable_win_round_pause", True),
+        "wins_per_round": getattr(settings.risk, "wins_per_round", 2),
+        "win_round_pause_mode": getattr(settings.risk, "win_round_pause_mode", "NEXT_SESSION"),
+        "enable_trend_pyramiding": getattr(settings.risk, "enable_trend_pyramiding", True),
+        "pyramid_require_profit_lock": getattr(settings.risk, "pyramid_require_profit_lock", True),
+        "pyramid_min_step_points": getattr(settings.risk, "pyramid_min_step_points", 100.0),
+        "pyramid_max_add_ons": getattr(settings.risk, "pyramid_max_add_ons", 2),
         "min_guest_deposit_usd": settings.risk.min_guest_deposit_usd,
     }
 

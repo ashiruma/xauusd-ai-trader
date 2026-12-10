@@ -3,10 +3,16 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
+import { getConfiguredAdminAccountId, hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
+import { readSignedCompletedLessons } from '@/lib/server/school-cookie';
 import MemberNav from '@/components/MemberNav';
 import AutomationClientDesk from '@/components/automation/AutomationClientDesk';
 import ConnectionPending from '@/components/ConnectionPending';
 import { RELEASE_POLICY } from '@/lib/release-policy';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Trading Status | Velarion',
@@ -20,42 +26,48 @@ export default async function AutomationPage() {
   }
 
   const cookieStore = await cookies();
+  let supabaseUser: { id: string; email?: string } | null = null;
+  let profileMt5Id: string | null = null;
+  let isAdmin = false;
+
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      supabaseUser = data.user;
+      const profile = await loadMemberProfile(supabase, data.user);
+      profileMt5Id = profile.mt5AccountId;
+      isAdmin = profile.isAdmin;
+    }
+  } catch {
+    // Supabase fallback
+  }
+
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
-  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
   const isOwner = Boolean(
     hasAdminMasterCookie(adminToken) ||
-    session?.role === 'admin'
+    session?.role === 'admin' ||
+    isAdmin
   );
 
-  if (!session && !isOwner) {
+  if (!supabaseUser && !session && !isOwner) {
     redirect('/login?redirect=/automation');
   }
 
-  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (getConfiguredAdminAccountId() || 'UNLINKED') : 'UNLINKED');
-  const completedCookie = cookieStore.get('velarion_completed_lessons')?.value;
-  let completedLessons: number[] = [];
-
-  if (completedCookie) {
-    try {
-      const parsed = JSON.parse(completedCookie);
-      if (Array.isArray(parsed)) {
-        completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 30);
-      }
-    } catch {
-      // ignore parsing failure
-    }
-  }
+  const accountId = profileMt5Id || session?.mt5Account || session?.accountId || (isOwner ? (getConfiguredAdminAccountId() || 'UNLINKED') : 'UNLINKED');
+  const userKey = supabaseUser?.id || (isOwner ? 'admin' : null);
+  const completedLessons = readSignedCompletedLessons(cookieStore, userKey);
 
   let sequentialCount = 0;
   for (let i = 1; i <= 5; i++) {
     if (completedLessons.includes(i)) sequentialCount++;
     else break;
   }
-  const isSchoolComplete = sequentialCount >= 5;
-  const isAccountLinked = isOwner || Boolean(session?.accountLinked && session?.mt5Account);
+  const isSchoolComplete = isOwner || sequentialCount >= 5;
+  const isAccountLinked = isOwner || Boolean(profileMt5Id || (session?.accountLinked && session?.mt5Account));
 
   return (
     <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
@@ -84,7 +96,7 @@ export default async function AutomationPage() {
           isSchoolComplete={isSchoolComplete}
           isAccountLinked={isAccountLinked}
           isOwner={isOwner}
-          userEmail={session?.email || (isOwner ? 'coordinator@velarion.internal' : '')}
+          userEmail={supabaseUser?.email || session?.email || (isOwner ? 'coordinator@velarion.internal' : '')}
         />
       </main>
     </div>

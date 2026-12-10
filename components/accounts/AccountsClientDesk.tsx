@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface AccountsClientDeskProps {
   currentAccountId: string;
@@ -20,6 +20,7 @@ export default function AccountsClientDesk({
   isInitiallyFunded,
   initialEnvironment,
 }: AccountsClientDeskProps) {
+  const partner = useActivePartner();
   const isGraduated = Boolean(isInitiallyFunded || initialEnvironment === 'LIVE');
   const [accountId, setAccountId] = useState(currentAccountId ? currentAccountId.replace(/\D/g, '') : '');
   const [server, setServer] = useState(isGraduated ? 'JustMarkets-Live' : 'JustMarkets-Demo3');
@@ -33,10 +34,10 @@ export default function AccountsClientDesk({
     e.preventDefault();
     setStatusMessage(null);
 
-    if (!accountId.trim() || !/^\d{6,10}$/.test(accountId.trim())) {
+    if (!accountId.trim() || !/^\d{5,12}$/.test(accountId.trim())) {
       setStatusMessage({
         type: 'error',
-        text: 'Please enter a valid 6-10 digit JustMarkets MT5 account ID.',
+        text: 'Please enter a valid 5-12 digit JustMarkets MT5 account ID.',
       });
       return;
     }
@@ -221,7 +222,7 @@ export default function AccountsClientDesk({
             <div>
               <span style={{ color: 'var(--text-muted)', fontSize: '11px', textTransform: 'uppercase' }}>Attribution Code</span>
               <div style={{ fontWeight: 700, color: 'var(--accent-gold)', marginTop: '2px', fontFamily: 'var(--font-mono, monospace)' }}>
-                {DEFAULT_PARTNER_CONFIG.primaryCode}
+                {partner.code}
               </div>
             </div>
             <div>
@@ -304,7 +305,7 @@ export default function AccountsClientDesk({
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value.replace(/\D/g, ''))}
                 required
-                maxLength={10}
+                maxLength={12}
                 style={{
                   width: '100%',
                   padding: '10px 14px',
@@ -450,7 +451,7 @@ export default function AccountsClientDesk({
           Open an MT5 Standard Cent or Standard account through the official Velarion partner referral link to receive 100% subsidized membership with zero platform subscriptions.
         </p>
         <a
-          href={DEFAULT_PARTNER_CONFIG.primaryLink}
+          href={partner.link}
           target="_blank"
           rel="noopener noreferrer"
           style={{
@@ -462,7 +463,7 @@ export default function AccountsClientDesk({
             gap: '4px',
           }}
         >
-          <span>Open Account via JustMarkets (Partner Code: {DEFAULT_PARTNER_CONFIG.primaryCode})</span>
+          <span>Open Account via JustMarkets (Partner Code: {partner.code})</span>
           <span aria-hidden="true">&rarr;</span>
         </a>
       </div>

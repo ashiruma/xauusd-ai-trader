@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface OnboardingAccountFormProps {
   initialAccountId?: string | null;
@@ -12,6 +13,7 @@ export default function OnboardingAccountForm({
   initialAccountId,
   userEmail,
 }: OnboardingAccountFormProps) {
+  const partner = useActivePartner();
   const [accountId, setAccountId] = useState(initialAccountId || '');
   const [server, setServer] = useState('JustMarkets-Demo3');
   const [environment, setEnvironment] = useState<'DEMO' | 'LIVE'>('DEMO');
@@ -74,23 +76,23 @@ export default function OnboardingAccountForm({
           style={{
             display: 'inline-block',
             padding: '4px 12px',
-            background: 'var(--accent-green-subtle, rgba(16, 185, 129, 0.15))',
+            background: 'rgba(212, 175, 55, 0.14)',
             borderRadius: '4px',
             fontSize: '11px',
             fontWeight: 700,
-            color: 'var(--accent-green, #10b981)',
+            color: 'var(--accent-gold, #d4af37)',
             letterSpacing: '0.8px',
             textTransform: 'uppercase',
             marginBottom: '12px',
           }}
         >
-          ACCOUNT ONBOARDED &amp; VERIFIED
+          MT5 ACCOUNT SUBMITTED &mdash; PENDING VERIFICATION
         </div>
         <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#f8fafc', margin: '0 0 8px' }}>
-          JustMarkets MT5 #{accountId} Linked
+          JustMarkets MT5 #{accountId} Recorded
         </h3>
         <p style={{ fontSize: '13.5px', color: '#94a3b8', margin: '0 0 20px', lineHeight: 1.5 }}>
-          Your trading account is verified under partner code <code>tohstb0d83</code>. Platform access has been provisioned.
+          Your MT5 account ID has been submitted for partner attribution review under code <code>{partner.code}</code>. An administrator will verify your broker registration before funded stages unlock.
         </p>
 
         <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>

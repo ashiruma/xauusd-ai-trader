@@ -52,13 +52,37 @@ test('server and client quiz lookup return identical questions with valid correc
     }
   }
 
-  for (const n of [8, 9, 17, 18, 32, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48]) {
+  for (let n = 1; n <= 48; n++) {
     assert.equal(LESSON_3_QUESTION_QUIZZES[n]?.length, 3, `Expected 3 quiz questions on lesson ${n}`);
     const lessonObj = getLessonByGlobalNum(n);
     assert.ok(lessonObj);
     const cs = getCheatSheetData(n, lessonObj.title);
-    assert.equal(cs.takeaways.length, 4);
+    assert.equal(cs.takeaways.length, 4, `Expected 4 takeaways on lesson ${n}`);
   }
+
+  // Verify zero option-letter or longest-is-correct bias across all 144 quiz questions
+  const dist = { 0: 0, 1: 0, 2: 0, 3: 0 };
+  let totalQuestions = 0;
+  let longestIsCorrect = 0;
+  for (let n = 1; n <= 48; n++) {
+    for (const q of LESSON_3_QUESTION_QUIZZES[n]) {
+      totalQuestions++;
+      dist[q.correct]++;
+      const maxLen = Math.max(...q.options.map((o) => o.length));
+      if (q.options[q.correct].length === maxLen) {
+        longestIsCorrect++;
+      }
+    }
+  }
+  assert.equal(totalQuestions, 144);
+  for (const idx of [0, 1, 2, 3]) {
+    const share = dist[idx] / totalQuestions;
+    assert.ok(share >= 0.2 && share <= 0.3, `Unbalanced answer slot ${idx}: ${share}`);
+  }
+  assert.ok(
+    longestIsCorrect / totalQuestions < 0.5,
+    `Longest option is correct too often: ${longestIsCorrect}/${totalQuestions}`,
+  );
 });
 
 test('firewall and level completion support progression all the way through lesson 48', () => {

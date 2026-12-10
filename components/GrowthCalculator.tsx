@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface TradeProjection {
   tradeNum: number;
@@ -15,6 +15,7 @@ interface TradeProjection {
 }
 
 export default function GrowthCalculator() {
+  const partner = useActivePartner();
   const [startingBalance, setStartingBalance] = useState<number>(100);
   const [riskPct, setRiskPct] = useState<number>(2.0);
   const [stopLossPips, setStopLossPips] = useState<number>(30);
@@ -392,7 +393,7 @@ export default function GrowthCalculator() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '220px' }}>
             <a
-              href={DEFAULT_PARTNER_CONFIG.primaryLink}
+              href={partner.link}
               target="_blank"
               rel="noopener noreferrer"
               style={{
@@ -412,7 +413,7 @@ export default function GrowthCalculator() {
               Create an account &rarr;
             </a>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center' }}>
-              Partner Code: <strong style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong>
+              Partner Code: <strong style={{ color: 'var(--accent-gold)' }}>{partner.code}</strong>
             </div>
           </div>
         </div>

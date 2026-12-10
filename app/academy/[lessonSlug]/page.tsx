@@ -20,16 +20,21 @@ import {
   NetGammaExposureDiagram,
   OrderFlowIctConfluenceDiagram,
 } from '@/components/academy/TradingDiagrams';
-import { getQuizForLesson, getCheatSheetData } from '@/lib/quizData';
+import { getQuizForLesson, getCheatSheetData, toPublicQuizQuestions } from '@/lib/quizData';
 import { CURRICULUM_TOTAL_LESSONS } from '@/lib/site-data';
 import { RELEASE_POLICY } from '@/lib/release-policy';
 import { createClient } from '@/lib/supabase/server';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
-import { hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
-import { parseCourseProgress } from '@/lib/courseProgress';
+import { hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
+import { evaluateLessonAccess } from '@/lib/curriculum-firewall';
+import { readSignedCompletedLessons } from '@/lib/server/school-cookie';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
 import PageHero from '@/components/shared/PageHero';
 import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
 import CTABand from '@/components/shared/CTABand';
+
+export const dynamic = 'force-dynamic';
 
 interface LessonPageProps {
   params: Promise<{
@@ -81,16 +86,10 @@ export default async function LessonPage({ params }: LessonPageProps) {
     const { data } = await supabase.auth.getUser();
     if (data?.user) {
       supabaseUser = data.user;
-      isAdmin = isStaffAdmin(data.user.email);
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('is_admin, mt5_account_id, is_funded')
-        .eq('id', data.user.id)
-        .maybeSingle();
-
-      isAdmin = Boolean(profile?.is_admin) || isAdmin;
-      profileMt5Id = profile?.mt5_account_id || null;
-      isFunded = Boolean(profile?.is_funded) || isAdmin;
+      const profile = await loadMemberProfile(supabase, data.user);
+      isAdmin = profile.isAdmin;
+      profileMt5Id = profile.mt5AccountId;
+      isFunded = profile.isFunded;
     }
   } catch {
     // fallback
@@ -112,10 +111,21 @@ export default async function LessonPage({ params }: LessonPageProps) {
     isOwner
   );
   const isLinked = Boolean(isOwner || profileMt5Id);
+  const effectiveFunded = Boolean(isOwner || isFunded);
+  const userKey = supabaseUser?.id || (isOwner ? 'admin' : null);
 
-  // Read initial completed lessons from cookie
-  const completedCookie = cookieStore.get('velarion_completed_lessons')?.value || null;
-  const initialCompletedLessons = parseCourseProgress(completedCookie);
+  // Read verified server-signed completed lessons
+  const initialCompletedLessons = readSignedCompletedLessons(cookieStore, userKey);
+  const partnerState = await getPartnerRotationState();
+  const serverFirewall = evaluateLessonAccess({
+    lessonNum: lesson.globalNum,
+    completedLessons: initialCompletedLessons,
+    isAuthenticated,
+    isLinked,
+    isFunded: effectiveFunded,
+    isAdmin: isOwner,
+    activePartnerCode: partnerState.activeCode,
+  });
 
   if (!RELEASE_POLICY.courseDeliveryEnabled) {
     return (
@@ -230,6 +240,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
   const cheatSheet = getCheatSheetData(lesson.globalNum, lesson.title);
   const quizQuestions =
     lesson.isDraft && lesson.quiz ? [lesson.quiz] : getQuizForLesson(lesson.globalNum, lesson.quiz);
+  const publicQuizQuestions = toPublicQuizQuestions(quizQuestions);
 
   const heroActions = [
     {
@@ -271,18 +282,19 @@ export default async function LessonPage({ params }: LessonPageProps) {
         lessonNum={lesson.globalNum}
         isAuthenticated={isAuthenticated}
         isLinked={isLinked}
-        isFunded={isFunded}
+        isFunded={effectiveFunded}
         isAdmin={isOwner}
         initialCompletedLessons={initialCompletedLessons}
       >
-        <article
-          className="lesson-content"
-          style={{
-            maxWidth: '880px',
-            margin: '0 auto',
-            padding: '48px 24px 80px',
-          }}
-        >
+        {serverFirewall.allowed ? (
+          <article
+            className="lesson-content"
+            style={{
+              maxWidth: '880px',
+              margin: '0 auto',
+              padding: '48px 24px 80px',
+            }}
+          >
           {/* Breadcrumb & Meta Bar */}
           <nav
             aria-label="Breadcrumb"
@@ -561,8 +573,11 @@ export default async function LessonPage({ params }: LessonPageProps) {
             <LessonQuiz
               lessonId={lesson.id}
               globalNum={lesson.globalNum}
-              quiz={quizQuestions}
+              quiz={publicQuizQuestions}
               nextLessonNum={nextLessonNum}
+              isAdmin={isOwner}
+              isLinked={isLinked}
+              isFunded={effectiveFunded}
             />
           </section>
 
@@ -575,6 +590,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
             isAdmin={isOwner}
           />
         </article>
+        ) : null}
       </CourseProgressGate>
 
       <CTABand />

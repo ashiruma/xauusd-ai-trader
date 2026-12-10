@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import { checkRateLimit, consumeDailyBudget, getClientIp } from '@/lib/server/rate-limit';
+import { verifyMemberOrAdminAuth } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -13,6 +14,10 @@ const ALLOWED_VOICES = new Set(['teacher', 'photon', 'mentor', 'ict']);
 
 export async function POST(req: NextRequest) {
   try {
+    if (!(await verifyMemberOrAdminAuth(req))) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const ip = getClientIp(req);
     const rate = checkRateLimit(`voice:tts:${ip}`, 12, 60_000);
     if (!rate.allowed) {

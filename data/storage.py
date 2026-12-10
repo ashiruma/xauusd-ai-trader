@@ -334,11 +334,28 @@ class DatabaseStorage:
                     take_profit REAL NOT NULL,
                     status TEXT NOT NULL,
                     ticket INTEGER,
+                    actual_volume REAL,
+                    broker_order_id INTEGER,
+                    broker_deal_id INTEGER,
+                    position_ticket INTEGER,
+                    protective_stop_verified INTEGER,
                     created_at TEXT NOT NULL,
                     executed_at TEXT,
                     error_message TEXT
                 )
             """)
+
+            # Additive migration for broker fill reconciliation metadata.
+            order_columns = {row[1] for row in cursor.execute("PRAGMA table_info(orders)").fetchall()}
+            for column, column_type in (
+                ("actual_volume", "REAL"),
+                ("broker_order_id", "INTEGER"),
+                ("broker_deal_id", "INTEGER"),
+                ("position_ticket", "INTEGER"),
+                ("protective_stop_verified", "INTEGER"),
+            ):
+                if column not in order_columns:
+                    cursor.execute(f"ALTER TABLE orders ADD COLUMN {column} {column_type}")
 
             # 8. Completed Trades (Auditable Journal)
             cursor.execute("""
@@ -591,14 +608,18 @@ class DatabaseStorage:
                 INSERT OR REPLACE INTO orders (
                     order_id, signal_id, strategy_id, magic_number, symbol,
                     side, lot_size, requested_price, filled_price, slippage_points,
-                    stop_loss, take_profit, status, ticket, created_at, executed_at, error_message
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    stop_loss, take_profit, status, ticket, actual_volume, broker_order_id,
+                    broker_deal_id, position_ticket, protective_stop_verified,
+                    created_at, executed_at, error_message
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 order.order_id, order.signal_id, order.strategy_id, order.magic_number,
                 order.symbol, order.side.value, order.lot_size, order.requested_price,
                 order.filled_price, order.slippage_points, order.stop_loss, order.take_profit,
-                order.status.value, order.ticket, order.created_at.isoformat(),
-                order.executed_at.isoformat() if order.executed_at else None,
+                order.status.value, order.ticket, order.actual_volume, order.broker_order_id,
+                order.broker_deal_id, order.position_ticket,
+                int(order.protective_stop_verified) if order.protective_stop_verified is not None else None,
+                order.created_at.isoformat(), order.executed_at.isoformat() if order.executed_at else None,
                 order.error_message
             ))
             conn.commit()

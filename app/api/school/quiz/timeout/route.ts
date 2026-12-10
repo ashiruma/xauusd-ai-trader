@@ -1,13 +1,41 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { createClient } from '@/lib/supabase/server';
+import { hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
 import { COURSE_LESSON_COUNT } from '@/lib/courseProgress';
 import { reverseCompletedLessons, LOCKOUT_COOKIE_PREFIX, ATTEMPTS_COOKIE_PREFIX } from '@/lib/school-lockout';
+import { readSignedCompletedLessons, writeSignedCompletedLessons } from '@/lib/server/school-cookie';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
+    const cookieStore = await cookies();
+    const adminToken = cookieStore.get('velarion_admin_token')?.value;
+    let isOwner = hasAdminMasterCookie(adminToken);
+    let userId: string | null = null;
+
+    try {
+      const supabase = await createClient();
+      const { data } = await supabase.auth.getUser();
+      if (data?.user) {
+        userId = data.user.id;
+        const profile = await loadMemberProfile(supabase, data.user);
+        if (profile.isAdmin) {
+          isOwner = true;
+        }
+      }
+    } catch {
+      // ignore Supabase error
+    }
+
+    const userKey = userId || (isOwner ? 'admin' : null);
+    if (!userKey) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await request.json().catch(() => ({}));
     const rawLessonId = body.lessonId || body.globalNum;
 
@@ -29,36 +57,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const cookieStore = await cookies();
-    const existingCookie = cookieStore.get('velarion_completed_lessons')?.value;
-    let completedLessons: number[] = [];
-
-    if (existingCookie) {
-      try {
-        const parsed = JSON.parse(existingCookie);
-        if (Array.isArray(parsed)) {
-          completedLessons = parsed.filter(
-            (n): n is number => typeof n === 'number' && n >= 1 && n <= COURSE_LESSON_COUNT
-          );
-        }
-      } catch {
-        // ignore
-      }
-    }
+    const completedLessons = readSignedCompletedLessons(cookieStore, userKey);
 
     // Apply two-lesson reversal
     const { targetLesson, updatedCompleted } = reverseCompletedLessons(completedLessons, currentLesson);
 
-    // Save updated completed lessons
-    cookieStore.set({
-      name: 'velarion_completed_lessons',
-      value: JSON.stringify(updatedCompleted),
-      httpOnly: false,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 365,
-      path: '/',
-    });
+    // Save signed completed lessons
+    writeSignedCompletedLessons(cookieStore, userKey, updatedCompleted);
 
     // Clear lockout & attempts for this lesson
     cookieStore.delete(`${LOCKOUT_COOKIE_PREFIX}${currentLesson}`);

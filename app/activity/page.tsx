@@ -3,11 +3,16 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
+import { getConfiguredAdminAccountId, hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
 import MemberNav from '@/components/MemberNav';
 import ConnectionPending from '@/components/ConnectionPending';
 import { RELEASE_POLICY } from '@/lib/release-policy';
 import fs from 'fs/promises';
 import path from 'path';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Activity Desk | Telemetry & Audit Blotter',
@@ -21,21 +26,38 @@ export default async function ActivityPage() {
   }
 
   const cookieStore = await cookies();
+  let supabaseUser: { id: string; email?: string } | null = null;
+  let profileMt5Id: string | null = null;
+  let isAdmin = false;
+
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      supabaseUser = data.user;
+      const profile = await loadMemberProfile(supabase, data.user);
+      profileMt5Id = profile.mt5AccountId;
+      isAdmin = profile.isAdmin;
+    }
+  } catch {
+    // Supabase fallback
+  }
+
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
-  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
   const isOwner = Boolean(
     hasAdminMasterCookie(adminToken) ||
-    session?.role === 'admin'
+    session?.role === 'admin' ||
+    isAdmin
   );
 
-  if (!session && !isOwner) {
+  if (!supabaseUser && !session && !isOwner) {
     redirect('/login?redirect=/activity');
   }
 
-  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (getConfiguredAdminAccountId() || 'UNLINKED') : 'UNLINKED');
+  const accountId = profileMt5Id || session?.mt5Account || session?.accountId || (isOwner ? (getConfiguredAdminAccountId() || 'UNLINKED') : 'UNLINKED');
 
   // Load live trades data dynamically from broker backend
   let positions: any[] = [];

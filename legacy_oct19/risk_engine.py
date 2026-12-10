@@ -23,10 +23,13 @@ def _utc(dt: Optional[datetime]) -> Optional[datetime]:
     return dt
 from news.news_engine import news_engine, NewsImpactStatus
 from data.storage import db
+from risk.risk_engine import RiskEngine as _SharedRiskEngine
 
 
-class LegacyRiskEngine:
+class LegacyRiskEngine(_SharedRiskEngine):
     def __init__(self, initial_equity: Optional[float] = None):
+        from risk.risk_engine import RiskEngine as SharedRiskEngine
+        SharedRiskEngine.__init__(self, initial_equity=initial_equity)
         self._emergency_stop = settings.emergency_stop
         self._emergency_reason = settings.emergency_stop_reason
         self._recent_signals: Dict[str, datetime] = {}
@@ -36,6 +39,9 @@ class LegacyRiskEngine:
         self.peak_equity: Optional[float] = initial_equity
         self.daily_starting_equity: Optional[float] = initial_equity
         self.daily_pnl: float = 0.0
+        self.round_winning_trades: int = 0
+        self.win_round_paused_session: Optional[str] = None
+        self.win_round_pause_until: Optional[datetime] = None
         self.consecutive_losses: int = 0
         self.cooldown_until: Optional[datetime] = None
         self.current_day = datetime.now(timezone.utc).date()
@@ -60,6 +66,9 @@ class LegacyRiskEngine:
             self.current_day = today
             self.daily_starting_equity = current_equity
             self.daily_pnl = 0.0
+            self.round_winning_trades = 0
+            self.win_round_paused_session = None
+            self.win_round_pause_until = None
             self.consecutive_losses = 0
             self.cooldown_until = None
 
@@ -75,18 +84,36 @@ class LegacyRiskEngine:
             self.daily_pnl += trade_pnl
             if trade_pnl < 0:
                 # If already in cooldown, ignore further loss counting
-                now_time = current_time or datetime.now(timezone.utc)
-                if _utc(self.cooldown_until) and _utc(now_time) < _utc(self.cooldown_until):
+                now_time = _utc(current_time or datetime.now(timezone.utc))
+                if _utc(self.cooldown_until) and now_time < _utc(self.cooldown_until):
                     # do not increment consecutive losses during active cooldown
                     pass
                 else:
                     self.consecutive_losses += 1
-                    # Trigger cooldown only when losses exceed the allowed maximum
-                    if self.consecutive_losses > settings.risk.max_consecutive_losses:
-                        cooldown_dt = now_time
-                        self.cooldown_until = cooldown_dt + timedelta(hours=4)
-                        self.consecutive_losses = 0
+                    # Trigger cooldown immediately when losses reach the allowed maximum
+                    if self.consecutive_losses >= settings.risk.max_consecutive_losses:
+                        cd_mins = int(getattr(settings.risk, "consecutive_loss_cooldown_minutes", 240) or 240)
+                        self.cooldown_until = now_time + timedelta(minutes=cd_mins)
             else:
+                if trade_pnl > 0:
+                    now_time = _utc(current_time or datetime.now(timezone.utc))
+                    from state.structure import MarketStructureAnalyzer
+                    round_key = f"{now_time.date()}:{MarketStructureAnalyzer.determine_session(now_time).value.upper()}"
+                    if getattr(self, "win_round_paused_session", None) and self.win_round_paused_session != round_key:
+                        self.win_round_paused_session = None
+                        self.round_winning_trades = 0
+                    self.round_winning_trades = int(getattr(self, "round_winning_trades", 0)) + 1
+                    if getattr(settings.risk, "enable_win_round_pause", True):
+                        wins_per_round = int(getattr(settings.risk, "wins_per_round", 2) or 2)
+                        if self.round_winning_trades >= wins_per_round:
+                            pause_mode = str(getattr(settings.risk, "win_round_pause_mode", "NEXT_SESSION") or "NEXT_SESSION").upper()
+                            if pause_mode == "COOLDOWN":
+                                win_cd_mins = int(getattr(settings.risk, "win_round_cooldown_minutes", 90) or 90)
+                                self.win_round_pause_until = now_time + timedelta(minutes=win_cd_mins)
+                                self.win_round_paused_session = None
+                            else:
+                                self.win_round_paused_session = round_key
+                                self.win_round_pause_until = None
                 self.consecutive_losses = 0
                 self.cooldown_until = None
 
@@ -100,6 +127,9 @@ class LegacyRiskEngine:
             self.peak_equity = self.initial_equity
             self.daily_starting_equity = self.initial_equity
         self.daily_pnl = 0.0
+        self.round_winning_trades = 0
+        self.win_round_paused_session = None
+        self.win_round_pause_until = None
         self.consecutive_losses = 0
         self.cooldown_until = None
         db.record_system_event(
@@ -181,13 +211,30 @@ class LegacyRiskEngine:
         if open_positions_count >= max_positions:
             return reject("REJECT_MAX_POSITIONS", f"Open positions ({open_positions_count}) reached maximum allowed ({max_positions})")
 
-        # 7. Max Daily Loss Limit
-        daily_loss_pct = 0.0
+        # 7. Max Daily Loss Limit (realized check first; floating check after peak drawdown)
+        strict_daily = getattr(settings.risk, "enforce_strict_daily_loss_cap", True)
+        realized_daily_loss_pct = 0.0
+        floating_daily_loss_pct = 0.0
         if self.daily_starting_equity and self.daily_starting_equity > 0:
-            daily_loss_pct = max(0.0, -self.daily_pnl) / self.daily_starting_equity * 100.0
-        eff_daily_loss_pct = max(settings.risk.max_daily_loss_pct, 8.0) if (self.daily_starting_equity and self.daily_starting_equity < 250.0) else settings.risk.max_daily_loss_pct
-        if daily_loss_pct >= eff_daily_loss_pct:
-            return reject("REJECT_MAX_DAILY_LOSS", f"Daily loss limit reached ({daily_loss_pct:.2f}% >= {eff_daily_loss_pct}%)")
+            realized_daily_loss_pct = max(0.0, -self.daily_pnl) / self.daily_starting_equity * 100.0
+            if strict_daily:
+                floating_daily_loss_pct = max(0.0, self.daily_starting_equity - account_equity) / self.daily_starting_equity * 100.0
+        if strict_daily:
+            eff_daily_loss_pct = settings.risk.max_daily_loss_pct
+        else:
+            eff_daily_loss_pct = max(settings.risk.max_daily_loss_pct, 8.0) if (self.daily_starting_equity and self.daily_starting_equity < 250.0) else settings.risk.max_daily_loss_pct
+        if realized_daily_loss_pct >= eff_daily_loss_pct:
+            return reject("REJECT_MAX_DAILY_LOSS", f"Daily loss limit reached ({realized_daily_loss_pct:.2f}% >= {eff_daily_loss_pct}%)")
+
+        # 8. Max Total Drawdown Limit (checked before floating-only daily loss so peak drawdown reports REJECT_MAX_DRAWDOWN)
+        drawdown_pct = 0.0
+        if self.peak_equity and self.peak_equity > 0:
+            drawdown_pct = (self.peak_equity - account_equity) / self.peak_equity * 100.0
+        if drawdown_pct >= settings.risk.max_drawdown_pct:
+            return reject("REJECT_MAX_DRAWDOWN", f"Account drawdown limit exceeded ({drawdown_pct:.2f}% >= {settings.risk.max_drawdown_pct}%)")
+
+        if strict_daily and floating_daily_loss_pct >= eff_daily_loss_pct:
+            return reject("REJECT_MAX_DAILY_LOSS", f"Daily floating loss limit reached ({floating_daily_loss_pct:.2f}% >= {eff_daily_loss_pct}%)")
         # Daily profit target lockout: scale dynamically by percentage for accounts < $400
         # (avoiding an inappropriate $20 implied target on a $10 micro account)
         daily_target_pct = getattr(settings.risk, "daily_profit_target_pct", 10.0)
@@ -199,23 +246,97 @@ class LegacyRiskEngine:
         if target_usd is not None and self.daily_pnl >= target_usd:
             return reject("REJECT_DAILY_PROFIT_GOAL_REACHED", f"Daily profit target reached (${self.daily_pnl:.2f} >= ${target_usd:.2f})")
 
-        # 8. Max Total Drawdown Limit
-        drawdown_pct = 0.0
-        if self.peak_equity and self.peak_equity > 0:
-            drawdown_pct = (self.peak_equity - account_equity) / self.peak_equity * 100.0
-        if drawdown_pct >= settings.risk.max_drawdown_pct:
-            return reject("REJECT_MAX_DRAWDOWN", f"Account drawdown limit exceeded ({drawdown_pct:.2f}% >= {settings.risk.max_drawdown_pct}%)")
+        # 7b. Daily & Per-Session Trade Count Caps (anti-overtrading)
+        max_daily_trades = int(getattr(settings.risk, "max_daily_trades", 10) or 0)
+        cur_daily_trades = int(getattr(self, "daily_total_trades", 0) or 0)
+        if max_daily_trades > 0 and cur_daily_trades >= max_daily_trades:
+            return reject(
+                "REJECT_MAX_DAILY_TRADES",
+                f"Maximum daily trades reached ({cur_daily_trades} >= {max_daily_trades})"
+            )
+        max_sess_trades = int(getattr(settings.risk, "max_session_trades", 5) or 0)
+        sess_counts = getattr(self, "session_trade_counts", None)
+        if max_sess_trades > 0 and isinstance(sess_counts, dict) and market_state and market_state.session:
+            sess_key = market_state.session.value.upper()
+            sess_cnt = int(sess_counts.get(sess_key, 0))
+            if sess_cnt >= max_sess_trades:
+                return reject(
+                    "REJECT_MAX_SESSION_TRADES",
+                    f"Maximum trades for {sess_key} session reached ({sess_cnt} >= {max_sess_trades})"
+                )
 
-        # 9. Consecutive Losses Cooldown
+        # 7c. Win-Round Pause (pause after every 2 winning trades until the next round)
+        if hasattr(self, "is_win_round_paused"):
+            win_paused, win_pause_reason = self.is_win_round_paused(
+                now,
+                session_name=market_state.session if market_state else None,
+            )
+            if win_paused:
+                return reject(
+                    "REJECT_WIN_ROUND_PAUSE",
+                    win_pause_reason or "Win-round pause active until the next trading round",
+                )
+        elif getattr(settings.risk, "enable_win_round_pause", True):
+            win_cd = _utc(getattr(self, "win_round_pause_until", None))
+            if win_cd and now < win_cd:
+                mins_left = max(1.0, (win_cd - now).total_seconds() / 60.0)
+                return reject(
+                    "REJECT_WIN_ROUND_PAUSE",
+                    f"Win-round pause active ({mins_left:.0f}m remaining until next round)",
+                )
+            elif win_cd and now >= win_cd:
+                self.win_round_pause_until = None
+                self.round_winning_trades = 0
+            paused_sess = getattr(self, "win_round_paused_session", None)
+            if paused_sess:
+                if market_state and market_state.session:
+                    cur_round_key = f"{now.date()}:{market_state.session.value.upper()}"
+                else:
+                    from state.structure import MarketStructureAnalyzer
+                    cur_round_key = f"{now.date()}:{MarketStructureAnalyzer.determine_session(now).value.upper()}"
+                if cur_round_key == paused_sess:
+                    return reject(
+                        "REJECT_WIN_ROUND_PAUSE",
+                        f"Win-round pause active in {cur_round_key.split(':', 1)[-1]} round. Paused until next trading round.",
+                    )
+                self.win_round_paused_session = None
+                self.round_winning_trades = 0
+
+        # 9. Consecutive Losses Cooldown (Global & Per-Direction)
         cd_until = _utc(self.cooldown_until)
         if cd_until and now < cd_until:
             mins_left = (cd_until - now).total_seconds() / 60.0
             return reject("REJECT_CONSECUTIVE_LOSSES", f"Consecutive loss cooldown active ({mins_left:.0f}m remaining)")
         elif cd_until and now >= cd_until:
             self.cooldown_until = None
+            self.consecutive_losses = 0
 
         if self.consecutive_losses >= settings.risk.max_consecutive_losses:
             return reject("REJECT_CONSECUTIVE_LOSSES", f"Consecutive loss cooldown active ({self.consecutive_losses} >= {settings.risk.max_consecutive_losses})")
+
+        sig_side_key = signal.side.value.upper() if signal.side in (OrderSide.BUY, OrderSide.SELL) else None
+        dir_cd_map = getattr(self, "directional_cooldown_until", None)
+        dir_loss_map = getattr(self, "directional_consecutive_losses", None)
+        if sig_side_key and isinstance(dir_cd_map, dict):
+            dir_cd_utc = _utc(dir_cd_map.get(sig_side_key))
+            if dir_cd_utc and now < dir_cd_utc:
+                mins_left = (dir_cd_utc - now).total_seconds() / 60.0
+                return reject(
+                    "REJECT_DIRECTIONAL_LOSS_STREAK",
+                    f"{sig_side_key} direction locked after consecutive {sig_side_key} losses ({mins_left:.0f}m remaining)"
+                )
+            elif dir_cd_utc and now >= dir_cd_utc:
+                dir_cd_map[sig_side_key] = None
+                if isinstance(dir_loss_map, dict):
+                    dir_loss_map[sig_side_key] = 0
+        if sig_side_key and isinstance(dir_loss_map, dict):
+            max_dir_losses = int(getattr(settings.risk, "max_directional_consecutive_losses", 2) or 2)
+            cur_dir_losses = int(dir_loss_map.get(sig_side_key, 0))
+            if cur_dir_losses >= max_dir_losses:
+                return reject(
+                    "REJECT_DIRECTIONAL_LOSS_STREAK",
+                    f"{sig_side_key} direction locked after {cur_dir_losses} consecutive {sig_side_key} losses"
+                )
 
         # 10. Spread Limit
         if market_state.spread_points > settings.risk.max_spread_points:
@@ -321,3 +442,10 @@ class LegacyRiskEngine:
 
 
 
+
+
+# Keep direct legacy imports on the exact same risk evaluator and state accounting
+# as the CURRENT runtime and backtest profiles.
+LegacyRiskEngine.evaluate = _SharedRiskEngine.evaluate
+LegacyRiskEngine.update_account_metrics = _SharedRiskEngine.update_account_metrics
+LegacyRiskEngine.reset_drawdown_baseline = _SharedRiskEngine.reset_drawdown_baseline

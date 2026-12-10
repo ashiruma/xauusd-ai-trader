@@ -121,4 +121,43 @@ test('static security invariants across Next.js routes, pages, proxy, and docs',
   assert.match(chatRoute, /x-goog-api-key/);
   assert.doesNotMatch(chatRoute, /generateContent\?key=/);
   assert.match(chatRoute, /consumeDailyBudget/);
+
+  assert.equal(fs.existsSync(path.join(ROOT, 'public', 'launch_vps_bridge.ps1')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'public', 'setup_caddy_gateway.ps1')), false);
+
+  const sql003 = fs.readFileSync(path.join(ROOT, 'sql', '003_make_all_existing_admins.sql'), 'utf8');
+  assert.match(sql003, /raise exception/i);
+
+  for (const telemetryRoute of [
+    path.join(ROOT, 'app', 'api', 'positions', 'route.ts'),
+    path.join(ROOT, 'app', 'api', 'live', 'status', 'route.ts'),
+    path.join(ROOT, 'app', 'api', 'trades', 'history', 'route.ts'),
+    path.join(ROOT, 'app', 'api', 'reports', 'client-daily', 'route.ts'),
+  ]) {
+    const src = fs.readFileSync(telemetryRoute, 'utf8');
+    assert.match(src, /canViewMasterBrokerAccount/);
+  }
+
+  const linkRoute = fs.readFileSync(path.join(ROOT, 'app', 'api', 'accounts', 'link', 'route.ts'), 'utf8');
+  assert.doesNotMatch(linkRoute, /status:\s*['"]approved['"]/);
+  assert.doesNotMatch(linkRoute, /is_funded/);
+  assert.doesNotMatch(linkRoute, /\/api\/admin\/fleet\/enroll/);
+
+  const timeoutRoute = fs.readFileSync(path.join(ROOT, 'app', 'api', 'school', 'quiz', 'timeout', 'route.ts'), 'utf8');
+  assert.match(timeoutRoute, /status:\s*401/);
+  assert.match(timeoutRoute, /school-cookie/);
+
+  const ttsRoute = fs.readFileSync(path.join(ROOT, 'app', 'api', 'voice', 'tts', 'route.ts'), 'utf8');
+  assert.match(ttsRoute, /verifyMemberOrAdminAuth/);
+  assert.match(ttsRoute, /status:\s*401/);
+
+  const submitRoute = fs.readFileSync(path.join(ROOT, 'app', 'api', 'school', 'quiz', 'submit', 'route.ts'), 'utf8');
+  assert.match(submitRoute, /school-cookie/);
+
+  const progressRoute = fs.readFileSync(path.join(ROOT, 'app', 'api', 'school', 'progress', 'route.ts'), 'utf8');
+  assert.match(progressRoute, /school-cookie/);
+
+  const lessonPage = fs.readFileSync(path.join(ROOT, 'app', 'academy', '[lessonSlug]', 'page.tsx'), 'utf8');
+  assert.match(lessonPage, /evaluateLessonAccess/);
+  assert.match(lessonPage, /toPublicQuizQuestions/);
 });

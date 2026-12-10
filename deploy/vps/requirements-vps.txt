@@ -7,3 +7,6 @@ websockets>=12.0
 numpy>=1.26.0
 MetaTrader5>=5.0.45
 requests>=2.31.0
+
+databento>=0.89,<0.90; python_version < '3.11'
+databento>=0.90,<1.0; python_version >= '3.11'

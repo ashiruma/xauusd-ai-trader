@@ -71,7 +71,7 @@ def test_lot_step_downward_rounding():
     assert risk_usd <= 1358.0
 
 
-def test_micro_account_min_lot_override():
+def test_micro_account_min_lot_never_overrides_nominal_risk():
     # Micro account with $50.00 equity, 1% nominal risk ($0.50)
     # Without override -> 0.0 lots
     lots_no_override, _, _ = PositionSizer.calculate_lot_size(
@@ -83,7 +83,7 @@ def test_micro_account_min_lot_override():
     )
     assert lots_no_override == 0.0
 
-    # With override enabled -> allowed 0.01 min lot
+    # The deprecated flag cannot permit the $5 minimum-lot risk to exceed the $0.50 budget.
     lots_override, risk_usd, _ = PositionSizer.calculate_lot_size(
         account_equity=50.0,
         entry_price=4160.0,
@@ -91,7 +91,7 @@ def test_micro_account_min_lot_override():
         risk_pct=1.0,
         allow_min_lot_override=True
     )
-    assert lots_override == 0.01
+    assert lots_override == 0.0
     assert risk_usd == 5.0
 
 

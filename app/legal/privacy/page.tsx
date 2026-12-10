@@ -1,13 +1,17 @@
 import React from 'react';
 import Link from 'next/link';
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | Velarion',
   description: 'Velarion privacy policy explaining zero credential retention, minimal data telemetry, and user privacy protections.',
 };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const partnerState = await getPartnerRotationState();
   return (
     <div style={{ maxWidth: '880px', margin: '48px auto 80px', padding: '0 24px' }}>
       <nav aria-label="Breadcrumb" style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '20px' }}>
@@ -53,7 +57,7 @@ export default function PrivacyPage() {
             We collect only the minimum telemetry required to verify partner sponsorship and deliver quantitative software features:
           </p>
           <ul style={{ paddingLeft: '20px', marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <li><strong>MT5 Account Number:</strong> Used solely to verify partner code association (<code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>tohstb0d83</code>) with JustMarkets.</li>
+            <li><strong>MT5 Account Number:</strong> Used solely to verify partner code association (<code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{partnerState.activeCode}</code>) with JustMarkets.</li>
             <li><strong>Contact Email:</strong> Used for account notifications, system updates, and learner support.</li>
             <li><strong>Curriculum Progress:</strong> Stored locally in your browser and essential cookies to track lesson comprehension check milestones.</li>
             <li><strong>Trading Risk Settings:</strong> User-configured lot limits, daily loss cutoffs, and pause toggles stored to enforce client-side safety bounds.</li>

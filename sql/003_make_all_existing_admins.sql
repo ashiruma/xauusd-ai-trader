@@ -1,17 +1,23 @@
 -- ==============================================================================
--- SQL MIGRATION: Make all currently existing registered accounts approved admins
--- Run this in your Supabase Dashboard -> SQL Editor
+-- GUARDED OPERATOR TEMPLATE: Promote ONE explicit owner account to admin
+-- Do NOT grant admin privileges broadly across existing user accounts.
+-- Replace '<REPLACE_WITH_OWNER_EMAIL>' before executing manually in SQL Editor.
 -- ==============================================================================
 
--- 1. Ensure any accounts in auth.users are inserted into public.profiles
-insert into public.profiles (id, email, justmarkets_email, status, is_admin)
-select id, email, raw_user_meta_data ->> 'justmarkets_email', 'approved', true
-from auth.users
-on conflict (id) do update set
-  is_admin = true,
-  status = 'approved';
+do $$
+declare
+  target_email constant text := '<REPLACE_WITH_OWNER_EMAIL>';
+begin
+  if target_email = '<REPLACE_WITH_OWNER_EMAIL>' or length(trim(target_email)) = 0 then
+    raise exception 'Refusing to run template: set target_email to a single verified owner email.';
+  end if;
 
--- 2. Update all existing profile records to approved and is_admin = true
-update public.profiles
-set is_admin = true,
-    status = 'approved';
+  update public.profiles
+  set is_admin = true,
+      status = 'approved'
+  where lower(email) = lower(trim(target_email));
+
+  if not found then
+    raise exception 'No profile matched email %', target_email;
+  end if;
+end $$;

@@ -5,7 +5,9 @@ import { notFound } from 'next/navigation';
 import AdminAccessControls from '@/components/admin/AdminAccessControls';
 import WebsiteAnalyticsDashboard from '@/components/admin/WebsiteAnalyticsDashboard';
 import AdminBrokerReview from '@/components/AdminBrokerReview';
+import PartnerRotationManager from '@/components/admin/PartnerRotationManager';
 import { verifyAdminSession } from '@/lib/admin';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
 
 export const metadata: Metadata = {
   title: 'Secret Partner & Telemetry Portal | Velarion Admin',
@@ -28,6 +30,7 @@ export default async function SecretAdminPage({
   }
   const params = await searchParams;
   const activeTab = params.tab || 'analytics';
+  const partnerState = await getPartnerRotationState();
 
   return (
     <div style={{ maxWidth: '1280px', margin: '30px auto 80px', padding: '0 24px' }}>
@@ -68,7 +71,7 @@ export default async function SecretAdminPage({
             Executive Platform Administration &amp; Telemetry
           </h1>
           <div style={{ fontSize: '13px', color: 'var(--text-secondary, #A0AEC0)' }}>
-            Primary Partner Code: <strong className="mono-nums" style={{ color: 'var(--accent-gold)' }}>tohstb0d83</strong> &bull; Spillover: <strong className="mono-nums">p4cui0wkfz</strong>
+            Active Partner Code: <strong className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{partnerState.activeCode}</strong> ({partnerState.activeSlot.verifiedCount}/{partnerState.activeSlot.maxMembers}) &bull; Next in Queue: <strong className="mono-nums">{partnerState.nextSlot ? partnerState.nextSlot.code : 'None'}</strong>
           </div>
         </div>
 
@@ -166,6 +169,22 @@ export default async function SecretAdminPage({
         >
           Manual Broker Review Queue
         </Link>
+        <Link
+          href="/admin-secure-x9f8k2?tab=partners"
+          style={{
+            padding: '9px 18px',
+            borderRadius: '4px',
+            fontSize: '13px',
+            fontWeight: 700,
+            textDecoration: 'none',
+            border: activeTab === 'partners' ? '1px solid var(--border-gold, rgba(229, 192, 123, 0.5))' : '1px solid var(--border-default, rgba(255, 255, 255, 0.1))',
+            backgroundColor: activeTab === 'partners' ? 'rgba(229, 192, 123, 0.12)' : 'var(--bg-surface-1, #0B1914)',
+            color: activeTab === 'partners' ? 'var(--accent-gold, #E5C07B)' : 'var(--text-secondary, #A0AEC0)',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          Affiliate Code Rotation
+        </Link>
       </nav>
 
       {/* Tab Content Rendering */}
@@ -184,6 +203,12 @@ export default async function SecretAdminPage({
       {activeTab === 'reviews' && (
         <section style={{ background: 'var(--bg-surface-1, #0B1914)', border: '1px solid var(--border-default, rgba(255, 255, 255, 0.08))', borderRadius: 8, padding: 24 }}>
           <AdminBrokerReview />
+        </section>
+      )}
+
+      {activeTab === 'partners' && (
+        <section>
+          <PartnerRotationManager />
         </section>
       )}
     </div>

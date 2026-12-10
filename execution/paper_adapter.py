@@ -24,6 +24,13 @@ class PaperExecutionAdapter(BaseExecutionAdapter):
         self._next_ticket: int = 7000001
         self._latest_bid: float = 0.0
         self._latest_ask: float = 0.0
+        self._recent_closed_trades: List[TradeRecord] = []
+
+    def pop_closed_trades(self) -> List[TradeRecord]:
+        """Return and clear paper trades closed since the last poll."""
+        closed = list(self._recent_closed_trades)
+        self._recent_closed_trades.clear()
+        return closed
 
     def connect(self) -> bool:
         self._connected = True
@@ -187,6 +194,7 @@ class PaperExecutionAdapter(BaseExecutionAdapter):
             max_adverse_excursion=0.0
         )
         db.record_trade(trade)
+        self._recent_closed_trades.append(trade)
         return trade
 
     def modify_position(self, ticket: int, stop_loss: float, take_profit: float) -> bool:

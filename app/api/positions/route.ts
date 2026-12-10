@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
-import { verifyMemberOrAdminAuth } from '@/lib/admin';
+import { canViewMasterBrokerAccount, resolveBrokerTelemetryAccess } from '@/lib/server/tenant-guard';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: Request) {
-  if (!(await verifyMemberOrAdminAuth(req))) {
+  const access = await resolveBrokerTelemetryAccess(req);
+  if (!access.authenticated) {
     return NextResponse.json({ error: 'Unauthorized', positions: [], count: 0 }, { status: 401 });
   }
   const apiBase = getTradingApiBase(req);
@@ -21,26 +22,41 @@ export async function GET(req: Request) {
   }
 
   try {
-    const res = await fetch(`${apiBase}/api/positions`, {
-      cache: 'no-store',
-      headers: getTradingApiHeaders(),
-      signal: AbortSignal.timeout(4000),
-    });
+    const headers = getTradingApiHeaders();
+    const [posRes, statusRes] = await Promise.all([
+      fetch(`${apiBase}/api/positions`, {
+        cache: 'no-store',
+        headers,
+        signal: AbortSignal.timeout(4000),
+      }).catch(() => null),
+      fetch(`${apiBase}/api/status`, {
+        cache: 'no-store',
+        headers,
+        signal: AbortSignal.timeout(4000),
+      }).catch(() => null),
+    ]);
 
-    if (res.ok) {
-      const data = await res.json();
+    const statusData = statusRes && statusRes.ok ? await statusRes.json().catch(() => null) : null;
+    const connectedLogin = statusData?.account?.login ?? statusData?.active_account ?? null;
+
+    if (!canViewMasterBrokerAccount(access, connectedLogin)) {
+      return NextResponse.json({
+        count: 0,
+        positions: [],
+        is_connected: false,
+        status: 'NO_ISOLATED_WORKER',
+        message: 'No isolated MT5 worker is reporting this member account.',
+      });
+    }
+
+    if (posRes && posRes.ok) {
+      const data = await posRes.json();
       return NextResponse.json(data);
     }
 
-    const statusRes = await fetch(`${apiBase}/api/status`, {
-      cache: 'no-store',
-      headers: getTradingApiHeaders(),
-      signal: AbortSignal.timeout(4000),
-    });
-    if (statusRes.ok) {
-      const sData = await statusRes.json();
-      const rawPositions = Array.isArray(sData?.open_positions) ? sData.open_positions : [];
-      const connected = Boolean(sData?.broker_connected);
+    if (statusData) {
+      const rawPositions = Array.isArray(statusData?.open_positions) ? statusData.open_positions : [];
+      const connected = Boolean(statusData?.broker_connected);
       return NextResponse.json({
         count: rawPositions.length,
         positions: rawPositions,

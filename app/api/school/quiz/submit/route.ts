@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateLessonAccess } from '@/lib/curriculum-firewall';
-import { COURSE_LESSON_COUNT } from '@/lib/courseProgress';
 import { getQuizForLesson } from '@/lib/quizData';
-import { hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
+import { hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
 import {
   MANDATORY_STUDY_MS,
   TOTAL_TIMEOUT_MS,
@@ -12,6 +12,14 @@ import {
   ATTEMPTS_COOKIE_PREFIX,
   reverseCompletedLessons,
 } from '@/lib/school-lockout';
+import {
+  readSignedCompletedLessons,
+  readSignedLessonAttempts,
+  readSignedLessonLockout,
+  writeSignedCompletedLessons,
+  writeSignedLessonAttempts,
+  writeSignedLessonLockout,
+} from '@/lib/server/school-cookie';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -40,42 +48,22 @@ export async function POST(request: Request) {
     }
 
     const cookieStore = await cookies();
-    const existingCookie = cookieStore.get('velarion_completed_lessons')?.value;
-    let completedLessons: number[] = [];
-
-    if (existingCookie) {
-      try {
-        const parsed = JSON.parse(existingCookie);
-        if (Array.isArray(parsed)) {
-          completedLessons = parsed.filter(
-            (n): n is number => typeof n === 'number' && n >= 1 && n <= COURSE_LESSON_COUNT
-          );
-        }
-      } catch {
-        // ignore
-      }
-    }
 
     // 1. Authoritative Server Content Firewall Check
     let isAdmin = false;
     let isFunded = false;
     let mt5AccountId: string | null = null;
-    let hasSupabaseUser = false;
+    let supabaseUserId: string | null = null;
 
     try {
       const supabase = await createClient();
       const { data } = await supabase.auth.getUser();
       if (data?.user) {
-        hasSupabaseUser = true;
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('is_admin, mt5_account_id, is_funded')
-          .eq('id', data.user.id)
-          .maybeSingle();
-
-        isAdmin = Boolean(profile?.is_admin) || isStaffAdmin(data.user.email);
-        isFunded = Boolean(profile?.is_funded) || isAdmin;
-        mt5AccountId = profile?.mt5_account_id || null;
+        supabaseUserId = data.user.id;
+        const profile = await loadMemberProfile(supabase, data.user);
+        isAdmin = profile.isAdmin;
+        isFunded = profile.isFunded;
+        mt5AccountId = profile.mt5AccountId;
       }
     } catch {
       // Supabase fallback
@@ -84,14 +72,30 @@ export async function POST(request: Request) {
     const adminToken = cookieStore.get('velarion_admin_token')?.value;
     const isOwner = Boolean(hasAdminMasterCookie(adminToken) || isAdmin);
     const isLinked = Boolean(isOwner || mt5AccountId);
-    const isAuthenticated = Boolean(isOwner || hasSupabaseUser);
+    const effectiveFunded = Boolean(isOwner || isFunded);
+    const isAuthenticated = Boolean(isOwner || supabaseUserId);
+    const userKey = supabaseUserId || (isOwner ? 'admin' : null);
+
+    if (!isAuthenticated || !userKey) {
+      return NextResponse.json(
+        {
+          success: false,
+          passed: false,
+          error: 'UNAUTHORIZED',
+          message: 'Authentication required to submit lesson assessments.',
+        },
+        { status: 401 }
+      );
+    }
+
+    const completedLessons = readSignedCompletedLessons(cookieStore, userKey);
 
     const firewall = evaluateLessonAccess({
       lessonNum: cleanNum,
       completedLessons,
       isAuthenticated,
       isLinked,
-      isFunded,
+      isFunded: effectiveFunded,
       isAdmin: isOwner,
     });
 
@@ -109,21 +113,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Check existing lockout & timeout status
-    const lockoutCookie = cookieStore.get(`${LOCKOUT_COOKIE_PREFIX}${cleanNum}`)?.value;
-    let lockedUntil: number | null = null;
-    let timeoutAt: number | null = null;
-
-    if (lockoutCookie) {
-      try {
-        const parsed = JSON.parse(lockoutCookie);
-        lockedUntil = parsed.lockedUntil ?? null;
-        timeoutAt = parsed.timeoutAt ?? null;
-      } catch {
-        // ignore
-      }
-    }
-
+    // 2. Check existing signed lockout & timeout status
+    const { lockedUntil, timeoutAt } = readSignedLessonLockout(cookieStore, userKey, cleanNum);
     const now = Date.now();
 
     // If active 10-minute study lockout is still in effect
@@ -145,16 +136,7 @@ export async function POST(request: Request) {
     if (timeoutAt && now >= timeoutAt) {
       const { targetLesson, updatedCompleted } = reverseCompletedLessons(completedLessons, cleanNum);
 
-      cookieStore.set({
-        name: 'velarion_completed_lessons',
-        value: JSON.stringify(updatedCompleted),
-        httpOnly: false,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 60 * 60 * 24 * 365,
-        path: '/',
-      });
-
+      writeSignedCompletedLessons(cookieStore, userKey, updatedCompleted);
       cookieStore.delete(`${LOCKOUT_COOKIE_PREFIX}${cleanNum}`);
       cookieStore.delete(`${ATTEMPTS_COOKIE_PREFIX}${cleanNum}`);
 
@@ -179,24 +161,14 @@ export async function POST(request: Request) {
       }
     }
 
-    // Read previous failure count for this lesson
-    const attemptsCookie = cookieStore.get(`${ATTEMPTS_COOKIE_PREFIX}${cleanNum}`)?.value;
-    const previousFails = attemptsCookie ? parseInt(attemptsCookie, 10) || 0 : 0;
+    // Read previous signed failure count for this lesson
+    const previousFails = readSignedLessonAttempts(cookieStore, userKey, cleanNum);
 
     if (!allCorrect) {
       const newFails = previousFails + 1;
 
       if (newFails === 1) {
-        // 1 retry remaining
-        cookieStore.set({
-          name: `${ATTEMPTS_COOKIE_PREFIX}${cleanNum}`,
-          value: '1',
-          httpOnly: false,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          maxAge: 60 * 60 * 24, // 24 hours
-          path: '/',
-        });
+        writeSignedLessonAttempts(cookieStore, userKey, cleanNum, 1);
 
         return NextResponse.json({
           success: false,
@@ -210,25 +182,8 @@ export async function POST(request: Request) {
         const newLockedUntil = now + MANDATORY_STUDY_MS;
         const newTimeoutAt = now + TOTAL_TIMEOUT_MS;
 
-        cookieStore.set({
-          name: `${ATTEMPTS_COOKIE_PREFIX}${cleanNum}`,
-          value: String(newFails),
-          httpOnly: false,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          maxAge: 60 * 60 * 24,
-          path: '/',
-        });
-
-        cookieStore.set({
-          name: `${LOCKOUT_COOKIE_PREFIX}${cleanNum}`,
-          value: JSON.stringify({ lockedUntil: newLockedUntil, timeoutAt: newTimeoutAt }),
-          httpOnly: false,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          maxAge: 60 * 60 * 24,
-          path: '/',
-        });
+        writeSignedLessonAttempts(cookieStore, userKey, cleanNum, newFails);
+        writeSignedLessonLockout(cookieStore, userKey, cleanNum, newLockedUntil, newTimeoutAt);
 
         return NextResponse.json({
           success: false,
@@ -244,8 +199,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // 3. Quiz PASSED
-    // Clear lockouts & failures for this lesson
+    // 4. Quiz PASSED
     cookieStore.delete(`${LOCKOUT_COOKIE_PREFIX}${cleanNum}`);
     cookieStore.delete(`${ATTEMPTS_COOKIE_PREFIX}${cleanNum}`);
 
@@ -254,20 +208,13 @@ export async function POST(request: Request) {
       completedLessons.sort((a, b) => a - b);
     }
 
-    cookieStore.set({
-      name: 'velarion_completed_lessons',
-      value: JSON.stringify(completedLessons),
-      httpOnly: false,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 365,
-      path: '/',
-    });
+    writeSignedCompletedLessons(cookieStore, userKey, completedLessons);
 
     return NextResponse.json({
       success: true,
       passed: true,
       completedLessons,
+      explanations: questions.map((q) => q.explanation),
       message: `Lesson ${cleanNum} assessment verified successfully.`,
     });
   } catch (err: unknown) {

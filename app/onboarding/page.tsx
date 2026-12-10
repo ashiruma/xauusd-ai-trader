@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import SignOutButton from '@/components/SignOutButton';
 import OnboardingAccountForm from '@/components/onboarding/OnboardingAccountForm';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
 import { isStaffAdmin } from '@/lib/admin';
 import styles from './onboarding.module.css';
 
@@ -17,6 +18,8 @@ const journey = [
 ];
 
 export default async function Onboarding() {
+  const partnerState = await getPartnerRotationState();
+  const activePartnerLink = partnerState.activeLink || DEFAULT_PARTNER_CONFIG.primaryLink;
   let authenticated = false;
   let isVerified = false;
   let isAdmin = false;
@@ -84,7 +87,7 @@ export default async function Onboarding() {
               <span className={styles.miniLabel}>BROKER CONNECTION</span>
               <strong>JustMarkets partner route</strong>
               <p>Use the official partner link for broker registration. Velarion access and broker activity remain separate.</p>
-              <a href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">Open broker link <span aria-hidden="true">&rarr;</span></a>
+              <a href={activePartnerLink} target="_blank" rel="noopener noreferrer sponsored">Open broker link <span aria-hidden="true">&rarr;</span></a>
             </div>
             <div className={styles.accountActions}>
               {isAdmin && <Link href="/control" className={styles.secondaryAction}>Admin dashboard <span aria-hidden="true">→</span></Link>}
@@ -119,7 +122,7 @@ export default async function Onboarding() {
             <span className={styles.miniLabel}>OPTIONAL BROKER STEP</span>
             <strong>Need an MT5 demo account?</strong>
             <p>Register through the official partner route, keep your account ID, and never share your broker password.</p>
-            <a href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">Open JustMarkets <span aria-hidden="true">↗</span></a>
+            <a href={activePartnerLink} target="_blank" rel="noopener noreferrer sponsored">Open JustMarkets <span aria-hidden="true">↗</span></a>
           </div>
           <div className={styles.cardFooter}><Link href="/school-preview">Preview the learning path <span aria-hidden="true">→</span></Link><span>Free to explore</span></div>
         </section>

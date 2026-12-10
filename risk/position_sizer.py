@@ -1,14 +1,7 @@
-"""
-Deterministic Position Sizing Engine for XAUUSD.
-Calculates accurate institutional lot sizing based on account equity,
-risk percentage, stop loss distance, and broker contract specifications.
-Incorporate worst-case loss at actual stop, including spread, commission, and slippage.
-Never permits minimum-volume overrides that exceed the per-position risk ceiling.
-"""
+"""Strict XAUUSD position sizing using broker volume and contract specifications."""
 
 import math
-from typing import Tuple, Optional, Any, Dict
-from config.settings import settings
+from typing import Tuple, Optional, Any
 
 
 class PositionSizer:
@@ -28,99 +21,67 @@ class PositionSizer:
         spread_points: float = 0.0,
         commission_per_lot: float = 0.0,
         slippage_points: float = 0.0,
-        allow_min_lot_override: bool = False
+        account_currency_to_usd: float = 1.0,
+        allow_min_lot_override: bool = False,
     ) -> Tuple[float, float, float]:
+        """Return (lots, estimated worst-case USD loss, stop distance points).
+
+        The deprecated minimum-lot override argument is accepted for compatibility
+        but never permits risk above the nominal budget.
         """
-        Calculates position size in lots for XAUUSD with optional worst-case friction costs.
-        Returns:
-            (lot_size, worst_case_loss_usd, stop_distance_points)
-        """
-        if account_equity <= 0:
-            return 0.0, 0.0, 0.0
-
-        stop_distance_dollars = abs(entry_price - stop_loss)
-        if stop_distance_dollars <= 0.0001:
-            return 0.0, 0.0, 0.0
-
-        effective_point_size = point_size if point_size > 0 else settings.contract.point_size
-        stop_distance_points = round(stop_distance_dollars / effective_point_size, 1)
-
-        # Risk budget calculations
-        ceiling_pct = risk_ceiling_pct if risk_ceiling_pct is not None else max(risk_pct * 1.5, 10.0)
-        effective_risk_pct = min(risk_pct, ceiling_pct)
-        risk_budget_usd = account_equity * (effective_risk_pct / 100.0)
-        hard_risk_cap_usd = account_equity * (ceiling_pct / 100.0)
-
-        # Apply absolute dollar cap (e.g. profit cushion allocation cap) if specified
-        if max_risk_usd is not None and max_risk_usd > 0:
-            risk_budget_usd = min(risk_budget_usd, max_risk_usd)
-            hard_risk_cap_usd = min(hard_risk_cap_usd, max_risk_usd)
-
-        # Loss per 1.00 lot includes price stop loss, plus any spread, commission, and slippage buffer
-        price_loss_per_lot = stop_distance_dollars * contract_size
-        spread_cost_per_lot = (spread_points * effective_point_size) * contract_size
-        slippage_cost_per_lot = (slippage_points * effective_point_size) * contract_size
-        commission_cost_per_lot = commission_per_lot
-
-        total_loss_per_lot = (
-            price_loss_per_lot
-            + spread_cost_per_lot
-            + slippage_cost_per_lot
-            + commission_cost_per_lot
+        values = (
+            account_equity, entry_price, stop_loss, risk_pct, contract_size, point_size,
+            min_lot, max_lot, lot_step, spread_points, commission_per_lot, slippage_points,
+            account_currency_to_usd,
         )
+        if not all(math.isfinite(float(value)) for value in values):
+            return 0.0, 0.0, 0.0
+        if account_equity <= 0 or entry_price <= 0 or stop_loss <= 0 or risk_pct <= 0:
+            return 0.0, 0.0, 0.0
+        if contract_size <= 0 or point_size <= 0 or min_lot <= 0 or max_lot < min_lot or lot_step <= 0:
+            return 0.0, 0.0, 0.0
+        if spread_points < 0 or commission_per_lot < 0 or slippage_points < 0 or account_currency_to_usd <= 0:
+            return 0.0, 0.0, 0.0
 
-        if total_loss_per_lot <= 0:
-            return 0.0, 0.0, stop_distance_points
+        stop_distance = abs(entry_price - stop_loss)
+        if stop_distance <= 0:
+            return 0.0, 0.0, 0.0
+        stop_points = round(stop_distance / point_size, 1)
 
-        raw_lot_size = risk_budget_usd / total_loss_per_lot
-
-        # Institutional safety: Round DOWN to nearest lot_step to never exceed the risk budget
-        step_factor = 1.0 / lot_step if lot_step > 0 else 100.0
-        rounded_lot = math.floor(raw_lot_size * step_factor) / step_factor
-        rounded_lot = round(rounded_lot, 4)
-
-        # Check against broker minimum volume
-        if rounded_lot < min_lot:
-            min_lot_loss = round(min_lot * total_loss_per_lot, 2)
-            # Micro & Cent tier support: allow accounts down to $8.00 to execute 0.01 lot
-            if allow_min_lot_override and account_equity >= 8.0:
-                if risk_ceiling_pct is not None:
-                    max_tolerated_risk = hard_risk_cap_usd
-                else:
-                    if account_equity < 20.0:
-                        max_tolerated_risk = max(hard_risk_cap_usd, min(account_equity * 0.25, 2.50))
-                    else:
-                        max_tolerated_risk = max(hard_risk_cap_usd, 5.00)
-
-                if min_lot_loss > max_tolerated_risk or stop_distance_points > 600.0:
-                    return 0.0, min_lot_loss, stop_distance_points
-                rounded_lot = min_lot
-            else:
-                # When override is not enabled, reject if min_lot exceeds allowed risk budget tolerance
-                if min_lot_loss > (risk_budget_usd * 1.25):
-                    return 0.0, min_lot_loss, stop_distance_points
-                rounded_lot = min_lot
-
-        # Clamp between min_lot and max_lot
-        clamped_lot = min(max_lot, max(min_lot, rounded_lot))
-        actual_worst_case_usd = round(clamped_lot * total_loss_per_lot, 2)
-
-        # Final verification: actual loss must never exceed the tolerated risk cap
+        permitted_pct = float(risk_pct)
         if risk_ceiling_pct is not None:
-            max_allowed_loss = hard_risk_cap_usd
-        else:
-            if allow_min_lot_override and account_equity >= 8.0:
-                if account_equity < 20.0:
-                    max_allowed_loss = max(hard_risk_cap_usd, min(account_equity * 0.25, 2.50))
-                else:
-                    max_allowed_loss = max(hard_risk_cap_usd, 5.00)
-            else:
-                max_allowed_loss = hard_risk_cap_usd * 1.05
+            if not math.isfinite(float(risk_ceiling_pct)) or risk_ceiling_pct <= 0:
+                return 0.0, 0.0, stop_points
+            permitted_pct = min(permitted_pct, float(risk_ceiling_pct))
+        budget = account_equity * permitted_pct / 100.0
+        if max_risk_usd is not None:
+            if not math.isfinite(float(max_risk_usd)) or max_risk_usd <= 0:
+                return 0.0, 0.0, stop_points
+            budget = min(budget, float(max_risk_usd))
 
-        if actual_worst_case_usd > (max_allowed_loss * 1.02):
-            return 0.0, actual_worst_case_usd, stop_distance_points
+        # For XAUUSD, price distance × actual broker contract size is USD PnL.
+        # Account equity is normalized to USD before sizing, so USC accounts must
+        # not apply the balance conversion factor a second time here.
+        price_loss_per_lot = stop_distance * contract_size * account_currency_to_usd
+        spread_cost_per_lot = spread_points * point_size * contract_size * account_currency_to_usd
+        slippage_cost_per_lot = slippage_points * point_size * contract_size * account_currency_to_usd
+        total_loss_per_lot = price_loss_per_lot + spread_cost_per_lot + slippage_cost_per_lot + commission_per_lot
+        if not math.isfinite(total_loss_per_lot) or total_loss_per_lot <= 0:
+            return 0.0, 0.0, stop_points
 
-        return round(clamped_lot, 2), actual_worst_case_usd, stop_distance_points
+        raw_lots = budget / total_loss_per_lot
+        lots = math.floor((raw_lots + 1e-12) / lot_step) * lot_step
+        lots = round(lots, 8)
+        if lots < min_lot:
+            minimum_loss = min_lot * total_loss_per_lot
+            if minimum_loss > budget + 1e-9:
+                return 0.0, round(minimum_loss, 2), stop_points
+            lots = min_lot
+        lots = min(max_lot, lots)
+        actual_loss = lots * total_loss_per_lot
+        if actual_loss > budget + 1e-8:
+            return 0.0, round(actual_loss, 2), stop_points
+        return round(lots, 4), round(actual_loss, 2), stop_points
 
     @classmethod
     def calculate_worst_case_lot_size(
@@ -131,24 +92,27 @@ class PositionSizer:
         symbol_specs: Any,
         risk_pct: float = 2.0,
         risk_ceiling_pct: float = 5.0,
-        allow_min_lot_override: bool = False
+        allow_min_lot_override: bool = False,
     ) -> Tuple[float, float, float]:
-        """
-        Calculates position size using real broker symbol specs including spread, commission, and slippage.
-        """
+        if symbol_specs is None:
+            return 0.0, 0.0, 0.0
+        currency = str(getattr(symbol_specs, "currency", "USD")).upper()
+        if currency not in {"USD", "USC", "CENT"} or getattr(symbol_specs, "quote_timestamp", None) is None:
+            return 0.0, 0.0, 0.0
         return cls.calculate_lot_size(
             account_equity=account_equity,
             entry_price=entry_price,
             stop_loss=stop_loss,
             risk_pct=risk_pct,
             risk_ceiling_pct=risk_ceiling_pct,
-            contract_size=getattr(symbol_specs, "contract_size", 100.0),
-            point_size=getattr(symbol_specs, "point_size", 0.01),
-            min_lot=getattr(symbol_specs, "min_volume", 0.01),
-            max_lot=getattr(symbol_specs, "max_volume", 100.0),
-            lot_step=getattr(symbol_specs, "volume_step", 0.01),
-            spread_points=getattr(symbol_specs, "estimated_spread_points", 25.0),
-            commission_per_lot=getattr(symbol_specs, "commission_per_lot_usd", 6.0),
-            slippage_points=getattr(symbol_specs, "slippage_allowance_points", 2.0),
-            allow_min_lot_override=allow_min_lot_override
+            contract_size=getattr(symbol_specs, "contract_size", 0.0),
+            point_size=getattr(symbol_specs, "point_size", 0.0),
+            min_lot=getattr(symbol_specs, "min_volume", 0.0),
+            max_lot=getattr(symbol_specs, "max_volume", 0.0),
+            lot_step=getattr(symbol_specs, "volume_step", 0.0),
+            spread_points=getattr(symbol_specs, "estimated_spread_points", 0.0),
+            commission_per_lot=getattr(symbol_specs, "commission_per_lot_usd", 0.0),
+            slippage_points=getattr(symbol_specs, "slippage_allowance_points", 0.0),
+            account_currency_to_usd=1.0,
+            allow_min_lot_override=allow_min_lot_override,
         )

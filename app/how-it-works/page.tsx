@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
 import { LEARNER_JOURNEY_STEPS, CLEAR_EXPECTATIONS_ROWS } from '@/lib/site-data';
 import PageHero from '@/components/shared/PageHero';
 import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
@@ -17,7 +18,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HowItWorksPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function HowItWorksPage() {
+  const partnerState = await getPartnerRotationState();
+  const activePartnerCode = partnerState.activeCode || DEFAULT_PARTNER_CONFIG.primaryCode;
   return (
     <div style={{ backgroundColor: 'var(--rd-bg, #FDFBF6)', color: 'var(--rd-text, #141A16)' }}>
       {/* Hero */}
@@ -332,7 +337,7 @@ export default function HowItWorksPage() {
                 >
                   <span>Partner Code:</span>
                   <strong style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: 700 }}>
-                    {DEFAULT_PARTNER_CONFIG.primaryCode}
+                    {activePartnerCode}
                   </strong>
                 </span>
 

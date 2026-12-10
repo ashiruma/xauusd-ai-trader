@@ -3,12 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  COURSE_PROGRESS_STORAGE_KEY,
-  COURSE_PROGRESS_CHANGED_EVENT,
   COURSE_LESSON_COUNT,
-  parseCourseProgress,
   nextCourseLesson,
 } from '@/lib/courseProgress';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface CourseProgressGateProps {
   lessonNum: number;
@@ -29,29 +27,29 @@ export default function CourseProgressGate({
   initialCompletedLessons = [],
   children,
 }: CourseProgressGateProps) {
+  const partner = useActivePartner();
   const [completed, setCompleted] = useState<number[]>(initialCompletedLessons);
   const [mounted, setMounted] = useState<boolean>(false);
 
   useEffect(() => {
     setMounted(true);
-    const syncProgress = () => {
-      try {
-        const local = parseCourseProgress(localStorage.getItem(COURSE_PROGRESS_STORAGE_KEY));
-        if (local.length > 0) {
-          setCompleted(local);
-        }
-      } catch {
-        // storage fallback
-      }
+    let active = true;
+    const syncFromServer = () => {
+      fetch('/api/school/progress', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (active && data && Array.isArray(data.completedLessons)) {
+            setCompleted(data.completedLessons);
+          }
+        })
+        .catch(() => {});
     };
 
-    syncProgress();
-    window.addEventListener(COURSE_PROGRESS_CHANGED_EVENT, syncProgress);
-    window.addEventListener('storage', syncProgress);
-
+    syncFromServer();
+    window.addEventListener('velarion:course-progress-changed', syncFromServer);
     return () => {
-      window.removeEventListener(COURSE_PROGRESS_CHANGED_EVENT, syncProgress);
-      window.removeEventListener('storage', syncProgress);
+      active = false;
+      window.removeEventListener('velarion:course-progress-changed', syncFromServer);
     };
   }, []);
 
@@ -314,7 +312,7 @@ export default function CourseProgressGate({
               margin: '0 auto 24px',
             }}
           >
-            Link your JustMarkets MT5 account under official partner code <code style={{ color: 'var(--rd-gold-text)', fontWeight: 700 }}>tohstb0d83</code> to sync your progress and unlock Lessons 3, 4, and 5 of the Foundation Stage. Non-custodial — zero passwords requested.
+            Link your JustMarkets MT5 account under official partner code <code style={{ color: 'var(--rd-gold-text)', fontWeight: 700 }}>{partner.code}</code> to sync your progress and unlock Lessons 3, 4, and 5 of the Foundation Stage. Non-custodial — zero passwords requested.
           </p>
 
           <div
@@ -333,7 +331,7 @@ export default function CourseProgressGate({
               Link MT5 Account ID &rarr;
             </Link>
             <a
-              href="https://one.justmarkets.link/a/tohstb0d83"
+              href={partner.link}
               target="_blank"
               rel="noopener noreferrer sponsored"
               className="rd-btn-outline-light"
@@ -449,7 +447,7 @@ export default function CourseProgressGate({
             }}
           >
             <a
-              href="https://one.justmarkets.link/a/tohstb0d83"
+              href={partner.link}
               target="_blank"
               rel="noopener noreferrer sponsored"
               className="rd-btn-gold"

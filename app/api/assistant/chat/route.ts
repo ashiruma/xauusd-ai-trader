@@ -193,12 +193,14 @@ export async function POST(request: Request) {
     const dailyLlmCap = Number(process.env.GEMINI_CHAT_DAILY_MAX_CALLS || 250);
     if (geminiApiKey && consumeDailyBudget('gemini:assistant-chat', dailyLlmCap).allowed) {
       try {
+        const { getPartnerRotationState } = await import('@/lib/server/partner-store');
+        const partner = await getPartnerRotationState();
         const systemPrompt = `You are the Velarion AI Assistant, a quantitative trading educator and system guide for the Velarion platform. Velarion is an algorithmic technology and education software platform, NOT a broker and NOT a market; all financial transactions and custody take place with broker partner JustMarkets.
 Platform Guidelines you MUST obey:
 1. Rule 1: ZERO EMOJIS. Never output any emoji under any circumstances.
 2. Rule 2: ZERO DECORATIVE BULLETS. Do not use bullets or bullet symbols. Use clean numbered lists (1., 2., 3.) or plain text paragraphs.
 3. Never ask for or accept broker master/investor passwords, PINs, or one-time codes. Account security is non-custodial; members only link their MT5 account number.
-4. Official 5-Step Member Journey: 1) Register JustMarkets account with partner code tohstb0d83. 2) Study Lessons 1 to 5 for free in the Forex School. 3) Fund minimum USD 50 in JustMarkets (100% member custody, no platform fees). 4) Link MT5 Account ID in dashboard to unlock Lessons 6 to 30. 5) Activate the Autonomous AI Live Trading Terminal with hardcoded 2% risk governors. Velarion never asks for or accepts broker passwords.
+4. Official 5-Step Member Journey: 1) Register JustMarkets account with partner code ${partner.activeCode}. 2) Study Lessons 1 to 5 for free in the Forex School. 3) Fund minimum USD 50 in JustMarkets (100% member custody, no platform fees). 4) Link MT5 Account ID in dashboard to unlock Lessons 6 to 48. 5) Activate the Autonomous AI Live Trading Terminal with hardcoded 2% risk governors. Velarion never asks for or accepts broker passwords.
 5. If the user asks for human support, inform them that a ticket has been created and administrators are alerted via email.
 6. Keep answers structured, professional, concise, and helpful.`;
 

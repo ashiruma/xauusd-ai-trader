@@ -26,11 +26,15 @@ export default function LessonBottomNav({
   const [completed, setCompleted] = useState<number[]>(initialCompleted);
 
   useEffect(() => {
-    const syncProgress = () => {
+    const syncProgress = (evt?: Event) => {
       try {
+        const detail = evt instanceof CustomEvent && Array.isArray(evt.detail) ? evt.detail : null;
         const local = parseCourseProgress(localStorage.getItem(COURSE_PROGRESS_STORAGE_KEY));
-        if (local.length > 0) {
-          setCompleted(local);
+        const merged = Array.from(
+          new Set([...initialCompleted, ...local, ...(detail || [])]),
+        ).sort((a, b) => a - b);
+        if (merged.length > 0) {
+          setCompleted(merged);
         }
       } catch {
         // ignore
@@ -45,7 +49,7 @@ export default function LessonBottomNav({
       window.removeEventListener(COURSE_PROGRESS_CHANGED_EVENT, syncProgress);
       window.removeEventListener('storage', syncProgress);
     };
-  }, []);
+  }, [initialCompleted]);
 
   const isCurrentPassed = isAdmin || completed.includes(currentLessonNum);
 

@@ -108,14 +108,18 @@ class TradeReviewer:
         else:
             reasons.append(f"Risk/reward ratio {setup.risk_reward:.2f} satisfies criteria")
 
-        # Stop distance check
+        # Stop distance check (higher-timeframe macro breakout uses H1 ATR stops up to h1_macro_max_stop_distance_points)
         stop_dist = abs(setup.entry - setup.stop_loss)
+        if setup.strategy_id == "XAU_H1_MACRO_BREAKOUT":
+            max_stop_usd = getattr(settings.risk, "h1_macro_max_stop_distance_points", 6000.0) * settings.contract.point_size
+        else:
+            max_stop_usd = 10.00
         if stop_dist < 0.15:
             is_viable = False
             reasons.append(f"Stop loss distance ${stop_dist:.2f} is dangerously tight for XAUUSD volatility")
-        elif stop_dist > 10.00:
+        elif stop_dist > max_stop_usd:
             is_viable = False
-            reasons.append(f"Stop loss distance ${stop_dist:.2f} is excessively wide for intraday execution (max $10.00)")
+            reasons.append(f"Stop loss distance ${stop_dist:.2f} is excessively wide for execution (max ${max_stop_usd:.2f})")
         else:
             reasons.append(f"Stop loss distance ${stop_dist:.2f} within normal gold volatility band")
 

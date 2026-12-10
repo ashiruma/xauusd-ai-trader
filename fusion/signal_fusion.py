@@ -29,6 +29,7 @@ class SignalFusionEngine:
         
         # Strategy reliability weights (calibrated empirically from out-of-sample evidence)
         self.strategy_weights = {
+            "XAU_H1_MACRO_BREAKOUT": 1.80,
             "XAU_ORDERFLOW_ABSORPTION": 1.65,
             "XAU_SESSION_BREAKOUT": 1.60,
             "XAU_LIQUIDITY_SWEEP": 1.45,

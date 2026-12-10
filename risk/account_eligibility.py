@@ -5,6 +5,7 @@ Fails closed when broker specifications are stale, missing, or incompatible with
 """
 
 from datetime import datetime, timezone
+import math
 from typing import Dict, List, Optional, Any
 from pydantic import BaseModel, Field
 
@@ -22,6 +23,7 @@ class BrokerSymbolSpecs(BaseModel):
     freeze_level_points: float = 10.0
     leverage: float = 500.0            # Account / symbol effective leverage
     currency: str = "USD"              # Account base currency: "USD", "USC" (Cent), "EUR", etc.
+    account_currency_to_usd: Optional[float] = None
     is_cent_account: bool = False
     quote_timestamp: Optional[datetime] = None
     estimated_spread_points: float = 25.0  # 25 points = $0.25 on XAUUSD
@@ -176,12 +178,26 @@ class AccountEligibilityEvaluator:
                 margin_required_usd=0.0,
             )
 
+        # XAUUSD contract PnL is USD after applying actual broker contract size.
+        # Balances and free margin were already normalized from USC above.
+        currency_rate = 1.0
+        if not math.isfinite(currency_rate) or currency_rate <= 0:
+            reasons.append("Invalid account currency conversion; live trading is barred.")
+            return AccountEligibilityResult(
+                account_id=account_id, currency=currency, raw_equity=raw_equity,
+                converted_equity_usd=converted_equity_usd, raw_balance=raw_balance,
+                converted_balance_usd=converted_balance_usd, free_margin_usd=converted_free_margin_usd,
+                is_cent_account=is_cent, onboarding_deposit_passed=onboarding_passed,
+                live_trading_eligible=False, tier="INELIGIBLE", reasons=reasons,
+                max_allowed_risk_usd=0.0, estimated_min_lot_risk_usd=0.0, margin_required_usd=0.0,
+            )
+
         # 5. Margin Requirement for Minimum Volume
         effective_leverage = max(symbol_specs.leverage, 1.0)
         # Margin in USD = (min_volume * contract_size * price) / leverage
         min_lot = symbol_specs.min_volume
         margin_required_usd = round(
-            (min_lot * symbol_specs.contract_size * spot_price) / effective_leverage, 2
+            (min_lot * symbol_specs.contract_size * spot_price * currency_rate) / effective_leverage, 2
         )
 
         has_sufficient_margin = converted_free_margin_usd >= margin_required_usd
@@ -198,10 +214,10 @@ class AccountEligibilityEvaluator:
 
         # Estimate worst-case loss for min_lot with realistic stop, spread, commission & slippage
         # Price movement loss = assumed_stop_distance_dollars * contract_size * min_lot
-        price_loss = assumed_stop_distance_dollars * symbol_specs.contract_size * min_lot
-        spread_loss = (symbol_specs.estimated_spread_points * symbol_specs.point_size) * symbol_specs.contract_size * min_lot
+        price_loss = assumed_stop_distance_dollars * symbol_specs.contract_size * min_lot * currency_rate
+        spread_loss = (symbol_specs.estimated_spread_points * symbol_specs.point_size) * symbol_specs.contract_size * min_lot * currency_rate
         comm_loss = symbol_specs.commission_per_lot_usd * min_lot
-        slip_loss = (symbol_specs.slippage_allowance_points * symbol_specs.point_size) * symbol_specs.contract_size * min_lot
+        slip_loss = (symbol_specs.slippage_allowance_points * symbol_specs.point_size) * symbol_specs.contract_size * min_lot * currency_rate
         estimated_min_lot_risk_usd = round(price_loss + spread_loss + comm_loss + slip_loss, 2)
 
         risk_budget_compatible = estimated_min_lot_risk_usd <= max_allowed_risk_usd

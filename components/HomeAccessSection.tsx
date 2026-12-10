@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface HomeAccessSectionProps {
   initialSignedIn: boolean;
@@ -10,6 +10,7 @@ interface HomeAccessSectionProps {
 
 export default function HomeAccessSection({ initialSignedIn }: HomeAccessSectionProps) {
   const [isSignedIn, setIsSignedIn] = useState<boolean>(initialSignedIn);
+  const partner = useActivePartner();
 
   useEffect(() => {
     fetch('/api/auth/session')
@@ -69,14 +70,14 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
             <div className="feature-card-clean" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '24px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                  <span className="status-badge status-completed">30 LESSONS</span>
+                  <span className="status-badge status-completed">48 LESSONS</span>
                   <span className="mono-nums" style={{ fontSize: '11px', color: 'var(--accent-gold)' }}>CURRICULUM</span>
                 </div>
                 <h3 style={{ fontSize: '17px', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
                   Forex School &amp; Academy
                 </h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  Follow the structured 30-lesson Smart Money Concepts curriculum. Test your knowledge with server-verified quizzes.
+                  Follow the structured 48-lesson Smart Money Concepts and Order Flow curriculum. Test your knowledge with server-verified quizzes.
                 </p>
               </div>
               <div style={{ marginTop: '20px' }}>
@@ -148,12 +149,12 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
                 Register with JustMarkets
               </h3>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Create your MT5 account through our official link using partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>. Enjoy tight broker spreads and full custody of your funds.
+                Create your MT5 account through our official link using partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{partner.code}</code>. Enjoy tight broker spreads and full custody of your funds.
               </p>
             </div>
             <div style={{ marginTop: '24px' }}>
               <a
-                href={DEFAULT_PARTNER_CONFIG.primaryLink}
+                href={partner.link}
                 target="_blank"
                 rel="noopener noreferrer sponsored"
                 className="btn btn-primary"
@@ -175,7 +176,7 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
                 Master the Forex School
               </h3>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Dive into the 30-lesson SMC curriculum. Complete Lessons 1 to 5 for free to master market structure, liquidity sweeps, and disciplined risk-to-reward ratios.
+                Dive into the 48-lesson SMC and Order Flow curriculum. Complete Lessons 1 to 5 for free to master market structure, liquidity sweeps, and disciplined risk-to-reward ratios.
               </p>
             </div>
             <div style={{ marginTop: '24px' }}>
@@ -200,7 +201,7 @@ export default function HomeAccessSection({ initialSignedIn }: HomeAccessSection
                 Activate Live AI Terminal
               </h3>
               <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Fund a minimum of USD 50 directly in your own JustMarkets account to unlock live autonomous signal streams, Smart Money overlays, and advanced Lessons 6 to 30.
+                Fund a minimum of USD 50 directly in your own JustMarkets account to unlock live autonomous signal streams, Smart Money overlays, and advanced Lessons 6 to 48.
               </p>
             </div>
             <div style={{ marginTop: '24px' }}>

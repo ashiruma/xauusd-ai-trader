@@ -56,6 +56,20 @@ class RiskConfig(BaseModel):
     max_daily_profitable_trades: int = Field(default=5, description="Maximum profitable trades per account per day (5 wins limit)")
     enforce_positive_daily_closing_balance: bool = Field(default=True, description="Strict rule ensuring starting balance is lower than closing balance")
 
+    # Win-Round Pause Protocol (pause after every N winning trades until the next round)
+    enable_win_round_pause: bool = Field(default=True, description="Pause new entries after every wins_per_round winning trades until the next round")
+    wins_per_round: int = Field(default=2, ge=1, description="Number of winning trades per round before pausing until the next round")
+    win_round_pause_mode: str = Field(default="NEXT_SESSION", description="NEXT_SESSION (pause until next market session or UTC day) | COOLDOWN (fixed minutes)")
+    win_round_cooldown_minutes: int = Field(default=90, ge=1, description="Pause duration in minutes when win_round_pause_mode is COOLDOWN or session is unavailable")
+
+    # Trend-Maximizing Pyramiding (Lock-First Scaling on Winning Trades)
+    enable_trend_pyramiding: bool = Field(default=True, description="Maximize winning trends by opening additional trades in the same trend direction")
+    pyramid_require_profit_lock: bool = Field(default=True, description="Require existing open position(s) to have SL locked in profit before opening add-on trades")
+    pyramid_min_step_points: float = Field(default=100.0, gt=0.0, description="Minimum favorable extension in points ($1.00) beyond latest entry before adding another trend trade")
+    pyramid_max_add_ons: int = Field(default=2, ge=0, description="Maximum add-on pyramid entries per winning trend wave")
+    pyramid_lot_scale: float = Field(default=1.0, gt=0.0, le=1.5, description="Lot multiplier for pyramid add-on trades relative to risk-sized lot")
+    pyramid_min_cooldown_seconds: int = Field(default=60, ge=0, description="Minimum seconds between consecutive pyramid add-on orders")
+
     # Profit Cushion Compounding Protocol (Model 2)
     enable_profit_cushion_accelerator: bool = Field(default=True, description="Enable dynamic compounding accelerator on account milestone gains")
     cushion_trigger_growth_pct: float = Field(default=30.0, description="Growth percentage above baseline required to activate accelerator (+30%)")
@@ -65,12 +79,28 @@ class RiskConfig(BaseModel):
     max_cushion_risk_allocation_pct: float = Field(default=10.0, description="Max percentage of profit cushion allowed to be risked on any single trade (10.0%)")
     max_drawdown_pct: float = Field(default=8.0, description="Max total drawdown before trading halts (8.0%)")
     max_consecutive_losses: int = Field(default=2, description="Consecutive losses trigger cooldown (2 losses)")
+    consecutive_loss_cooldown_minutes: int = Field(default=240, ge=1, description="Minutes to lock out trading when consecutive losses reach max_consecutive_losses (240m = 4h)")
+    max_directional_consecutive_losses: int = Field(default=2, ge=1, description="Consecutive losses in a single direction (BUY or SELL) before locking out that direction")
+    directional_loss_cooldown_minutes: int = Field(default=60, ge=1, description="Minutes to block entries in a losing direction after max_directional_consecutive_losses")
+    post_loss_cooldown_seconds: int = Field(default=900, ge=0, description="Seconds to pause after any stop-out before allowing re-entry (900s = 15m)")
+    post_trade_breather_seconds: int = Field(default=180, ge=0, description="Seconds anti-whipsaw breather after any position close")
+    max_daily_trades: int = Field(default=10, ge=1, description="Maximum total executed trades per account per UTC day")
+    max_session_trades: int = Field(default=5, ge=1, description="Maximum executed trades per market session (London, Overlap, NY)")
+    max_total_open_risk_pct: float = Field(default=4.0, gt=0.0, description="Maximum aggregate open risk across all concurrent positions (% of equity)")
+    daily_entry_lockout_enabled: bool = Field(default=True, description="Block new entries when realized daily loss or daily equity drawdown reaches its limit")
+    max_daily_realized_loss_pct: Optional[float] = Field(default=None, gt=0.0, description="Realized daily loss lockout; None inherits max_daily_loss_pct")
+    max_daily_equity_drawdown_pct: Optional[float] = Field(default=None, gt=0.0, description="Intraday equity drawdown lockout; None inherits max_daily_loss_pct when strict cap is enabled")
+    daily_loss_existing_positions_action: str = Field(default="HOLD_WITH_BROKER_STOPS", description="Existing positions remain open with broker SL/TP; no automatic liquidation is implemented")
+    daily_loss_activate_emergency_stop: bool = Field(default=False, description="Optionally activate the engine-wide emergency stop after a daily loss lockout")
+    estimated_commission_per_lot_usd: float = Field(default=6.0, ge=0.0, description="Conservative round-turn commission estimate per lot in USD for sizing")
+    enforce_strict_daily_loss_cap: bool = Field(default=True, description="Enforce max_daily_loss_pct without loosening to 8%/20% on small accounts and include floating PnL")
     max_open_positions: int = Field(default=5, description="Max concurrent open positions (up to 5 concurrent trades)")
     max_spread_points: float = Field(default=45.0, description="Max spread in points (45 points = $0.45 on XAUUSD)")
     max_slippage_points: float = Field(default=20.0, description="Max acceptable slippage in points")
     min_risk_reward_ratio: float = Field(default=1.3, description="Minimum acceptable risk/reward ratio (1.3:1)")
     min_stop_distance_points: float = Field(default=15.0, description="Minimum stop loss distance ($0.15 on XAUUSD)")
     max_stop_distance_points: float = Field(default=3000.0, description="Maximum stop loss distance ($30.00 on XAUUSD)")
+    h1_macro_max_stop_distance_points: float = Field(default=6000.0, description="Maximum stop loss distance ($60.00) when running H1_MACRO_BREAKOUT")
     session_restrictions_enabled: bool = Field(default=True, description="Restrict trading to high-liquidity sessions")
     allow_asian_session: bool = Field(default=False, description="Whether to permit new trades during low-liquidity Asian session (22:00-07:00 UTC)")
     news_restrictions_enabled: bool = Field(default=True, description="Halt trading during high-impact news")
@@ -78,19 +108,36 @@ class RiskConfig(BaseModel):
     news_post_window_minutes: int = Field(default=15, description="Minutes after news before resuming")
     duplicate_signal_window_seconds: int = Field(default=120, description="Window to prevent duplicate entries")
     signal_expiry_seconds: int = Field(default=180, description="Signal validity lifespan")
-    allow_min_lot_override: bool = Field(default=True, description="Permit 0.01 lot only if worst-case loss does not exceed risk ceiling")
+    allow_min_lot_override: bool = Field(default=False, description="Deprecated compatibility setting; minimum lot is always rejected if it exceeds nominal risk budget")
     
-    # Active Profit Protection & Trailing Ratchet
-    enable_immediate_positive_lock: bool = Field(default=False, description="Do not choke winners at micro-pip moves; let trades develop")
-    positive_lock_trigger_points: float = Field(default=70.0, description="Points in profit above spread to trigger positive lock (70 points = $0.70)")
-    positive_lock_points: float = Field(default=25.0, description="Points above entry to lock in on positive move (25 points = $0.25)")
-    enable_break_even: bool = Field(default=True, description="Move SL to Break-Even after trade reaches verified profit threshold")
-    break_even_trigger_points: float = Field(default=140.0, description="Points in profit before moving SL to BE (140 points = $1.40)")
-    break_even_lock_points: float = Field(default=35.0, description="Points above entry to lock in when moving to BE (35 points = $0.35)")
+    # Active Profit Protection & Trailing Ratchet (Profit-First Locking)
+    enable_immediate_positive_lock: bool = Field(default=True, description="Lock profit early once trade clears spread to cut losing streaks")
+    positive_lock_trigger_points: float = Field(default=40.0, description="Points in profit above spread to trigger immediate positive lock (40 points = $0.40)")
+    positive_lock_points: float = Field(default=15.0, description="Points above entry to lock in on positive move (15 points = $0.15, net positive after commission)")
+    enable_r_multiple_ratchet: bool = Field(default=False, description="Enable R-multiple ratchet step; disabled by default in favor of deterministic points lock + trail")
+    r_multiple_ratchet_trigger: float = Field(default=1.35, gt=0.0, description="R-multiple profit required before locking r_multiple_ratchet_lock")
+    r_multiple_ratchet_lock: float = Field(default=0.35, ge=0.0, description="R-multiple locked once r_multiple_ratchet_trigger is reached")
+    enable_step2_ratchet: bool = Field(default=False, description="Enable mid-target step-2 fixed point ratchet")
+    step2_ratchet_trigger_points: float = Field(default=260.0, gt=0.0, description="Points in profit before step-2 profit lock")
+    step2_ratchet_lock_points: float = Field(default=110.0, ge=0.0, description="Points locked once step2_ratchet_trigger_points is reached")
+    enable_break_even: bool = Field(default=True, description="Move SL to Break-Even+ after trade reaches verified profit threshold")
+    break_even_min_r_multiple: float = Field(default=0.0, ge=0.0, description="Optional minimum R-multiple before break-even lock activates on live OCT19 (0 = profit-first points trigger)")
+    break_even_trigger_points: float = Field(default=80.0, description="Points in profit before moving SL to BE+ (80 points = $0.80)")
+    break_even_lock_points: float = Field(default=25.0, description="Points above entry to lock in when moving to BE+ (25 points = $0.25)")
     enable_trailing_stop: bool = Field(default=True, description="Enable dynamic trailing stop")
-    launch_trailing_at_break_even: bool = Field(default=False, description="Allow trade room to breathe toward target before trailing")
-    trailing_trigger_points: float = Field(default=200.0, description="Points in profit before activating trailing stop (200 points = $2.00)")
-    trailing_distance_points: float = Field(default=90.0, description="Distance behind current price to maintain trailing SL (90 points = $0.90)")
+    launch_trailing_at_break_even: bool = Field(default=False, description="Launch trailing stop immediately at break-even trigger when enabled")
+    trailing_min_r_multiple: float = Field(default=0.0, ge=0.0, description="Optional minimum R-multiple before trailing stop activates on live OCT19 (0 = points trigger)")
+    trailing_trigger_points: float = Field(default=150.0, description="Points in profit before activating trailing stop (150 points = $1.50)")
+    trailing_distance_points: float = Field(default=80.0, description="Distance behind current price to maintain trailing SL (80 points = $0.80)")
+
+    # Volatility-Scaled Structural Stop & Target Configuration
+    atr_stop_multiplier: float = Field(default=1.10, gt=0.0, description="ATR(14) multiplier for protective stop-loss placement")
+    min_structural_stop_dollars: float = Field(default=1.80, gt=0.0, description="Minimum structural stop distance in USD on XAUUSD")
+    max_structural_stop_dollars: float = Field(default=6.50, gt=0.0, description="Maximum structural stop distance in USD on XAUUSD (scales above $3.80 when ATR expands)")
+    target_rr_multiple: float = Field(default=2.00, ge=1.3, description="Target reward-to-risk multiple for strategy take-profit placement")
+    filter_positions_by_magic: bool = Field(default=True, description="Restrict position counting and SL management to orders placed with this engine's magic number")
+    risk_state_path: str = Field(default="data/risk_state.json", description="Persistent risk state file for peak equity, drawdown, and loss-streak cooldowns")
+    governor_state_path: str = Field(default="data/daily_governor_state.json", description="Persistent daily governor state file")
 
     # Broker Onboarding & Account Policy
     min_deposit_onboarding_usd: float = Field(default=10.0, description="JustMarkets broker deposit threshold where supported ($10 on Standard and Standard Cent)")
@@ -112,11 +159,11 @@ class RiskConfig(BaseModel):
                 "target_rr_range": "1.8:1 to 2.5:1",
                 "target_pips": "20 - 50 pips ($2.00 - $5.00)",
                 "max_risk_pct": 2.0,
-                "hard_risk_cap_pct": 15.0,
-                "be_trigger_points": 140.0,
-                "be_lock_points": 35.0,
-                "trailing_trigger_points": 200.0,
-                "trailing_distance_points": 90.0,
+                "hard_risk_cap_pct": min(settings.risk.max_risk_per_trade_pct, settings.risk.max_micro_risk_pct),
+                "be_trigger_points": 80.0,
+                "be_lock_points": 25.0,
+                "trailing_trigger_points": 150.0,
+                "trailing_distance_points": 80.0,
                 "runner_enabled": False,
                 "expected_pnl_range": "Target 1.8:1 to 2.5:1 R:R (capital preservation, no profit guarantee)"
             }
@@ -129,7 +176,7 @@ class RiskConfig(BaseModel):
                 "target_rr_range": "2.0:1 to 2.8:1",
                 "target_pips": "50 - 100 pips ($5.00 - $10.00)",
                 "max_risk_pct": 2.0,
-                "hard_risk_cap_pct": 3.0,
+                "hard_risk_cap_pct": min(settings.risk.max_risk_per_trade_pct, settings.risk.max_micro_risk_pct),
                 "be_trigger_points": 140.0,
                 "be_lock_points": 30.0,
                 "trailing_trigger_points": 200.0,
@@ -146,7 +193,7 @@ class RiskConfig(BaseModel):
                 "target_rr_range": "2.0:1 to 2.8:1",
                 "target_pips": "50 - 100 pips ($5.00 - $10.00)",
                 "max_risk_pct": 2.0,
-                "hard_risk_cap_pct": 3.0,
+                "hard_risk_cap_pct": min(settings.risk.max_risk_per_trade_pct, settings.risk.max_micro_risk_pct),
                 "be_trigger_points": 140.0,
                 "be_lock_points": 30.0,
                 "trailing_trigger_points": 200.0,
@@ -163,7 +210,7 @@ class RiskConfig(BaseModel):
                 "target_rr_range": "2.0:1 to 3.0:1",
                 "target_pips": "80 - 150 pips ($8.00 - $15.00)",
                 "max_risk_pct": 2.0,
-                "hard_risk_cap_pct": 2.5,
+                "hard_risk_cap_pct": min(settings.risk.max_risk_per_trade_pct, settings.risk.max_micro_risk_pct),
                 "be_trigger_points": 160.0,
                 "be_lock_points": 40.0,
                 "trailing_trigger_points": 250.0,

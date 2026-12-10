@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
 
 export const metadata: Metadata = {
   title: 'Why Spot Gold (XAUUSD) Only | Quantitative Macro Advantage',
@@ -13,7 +14,11 @@ export const metadata: Metadata = {
   }
 };
 
-export default function WhyGoldPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function WhyGoldPage() {
+  const partnerState = await getPartnerRotationState();
+  const activePartnerLink = partnerState.activeLink || DEFAULT_PARTNER_CONFIG.primaryLink;
   return (
     <div className="herbaria-page" style={{ minHeight: '100vh', padding: '48px 24px 96px', borderTop: '1px solid var(--hb-hairline-amber)' }}>
       <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
@@ -52,7 +57,7 @@ export default function WhyGoldPage() {
 
           <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
             <a
-              href={DEFAULT_PARTNER_CONFIG.primaryLink}
+              href={activePartnerLink}
               target="_blank"
               rel="noopener noreferrer"
               className="herbaria-btn-citron"
@@ -295,7 +300,7 @@ export default function WhyGoldPage() {
 
           <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
             <a
-              href={DEFAULT_PARTNER_CONFIG.primaryLink}
+              href={activePartnerLink}
               target="_blank"
               rel="noopener noreferrer"
               className="herbaria-btn-citron"
