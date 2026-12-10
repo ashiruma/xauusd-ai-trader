@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
 import { verifyAdminOrInternalAuth } from '@/lib/admin';
+import { isMissingColumnError } from '@/lib/server/member-profile';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -172,7 +173,7 @@ export async function POST(req: Request) {
     const filterExpr = safeEmail
       ? `mt5_account_id.eq.${cleanId},email.eq.${safeEmail}`
       : `mt5_account_id.eq.${cleanId}`;
-    await supabase
+    const updateRes = await supabase
       .from('profiles')
       .update({
         mt5_account_id: cleanId,
@@ -180,6 +181,16 @@ export async function POST(req: Request) {
         is_funded: true,
       })
       .or(filterExpr);
+
+    if (updateRes.error && isMissingColumnError(updateRes.error)) {
+      await supabase
+        .from('profiles')
+        .update({
+          mt5_account_id: cleanId,
+          status: 'approved',
+        })
+        .or(filterExpr);
+    }
   } catch {
     // Supabase fallback
   }

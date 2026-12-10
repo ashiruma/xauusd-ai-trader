@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface SettingsClientPanelProps {
   accountId: string;
@@ -18,6 +18,7 @@ export default function SettingsClientPanel({
   isVerified,
   partnerCode,
 }: SettingsClientPanelProps) {
+  const partner = useActivePartner();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
   useEffect(() => {
@@ -94,7 +95,7 @@ export default function SettingsClientPanel({
           <div>
             <span style={{ color: 'var(--text-muted)', fontSize: '11px', textTransform: 'uppercase' }}>Attribution Status</span>
             <div style={{ fontWeight: 700, color: isVerified ? 'var(--accent-green)' : 'var(--accent-gold)', marginTop: '2px' }}>
-              {isVerified ? `Verified under ${partnerCode || DEFAULT_PARTNER_CONFIG.primaryCode}` : 'Pending Broker Sync'}
+              {isVerified ? `Verified under ${partnerCode || partner.code}` : 'Pending Broker Sync'}
             </div>
           </div>
         </div>

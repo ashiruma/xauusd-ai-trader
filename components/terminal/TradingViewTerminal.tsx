@@ -7,6 +7,7 @@ import OrderFlowPanel, { type OrderFlowSnapshotData } from './OrderFlowPanel';
 import ExecutiveBentoOverview from './ExecutiveBentoOverview';
 import { voiceManager } from '@/lib/voice/voice-manager';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface PositionItem {
   ticket: number;
@@ -129,6 +130,8 @@ export default function TradingViewTerminal({
   accountId?: string;
   isOwner?: boolean;
 }) {
+  const partner = useActivePartner();
+  const activePartnerLink = partner.link || DEFAULT_PARTNER_CONFIG.primaryLink;
   const [activeTab, setActiveTab] = useState<'positions' | 'history' | 'signals' | 'orderflow' | 'governor'>('positions');
   const [activeSymbol, setActiveSymbol] = useState<string>('OANDA:XAUUSD');
   const [activeInterval, setActiveInterval] = useState<string>('15');
@@ -1219,7 +1222,7 @@ export default function TradingViewTerminal({
 
             {/* External Destination: JustMarkets Partner Portal */}
             <a
-              href={DEFAULT_PARTNER_CONFIG.primaryLink}
+              href={activePartnerLink}
               target="_blank"
               rel="noopener noreferrer sponsored"
               className={`${styles.toolbarActionBtn} ${styles.toolbarActionPrimary}`}
@@ -1338,7 +1341,7 @@ export default function TradingViewTerminal({
             </a>
           ) : (
             <a
-              href="https://one.justmarkets.link/a/tohstb0d83"
+              href={activePartnerLink}
               target="_blank"
               rel="noopener noreferrer sponsored"
               className={`${styles.toolbarActionBtn} ${styles.toolbarActionPrimary}`}

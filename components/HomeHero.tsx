@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import LiveSpotFeed, { QuoteResponse } from '@/components/LiveSpotFeed';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface HomeHeroProps {
   initialSignedIn: boolean;
@@ -13,6 +14,9 @@ interface HomeHeroProps {
 export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProps) {
   const [isSignedIn, setIsSignedIn] = useState<boolean>(initialSignedIn);
   const [accountId, setAccountId] = useState<string>('');
+  const partner = useActivePartner();
+  const partnerCode = partner.code || DEFAULT_PARTNER_CONFIG.primaryCode;
+  const partnerLink = partner.link || DEFAULT_PARTNER_CONFIG.primaryLink;
 
   useEffect(() => {
     fetch('/api/auth/session')
@@ -122,7 +126,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                 </h1>
 
                 <p className="hero-description">
-                  Master spot gold through our 30-lesson Smart Money Concepts curriculum and quantitative AI trading technology. Enjoy 100% free platform access when you register and trade with official broker partner JustMarkets using partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>.
+                  Master spot gold through our 48-lesson Smart Money Concepts curriculum and quantitative AI trading technology. Enjoy 100% free platform access when you register and trade with official broker partner JustMarkets using partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{partnerCode}</code>.
                 </p>
 
                 {/* CTAs */}
@@ -135,7 +139,7 @@ export default function HomeHero({ initialSignedIn, initialQuote }: HomeHeroProp
                     Start Forex School (Free) &rarr;
                   </Link>
                   <a
-                    href={DEFAULT_PARTNER_CONFIG.primaryLink}
+                    href={partnerLink}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary"

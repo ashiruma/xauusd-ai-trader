@@ -1,61 +1,48 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
-import { hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
+import { hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
 import { COURSE_LESSON_COUNT } from '@/lib/courseProgress';
+import { readSignedCompletedLessons } from '@/lib/server/school-cookie';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET() {
   const cookieStore = await cookies();
-  const existingCookie = cookieStore.get('velarion_completed_lessons')?.value;
-  let completedLessons: number[] = [];
-
-  if (existingCookie) {
-    try {
-      const parsed = JSON.parse(existingCookie);
-      if (Array.isArray(parsed)) {
-        completedLessons = parsed.filter(
-          (n): n is number => typeof n === 'number' && n >= 1 && n <= COURSE_LESSON_COUNT
-        );
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  // Check admin & authenticated user status
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
   let isAdmin = hasAdminMasterCookie(adminToken);
   let hasUser = false;
+  let userKey: string | null = isAdmin ? 'admin' : null;
+
+  let isLinked = isAdmin;
+  let isFunded = isAdmin;
 
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
     if (data?.user) {
       hasUser = true;
-      if (isStaffAdmin(data.user.email)) {
+      userKey = data.user.id;
+      const profile = await loadMemberProfile(supabase, data.user);
+      if (profile.isAdmin) {
         isAdmin = true;
-      } else {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('is_admin')
-          .eq('id', data.user.id)
-          .maybeSingle();
-
-        if (profile?.is_admin) {
-          isAdmin = true;
-        }
       }
+      isLinked = Boolean(isAdmin || profile.mt5AccountId);
+      isFunded = Boolean(isAdmin || profile.isFunded);
     }
   } catch {
     // fallback
   }
 
+  const completedLessons = readSignedCompletedLessons(cookieStore, userKey);
+
   return NextResponse.json({
     authenticated: Boolean(hasUser || isAdmin),
     isAdmin,
+    isLinked,
+    isFunded,
     completedLessons,
     sequentialCount: completedLessons.length,
     isComplete: completedLessons.length >= COURSE_LESSON_COUNT,

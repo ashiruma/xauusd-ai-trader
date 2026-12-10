@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
 import { RELEASE_POLICY } from '@/lib/release-policy';
 
 export const dynamic = 'force-dynamic';
@@ -37,58 +36,48 @@ export async function POST(req: Request) {
     }
 
     const cleanAccountId = String(accountId).trim();
-
-    // Update user profile in Supabase for verified user
     const isLive = environment === 'LIVE';
-    await supabase
+
+    // Record only the member-submitted MT5 ID. Never self-approve, self-fund,
+    // or auto-enroll into the privileged VPS fleet without administrator verification.
+    const { data: updatedProfile, error: updateError } = await supabase
       .from('profiles')
       .update({
         mt5_account_id: cleanAccountId,
-        status: 'approved',
-        is_funded: isLive,
       })
-      .eq('id', user.id);
+      .eq('id', user.id)
+      .select('id, mt5_account_id')
+      .maybeSingle();
 
-    // Auto-enroll account in autonomous engine fleet roster
-    try {
-      const apiBase = getTradingApiBase(req);
-      if (apiBase) {
-        await fetch(`${apiBase}/api/admin/fleet/enroll`, {
-          method: 'POST',
-          headers: {
-            ...getTradingApiHeaders(),
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            account_id: cleanAccountId,
-            name: user?.email ? user.email.split('@')[0] : `Trader #${cleanAccountId}`,
-            equity: isLive ? 100.0 : 1000.0,
-            server: server || (isLive ? 'JustMarkets-Live' : 'JustMarkets-Demo3'),
-            email: user?.email || undefined,
-          }),
-          signal: AbortSignal.timeout(3000),
-        });
-      }
-    } catch {
-      // Non-blocking if engine is temporarily offline during link
+    if (updateError) {
+      return NextResponse.json(
+        { success: false, error: 'Unable to save MT5 account ID to your profile. Please retry or contact support.' },
+        { status: 500 },
+      );
+    }
+
+    if (!updatedProfile) {
+      return NextResponse.json(
+        { success: false, error: 'Member profile record not found. Please sign out and sign in again or contact support.' },
+        { status: 404 },
+      );
     }
 
     const response = NextResponse.json({
       success: true,
-      message: isLive
-        ? 'Account successfully linked for Live Capital execution.'
-        : 'JustMarkets demo account linked successfully. Safe practice mode active.',
+      status: 'PENDING_VERIFICATION',
+      message: 'JustMarkets MT5 Account ID saved. Pending administrator partner attribution verification.',
       accountId: cleanAccountId,
       server,
       environment: isLive ? 'LIVE' : 'DEMO',
-      isGraduated: isLive,
+      isGraduated: false,
     });
 
-    // Persist cookies for server-side synchronization
+    // Persist non-authoritative display hint cookies
     const secureCookie = process.env.NODE_ENV === 'production';
     response.cookies.set('velarion_mt5_account', cleanAccountId, {
       path: '/',
-      maxAge: 60 * 60 * 24 * 30, // 30 days
+      maxAge: 60 * 60 * 24 * 30,
       sameSite: 'lax',
       httpOnly: true,
       secure: secureCookie,

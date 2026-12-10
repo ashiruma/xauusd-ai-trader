@@ -2,12 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { QuizQuestion } from '@/lib/curriculum';
+import type { PublicQuizQuestion } from '@/lib/quizData';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 import {
-  COURSE_PROGRESS_STORAGE_KEY,
+  COURSE_PROGRESS_CHANGED_EVENT,
   COURSE_LESSON_COUNT,
   COURSE_STAGE_COUNT,
-  parseCourseProgress,
   saveCourseProgress,
 } from '@/lib/courseProgress';
 import {
@@ -22,8 +22,11 @@ import { evaluateLevelCompletion, LevelDefinition } from '@/lib/curriculum-level
 interface LessonQuizProps {
   lessonId: string;
   globalNum: number;
-  quiz: QuizQuestion | QuizQuestion[];
+  quiz: PublicQuizQuestion | PublicQuizQuestion[];
   nextLessonNum?: number | null;
+  isAdmin?: boolean;
+  isLinked?: boolean;
+  isFunded?: boolean;
 }
 
 function formatTimer(totalSec: number): string {
@@ -37,9 +40,14 @@ export default function LessonQuiz({
   globalNum,
   quiz,
   nextLessonNum,
+  isAdmin = false,
+  isLinked = false,
+  isFunded = false,
 }: LessonQuizProps) {
-  const quizList: QuizQuestion[] = Array.isArray(quiz) ? quiz : (quiz ? [quiz] : []);
+  const partner = useActivePartner();
+  const quizList: PublicQuizQuestion[] = Array.isArray(quiz) ? quiz : (quiz ? [quiz] : []);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
+  const [serverExplanations, setServerExplanations] = useState<string[]>([]);
   const [completedLessons, setCompletedLessons] = useState<number[]>([]);
   const [assessmentFailed, setAssessmentFailed] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState<boolean>(false);
@@ -58,20 +66,11 @@ export default function LessonQuiz({
   const [showTimeoutModal, setShowTimeoutModal] = useState<boolean>(false);
   const [reversedTargetLesson, setReversedTargetLesson] = useState<number | null>(null);
 
-  // Load completion state from server API & fallback to local storage
+  // Load completion state strictly from server API
   useEffect(() => {
     let mounted = true;
 
     try {
-      const local = parseCourseProgress(localStorage.getItem(COURSE_PROGRESS_STORAGE_KEY));
-      if (local.length > 0 && mounted) {
-        setCompletedLessons(local);
-        if (local.includes(globalNum)) {
-          setIsPassed(true);
-        }
-      }
-
-      // Check saved failures and study lockout state
       const savedAttempts = localStorage.getItem(`velarion_quiz_attempts_${globalNum}`);
       if (savedAttempts && mounted) {
         setFails(parseInt(savedAttempts, 10) || 0);
@@ -88,7 +87,6 @@ export default function LessonQuiz({
           setIsStudyLocked(true);
           setStudyRemainingSec(Math.ceil((parsed.lockedUntil - now) / 1000));
         } else if (parsed.timeoutAt && now >= parsed.timeoutAt) {
-          // Timeout exceeded while away
           setTimeout(() => handleTimeoutReversal(), 100);
         } else if (parsed.timeoutAt && now < parsed.timeoutAt) {
           setIsStudyLocked(false);
@@ -99,17 +97,14 @@ export default function LessonQuiz({
       // ignore
     }
 
-    fetch('/api/school/progress')
+    fetch('/api/school/progress', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!mounted || !data) return;
         const completed: number[] = Array.isArray(data.completedLessons) ? data.completedLessons : [];
-        if (completed.length > 0) {
-          setCompletedLessons(completed);
-          saveCourseProgress(completed);
-          if (completed.includes(globalNum)) {
-            setIsPassed(true);
-          }
+        setCompletedLessons(completed);
+        if (completed.includes(globalNum)) {
+          setIsPassed(true);
         }
       })
       .catch(() => {});
@@ -213,19 +208,23 @@ export default function LessonQuiz({
           setIsStudyLocked(false);
           setLockedUntil(null);
           setTimeoutAt(null);
+          if (Array.isArray(data.explanations)) {
+            setServerExplanations(data.explanations);
+          }
           localStorage.removeItem(`velarion_quiz_lockout_${globalNum}`);
           localStorage.removeItem(`velarion_quiz_attempts_${globalNum}`);
 
           const nextCompleted = Array.from(new Set([...completedLessons, globalNum, ...(data.completedLessons || [])])).sort((a, b) => a - b);
           setCompletedLessons(nextCompleted);
           saveCourseProgress(nextCompleted);
+          window.dispatchEvent(new CustomEvent(COURSE_PROGRESS_CHANGED_EVENT, { detail: nextCompleted }));
 
           const completedLevel = evaluateLevelCompletion(nextCompleted, globalNum);
           if (completedLevel) {
             setTimeout(() => setCelebratedLevel(completedLevel), 400);
-          } else if (globalNum === 2) {
+          } else if (globalNum === 2 && !isAdmin && !isLinked) {
             setTimeout(() => setShowLinkModal(true), 600);
-          } else if (globalNum === 5) {
+          } else if (globalNum === 5 && !isAdmin && !isFunded) {
             setTimeout(() => setShowGraduationModal(true), 600);
           }
         } else if (data.timedOut) {
@@ -592,7 +591,7 @@ export default function LessonQuiz({
                 </div>
 
                 {/* Institutional Explanation */}
-                {isPassed && q.explanation && (
+                {isPassed && (serverExplanations[qIdx] || q.explanation) && (
                   <div
                     className="lesson-quiz-explanation"
                     style={{
@@ -607,7 +606,7 @@ export default function LessonQuiz({
                     }}
                   >
                     <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: '3px' }}>Key Takeaway:</strong>
-                    {q.explanation}
+                    {serverExplanations[qIdx] || q.explanation}
                   </div>
                 )}
               </div>
@@ -746,7 +745,7 @@ export default function LessonQuiz({
             </h2>
 
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: '20px' }}>
-              Link your JustMarkets MT5 account under partner code tohstb0d83 to track your live learning progress, sync your trading blotter, and unlock Lessons 3, 4, and 5.
+              Link your JustMarkets MT5 account under partner code {partner.code} to track your live learning progress, sync your trading blotter, and unlock Lessons 3, 4, and 5.
             </p>
 
             <div style={{
@@ -783,7 +782,7 @@ export default function LessonQuiz({
                 Link MT5 Account ID &rarr;
               </Link>
               <Link
-                href="https://one.justmarkets.link/a/tohstb0d83" target="_blank" rel="noopener noreferrer sponsored"
+                href={partner.link} target="_blank" rel="noopener noreferrer sponsored"
                 className="btn btn-outline-gold"
                 style={{ padding: '11px 20px', fontSize: '13px' }}
               >
@@ -897,7 +896,7 @@ export default function LessonQuiz({
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <a
-                href="https://one.justmarkets.link/a/tohstb0d83"
+                href={partner.link}
                 target="_blank"
                 rel="noopener noreferrer sponsored"
                 className="btn btn-primary"

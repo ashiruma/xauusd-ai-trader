@@ -76,27 +76,34 @@ foreach ($envFileName in @(".env", "vps.env", "deploy\vps\.env")) {
     }
 }
 
-# Enable live MT5 autonomous execution + OCT19_PROVEN multi-trade profile by default on dedicated VPS
+# Fail-closed defaults: stay in PAPER with EMERGENCY_STOP=true unless operator explicitly enables VELARION_VPS_AUTO_LIVE=true in .env
 if (-not $env:VELARION_VPS_AUTO_LIVE) {
-    $env:VELARION_VPS_AUTO_LIVE = "true"
+    $env:VELARION_VPS_AUTO_LIVE = "false"
 }
-$env:AUTONOMOUS_EXECUTION = "true"
-$env:TRADING_MODE = "LIVE"
-$env:DATA_MODE = "LIVE_MT5"
+if ($env:VELARION_VPS_AUTO_LIVE -in @("true", "1", "TRUE")) {
+    $env:AUTONOMOUS_EXECUTION = "true"
+    $env:TRADING_MODE = "LIVE"
+    $env:DATA_MODE = "LIVE_MT5"
+    $env:EXECUTION_ENABLED = "true"
+    if (-not $env:EMERGENCY_STOP) {
+        $env:EMERGENCY_STOP = "false"
+    }
+} else {
+    $env:AUTONOMOUS_EXECUTION = "false"
+    $env:TRADING_MODE = "PAPER"
+    $env:DATA_MODE = "PAPER_FEED"
+    $env:EXECUTION_ENABLED = "false"
+    $env:EMERGENCY_STOP = "true"
+}
 $env:AUTO_DETECT_MT5_ACCOUNT = "true"
-$env:EXECUTION_ENABLED = "true"
 if (-not $env:EXPECTED_ACCOUNT_MODE) {
-    $env:EXPECTED_ACCOUNT_MODE = "REAL"
+    $env:EXPECTED_ACCOUNT_MODE = "DEMO"
 }
 if (-not $env:ENGINE_PROFILE) {
     $env:ENGINE_PROFILE = "OCT19_PROVEN"
 }
 if (-not $env:RISK__MAX_OPEN_POSITIONS) {
     $env:RISK__MAX_OPEN_POSITIONS = "5"
-}
-# Disarm startup fail-closed emergency stop on dedicated auto-live VPS unless operator explicitly set EMERGENCY_STOP=true
-if ($env:VELARION_VPS_AUTO_LIVE -in @("true", "1") -and $env:EMERGENCY_STOP -notin @("true", "1", "TRUE")) {
-    $env:EMERGENCY_STOP = "false"
 }
 Remove-Item env:MT5__LOGIN -ErrorAction SilentlyContinue
 Remove-Item env:MT5__SERVER -ErrorAction SilentlyContinue
@@ -126,14 +133,18 @@ if ($apiKey) {
 $enginePort = 8000
 Write-Host "`n[1/4] Preparing Platform Engine on Port $enginePort (Profile: $($env:ENGINE_PROFILE), Max Open Trades: $($env:RISK__MAX_OPEN_POSITIONS))..." -ForegroundColor Yellow
 
-Write-Host " -> Stopping any active Python engine processes..." -ForegroundColor Cyan
-Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Write-Host " -> Checking port $enginePort for workspace-owned engine listener..." -ForegroundColor Cyan
 $staleListeners = Get-NetTCPConnection -LocalPort $enginePort -State Listen -ErrorAction SilentlyContinue
 if ($staleListeners) {
     foreach ($conn in $staleListeners) {
         if ($conn.OwningProcess -gt 4) {
-            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+            $procInfo = Get-CimInstance Win32_Process -Filter "ProcessId = $($conn.OwningProcess)" -ErrorAction SilentlyContinue
+            if ($procInfo -and $procInfo.CommandLine -and ($procInfo.CommandLine -match 'uvicorn|api\.app|run_vps_uvicorn' -or $procInfo.CommandLine -match [regex]::Escape($root))) {
+                Write-Host " -> Stopping previous workspace engine process (PID $($conn.OwningProcess))..." -ForegroundColor Yellow
+                Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+            } else {
+                Write-Host " -> [NOTICE] Port $enginePort is occupied by PID $($conn.OwningProcess); leaving unrelated process untouched." -ForegroundColor Yellow
+            }
         }
     }
 }
@@ -142,7 +153,7 @@ Start-Sleep -Seconds 1
 # Purge compiled pyc caches to ensure modified modules load cleanly
 Get-ChildItem -Path $root -Recurse -Filter "__pycache__" -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-# Auto-sync latest engine package without downgrading a newer local workspace
+# Auto-sync latest engine package only with verified SHA-256 integrity header
 if ($env:VELARION_SKIP_CODE_SYNC -notin @("1", "true", "TRUE")) {
     try {
         Write-Host " -> Checking platform engine bundle..." -ForegroundColor Cyan
@@ -151,7 +162,15 @@ if ($env:VELARION_SKIP_CODE_SYNC -notin @("1", "true", "TRUE")) {
             throw "VELARION_INTERNAL_API_KEY not configured for authenticated update fetch"
         }
         $dlHeaders = @{ "x-velarion-key" = $apiKey }
-        Invoke-WebRequest -Uri "https://www.velarion.co.ke/api/admin/vps-update" -Headers $dlHeaders -OutFile $zipPath -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        $dlResp = Invoke-WebRequest -Uri "https://www.velarion.co.ke/api/admin/vps-update" -Headers $dlHeaders -OutFile $zipPath -PassThru -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        $expectedSha = ($dlResp.Headers["X-Velarion-Archive-Sha256"] | Select-Object -First 1)
+        if (-not $expectedSha) {
+            throw "Missing X-Velarion-Archive-Sha256 header; refusing unverified archive"
+        }
+        $actualSha = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLower()
+        if ($actualSha -ne $expectedSha.Trim().ToLower()) {
+            throw "SHA-256 mismatch on update bundle; refusing extraction"
+        }
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zipArch = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
         $remoteHasOct19 = $false
@@ -166,12 +185,13 @@ if ($env:VELARION_SKIP_CODE_SYNC -notin @("1", "true", "TRUE")) {
         $localHasOct19 = Test-Path (Join-Path $root "legacy_oct19\__init__.py")
         if ($remoteHasOct19 -or (-not $localHasOct19)) {
             Expand-Archive -Path $zipPath -DestinationPath $root -Force
-            Write-Host " -> [OK] Engine codebase synchronized." -ForegroundColor Green
+            Write-Host " -> [OK] Engine codebase synchronized (SHA-256 verified)." -ForegroundColor Green
         } else {
             Write-Host " -> [OK] Local workspace already has OCT19_PROVEN core (newer than remote bundle); preserving local files." -ForegroundColor Green
         }
         Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
     } catch {
+        Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
         Write-Host " -> Code sync note: $($_.Exception.Message) (using local files)" -ForegroundColor Gray
     }
 }
@@ -470,19 +490,21 @@ while ($true) {
                     }
                 } catch {}
             }
-            # Terminate stale listeners on enginePort before restarting
+            # Terminate stale workspace-owned listeners on enginePort before restarting
             try {
                 $staleListeners = Get-NetTCPConnection -LocalPort $enginePort -State Listen -ErrorAction SilentlyContinue
                 if ($staleListeners) {
                     foreach ($conn in $staleListeners) {
                         if ($conn.OwningProcess -gt 4) {
-                            Write-Host " -> Terminating stale process (PID $($conn.OwningProcess)) holding port $enginePort..." -ForegroundColor Yellow
-                            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+                            $procInfo = Get-CimInstance Win32_Process -Filter "ProcessId = $($conn.OwningProcess)" -ErrorAction SilentlyContinue
+                            if ($procInfo -and $procInfo.CommandLine -and ($procInfo.CommandLine -match 'uvicorn|api\.app|run_vps_uvicorn' -or $procInfo.CommandLine -match [regex]::Escape($root))) {
+                                Write-Host " -> Terminating stale engine process (PID $($conn.OwningProcess)) holding port $enginePort..." -ForegroundColor Yellow
+                                Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+                            }
                         }
                     }
                 }
             } catch {}
-            try { Get-Process python, pythonw -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
             $restartWait = if ($fatalCrashCount -gt 3) { 10 } else { 2 }
             if ($fatalCrashCount -gt 3) {
                 Write-Host " -> Repeated crashes detected. Pausing ${restartWait}s before restart attempt..." -ForegroundColor Yellow
@@ -569,9 +591,8 @@ while ($true) {
             $consecutiveFailures++
             try { Write-Host "[WARN] Engine probe delayed ($consecutiveFailures/6)" -ForegroundColor Yellow } catch {}
             if ($consecutiveFailures -ge 6) {
-                try { Write-Host "`n[WATCHDOG AUTO-RECOVERY] Probe failed 6 consecutive times. Restarting Python engine..." -ForegroundColor Red } catch {}
+                try { Write-Host "`n[WATCHDOG AUTO-RECOVERY] Probe failed 6 consecutive times. Restarting owned Python engine..." -ForegroundColor Red } catch {}
                 try { Stop-Process -Id $pythonProcess.Id -Force -ErrorAction SilentlyContinue } catch {}
-                try { Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
                 Start-Sleep -Seconds 2
                 $pythonProcess = Start-Process $pythonExe -ArgumentList $pythonArgs -PassThru -WindowStyle Minimized
                 $consecutiveFailures = 0

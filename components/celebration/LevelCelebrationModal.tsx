@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LevelDefinition } from '@/lib/curriculum-levels';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface LevelCelebrationModalProps {
   level: LevelDefinition;
@@ -30,6 +30,7 @@ export default function LevelCelebrationModal({
   onClose,
   passedLessonNum,
 }: LevelCelebrationModalProps) {
+  const partner = useActivePartner();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [copiedHash, setCopiedHash] = useState(false);
   const verificationHash = `VLR-${level.key.toUpperCase()}-${passedLessonNum.toString().padStart(2, '0')}-${Date.now().toString(16).slice(-6).toUpperCase()}`;
@@ -409,12 +410,12 @@ export default function LevelCelebrationModal({
               >
                 <strong style={{ color: 'var(--text-primary)' }}>Next Milestone: Advanced SMC Access</strong>
                 <p style={{ margin: '4px 0 0' }}>
-                  Fund at least USD 50 in your JustMarkets account under partner code <strong>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong> to unlock Lessons 6 through 48 and activate the AI live trading terminal.
+                  Fund at least USD 50 in your JustMarkets account under partner code <strong>{partner.code}</strong> to unlock Lessons 6 through 48 and activate the AI live trading terminal.
                 </p>
               </div>
 
               <Link
-                href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored"
+                href={partner.link} target="_blank" rel="noopener noreferrer sponsored"
                 className="btn btn-primary"
                 style={{
                   padding: '13px 24px',

@@ -9,7 +9,11 @@ import MemberNav from '@/components/MemberNav';
 import TradingViewTerminal from '@/components/terminal/TradingViewTerminal';
 import TerminalAccountStatus from '@/components/TerminalAccountStatus';
 import Link from 'next/link';
-import { getConfiguredAdminAccountId, hasAdminMasterCookie, isStaffAdmin } from '@/lib/admin';
+import { getConfiguredAdminAccountId, hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
+import { readSignedCompletedLessons } from '@/lib/server/school-cookie';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Member Overview | Velarion Trading Desk',
@@ -30,15 +34,10 @@ export default async function OverviewPage() {
     const { data } = await supabase.auth.getUser();
     if (data?.user) {
       supabaseUser = data.user;
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('status, is_admin, mt5_account_id')
-        .eq('id', data.user.id)
-        .maybeSingle();
-
-      profileMt5Id = profile?.mt5_account_id || null;
-      isAdmin = Boolean(profile?.is_admin) || isStaffAdmin(data.user.email);
-      isApproved = profile?.status === 'approved' || isAdmin;
+      const profile = await loadMemberProfile(supabase, data.user);
+      profileMt5Id = profile.mt5AccountId;
+      isAdmin = profile.isAdmin;
+      isApproved = profile.isApproved;
     }
   } catch {
     // Supabase fallback
@@ -68,27 +67,16 @@ export default async function OverviewPage() {
     adminDefault,
   });
   const accountId = resolved.accountNumber || 'UNLINKED';
-  // Authoritative server-side progress directly from session cookie
-  const completedCookie = cookieStore.get('velarion_completed_lessons')?.value;
-  let completedLessons: number[] = [];
-
-  if (completedCookie) {
-    try {
-      const parsed = JSON.parse(completedCookie);
-      if (Array.isArray(parsed)) {
-        completedLessons = parsed.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= 30);
-      }
-    } catch {
-      // ignore parsing failure
-    }
-  }
+  // Authoritative server-side progress from signed school cookie
+  const userKey = supabaseUser?.id || (isOwner ? 'admin' : null);
+  const completedLessons = readSignedCompletedLessons(cookieStore, userKey);
 
   let sequentialCount = 0;
   for (let i = 1; i <= 5; i++) {
     if (completedLessons.includes(i)) sequentialCount++;
     else break;
   }
-  const isSchoolComplete = sequentialCount >= 5;
+  const isSchoolComplete = isOwner || sequentialCount >= 5;
   const isAccountLinked = isOwner || Boolean(profileMt5Id || (session?.accountLinked && session?.mt5Account));
   const isTradingActivated = isOwner || Boolean(session?.tradingActivated);
 

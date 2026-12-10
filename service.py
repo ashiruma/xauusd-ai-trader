@@ -4,17 +4,18 @@ Connects Market Data -> Market State -> Strategy Engine -> AI Analyst ->
 Signal Fusion -> Deterministic Risk Engine -> Execution -> Journaling.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import json
 import logging
 import math
+import os
 from pathlib import Path
 import time
 from typing import Dict, List, Optional, Any, Set
 import uuid
 
-from config.settings import settings, TradingMode, DataMode
-from data.models import Tick, Candle, MarketState, CandidateSetup, FusedSignal, Order, OrderSide, OrderStatus, TradeRecord, AISignalDecision
+from config.settings import settings, TradingMode, DataMode, MarketRegimeType
+from data.models import Tick, Candle, MarketState, CandidateSetup, FusedSignal, Order, OrderSide, OrderStatus, Position, TradeRecord, AISignalDecision
 from data.feed import MarketDataEngine, feed
 from state.market_state import MarketStateEngine
 from strategy.base import BaseStrategy
@@ -25,6 +26,7 @@ from strategy.session_breakout import SessionBreakoutStrategy
 from strategy.mean_reversion import MeanReversionStrategy
 from strategy.liquidity_sweep import LiquiditySweepStrategy
 from strategy.orderflow_confluence import OrderFlowConfluenceStrategy
+from strategy.h1_macro_breakout import H1MacroBreakoutStrategy
 from orderflow.engine import orderflow_engine
 from orderflow.feeds import orderflow_feed_manager
 from orderflow.models import FeedGranularity
@@ -40,6 +42,7 @@ from execution.watchdog import watchdog, ProductionWatchdog
 from performance.metrics import PerformanceEngine
 from news.news_engine import news_engine
 from data.storage import db
+from engine_profiles import build_profile_components, evaluate_profile_risk
 
 logger = logging.getLogger(__name__)
 
@@ -49,32 +52,23 @@ class TradingCoordinator:
         self.feed: MarketDataEngine = feed
         self.state_engine = MarketStateEngine(self.feed)
         
-        # Engine profile: OCT19_PROVEN restores the decision pipeline that was
-        # filling real broker orders through 2026-10-19 (see legacy_oct19/).
+        # Engine profiles:
+        #   OCT19_PROVEN       - restored Oct 19 decision pipeline (legacy_oct19/)
+        #   H1_MACRO_BREAKOUT  - validated H1/H4 macro Donchian breakout (uncapped H1 ATR SL, 2.5R TP)
+        #   CURRENT            - multi-strategy post-Oct-19 stack
         self.engine_profile: str = str(getattr(settings, "engine_profile", "OCT19_PROVEN")).upper()
         self.use_oct19_core: bool = self.engine_profile == "OCT19_PROVEN"
+        self.use_h1_macro_profile: bool = self.engine_profile == "H1_MACRO_BREAKOUT"
 
         self.orderflow_engine = orderflow_engine
         self.orderflow_feed_manager = orderflow_feed_manager
 
-        if self.use_oct19_core:
-            self.strategies: List[BaseStrategy] = legacy_oct19.build_strategies()
-        else:
-            self.strategies: List[BaseStrategy] = [
-                OrderFlowConfluenceStrategy(self.orderflow_engine),
-                IctSmcConfluenceStrategy(),
-                TrendContinuationV2Strategy(),
-                LiquiditySweepStrategy(),
-                TrendPullbackStrategy(),
-                SessionBreakoutStrategy(),
-                MeanReversionStrategy()
-            ]
-        
+        self.strategies, self.fusion_engine = build_profile_components(
+            self.engine_profile,
+            orderflow_engine=self.orderflow_engine,
+        )
         self.ai_analyst = AIAnalyst()
-        if self.use_oct19_core:
-            self.fusion_engine = legacy_oct19.build_fusion_engine()
-        else:
-            self.fusion_engine = SignalFusionEngine()
+
         logger.info(f"Trading engine profile: {self.engine_profile} ({len(self.strategies)} strategies)")
         self.risk_engine: RiskEngine = risk_engine
 
@@ -102,6 +96,10 @@ class TradingCoordinator:
         self._listeners: List[Any] = []
         self._processed_closed_tickets: Set[int] = set()
         self._deals_bootstrapped: bool = False
+        self._history_sync_verified: bool = False
+        self._history_sync_error: Optional[str] = None
+        self._governor_state_ok: bool = True
+        self._governor_state_load_error: Optional[str] = None
         self._bootstrapped_day: Optional[Any] = None
         self._last_deal_sync_ts: float = 0.0
         self._last_state_record_ts: float = 0.0
@@ -109,7 +107,7 @@ class TradingCoordinator:
         self._last_setup_record_map: Dict[str, float] = {}
         self._perf_cache: Optional[Dict[str, Any]] = None
         self._perf_cache_ts: float = 0.0
-        self._governor_state_path: Path = Path("data/daily_governor_state.json")
+        self._governor_state_path: Optional[Path] = None
         self.yesterday_closing_balance: Optional[float] = None
         self.actual_today_pnl: float = 0.0
         self._green_day_locked_date: Optional[Any] = None
@@ -121,6 +119,7 @@ class TradingCoordinator:
         self.latest_ai_decision: Optional[AISignalDecision] = None
         self.latest_order_result: Optional[Order] = None
         self._initial_risk_dist_by_ticket: Dict[int, float] = {}
+        self._last_pyramid_time: Optional[datetime] = None
 
         # Prime market state and risk metrics without blocking import on live MT5 IPC
         if settings.trading_mode != TradingMode.LIVE or self.mt5_adapter._connected:
@@ -131,29 +130,62 @@ class TradingCoordinator:
                 is_news_active=False
             )
 
+    def _resolve_governor_state_path(self) -> Path:
+        if self._governor_state_path is not None:
+            return self._governor_state_path
+        return Path(getattr(settings.risk, "governor_state_path", "data/daily_governor_state.json"))
+
     def _load_governor_state(self) -> Dict[str, Any]:
+        path = self._resolve_governor_state_path()
         try:
-            if self._governor_state_path.exists():
-                return json.loads(self._governor_state_path.read_text(encoding="utf-8"))
-        except Exception as e:
-            logger.debug(f"Could not read governor state file: {e}")
-        return {}
+            if not path.exists():
+                return {}
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                self._governor_state_ok = True
+                self._governor_state_load_error = None
+                return {k: v for k, v in data.items() if "MagicMock" not in str(k)}
+            raise ValueError("governor state file is not a JSON object")
+        except Exception as exc:
+            self._governor_state_ok = False
+            self._governor_state_load_error = f"Daily governor state could not be read: {exc}"
+            logger.error("%s (%s)", self._governor_state_load_error, path)
+            return {}
 
-    def _save_governor_state(self, state_map: Dict[str, Any]) -> None:
+    def _save_governor_state(self, state_map: Dict[str, Any]) -> bool:
+        path = self._resolve_governor_state_path()
+        tmp_path = path.with_name(path.name + f".{uuid.uuid4().hex}.tmp")
         try:
-            self._governor_state_path.parent.mkdir(parents=True, exist_ok=True)
-            self._governor_state_path.write_text(json.dumps(state_map, indent=2), encoding="utf-8")
-        except Exception as e:
-            logger.debug(f"Could not persist governor state file: {e}")
+            if self._governor_state_load_error:
+                raise RuntimeError(self._governor_state_load_error)
+            clean_map = {k: v for k, v in state_map.items() if "MagicMock" not in str(k)}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with tmp_path.open("w", encoding="utf-8", newline="") as handle:
+                json.dump(clean_map, handle, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_path, path)
+            self._governor_state_ok = True
+            return True
+        except Exception as exc:
+            self._governor_state_ok = False
+            logger.error("Could not persist daily governor state to %s: %s", path, exc)
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+            return False
 
-    def sync_broker_closed_deals(self, bootstrap: bool = False) -> List[Dict[str, Any]]:
+    def sync_broker_closed_deals(self, bootstrap: bool = False) -> Optional[List[Dict[str, Any]]]:
         """
         Reconciles real closed MT5 broker deals with RiskEngine and MultiAccountGovernor
         so daily P&L, 5-win daily profit lock, consecutive-loss circuit breakers, and
         post-stopout cooldowns stay strictly synchronized with live broker executions.
         """
         if not self.mt5_adapter or not self.mt5_adapter.is_connected():
-            return []
+            self._history_sync_verified = False
+            self._history_sync_error = "MT5 terminal disconnected"
+            return None
 
         now_ts = time.time()
         now_utc = datetime.now(timezone.utc)
@@ -167,11 +199,33 @@ class TradingCoordinator:
         self._last_deal_sync_ts = now_ts
 
         try:
-            deals = self.mt5_adapter.get_closed_deals(days=2)
+            deals = self.mt5_adapter.get_closed_deals(days=180)
+            if deals is None:
+                history_status = self.mt5_adapter.get_history_state_status()
+                self._history_sync_verified = False
+                self._history_sync_error = str(history_status.get("last_error") or "Broker history unavailable")
+                logger.error("Daily risk reconciliation paused: %s", self._history_sync_error)
+                db.record_system_event(
+                    severity="CRITICAL",
+                    component="TradingCoordinator",
+                    event_type="BROKER_HISTORY_UNVERIFIED",
+                    message=f"{self._history_sync_error}; daily counters were preserved and new entries are blocked",
+                )
+                return None
             acc_info = self.mt5_adapter.get_account_info()
             primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
-            cur_equity = float(acc_info.get("equity") or 100.0)
-            cur_balance = float(acc_info.get("balance") or cur_equity)
+            raw_equity = acc_info.get("equity")
+            if raw_equity is None or float(raw_equity) <= 0:
+                self._history_sync_verified = False
+                self._history_sync_error = f"Invalid broker equity during reconciliation: {raw_equity}"
+                logger.error(self._history_sync_error)
+                return None
+            cur_equity = float(raw_equity)
+            cur_balance = float(acc_info.get("balance") if acc_info.get("balance") is not None else cur_equity)
+            if not self.risk_engine.risk_state_ready and not self.risk_engine._save_persisted_state(primary_acc_id):
+                self._history_sync_verified = False
+                self._history_sync_error = "Risk state remains unavailable"
+                return None
 
             parsed_today: List[tuple[datetime, Dict[str, Any]]] = []
             for d in deals:
@@ -193,6 +247,11 @@ class TradingCoordinator:
                     self._processed_closed_tickets.add(ticket_id)
 
             parsed_today.sort(key=lambda item: item[0])
+            if any(int(item[1].get("deal_id") or item[1].get("ticket") or 0) <= 0 for item in parsed_today):
+                self._history_sync_verified = False
+                self._history_sync_error = "Broker history contains a closed deal without a stable deal identifier"
+                logger.error(self._history_sync_error)
+                return None
             raw_today_all_pnl = round(sum(float(item[1].get("pnl", 0.0)) for item in parsed_today), 2)
             self.actual_today_pnl = raw_today_all_pnl
             self.yesterday_closing_balance = round(max(1.0, cur_balance - raw_today_all_pnl), 2)
@@ -226,15 +285,10 @@ class TradingCoordinator:
                     }
                     self._save_governor_state(state_map)
                 else:
-                    # First-time onboarding of upgraded governor on this account
+                    # Reconcile every deal from the current UTC day, including losses before this service boot.
                     raw_today_pnl = round(sum(float(item[1].get("pnl", 0.0)) for item in parsed_today), 2)
-                    if raw_today_pnl < 0:
-                        # Anchor clean capital baseline from current live balance and skip pre-upgrade legacy losses
-                        session_start_dt = now_utc
-                        inferred_start_bal = round(max(1.0, cur_balance), 2)
-                    else:
-                        session_start_dt = day_start_utc
-                        inferred_start_bal = round(max(1.0, cur_balance - raw_today_pnl), 2)
+                    session_start_dt = day_start_utc
+                    inferred_start_bal = round(max(1.0, cur_balance - raw_today_pnl), 2)
                     state_map[primary_acc_id] = {
                         "date": str(today_utc),
                         "session_start_ts": session_start_dt.isoformat(),
@@ -242,13 +296,49 @@ class TradingCoordinator:
                     }
                     self._save_governor_state(state_map)
 
+                # Load persisted peak equity and active cross-restart cooldowns BEFORE replaying today's deals
+                self.risk_engine.load_or_initialize_baseline(primary_acc_id, cur_equity, now=now_utc)
+                # A successful-but-empty or truncated broker history response cannot erase
+                # same-day state that was already persisted from identified broker deals.
+                persisted_ids = set(getattr(self.risk_engine, "processed_deal_ids", set()))
+                broker_deal_ids = {int(item.get("deal_id") or item.get("ticket") or 0) for item in deals}
+                missing_persisted_ids = persisted_ids - broker_deal_ids
+                if missing_persisted_ids or (not deals and (
+                    abs(float(getattr(self.risk_engine, "daily_pnl", 0.0) or 0.0)) > 0.0
+                    or int(getattr(self.risk_engine, "daily_total_trades", 0) or 0) > 0
+                )):
+                    self._history_sync_verified = False
+                    self._history_sync_error = (
+                        "Broker history omitted persisted same-day deal IDs"
+                        if missing_persisted_ids else "Broker history is empty while persisted same-day trade state exists"
+                    )
+                    logger.critical("Entry reconciliation blocked: %s", self._history_sync_error)
+                    return None
+                persisted_cooldown = self.risk_engine.cooldown_until
+                persisted_dir_cd = dict(self.risk_engine.directional_cooldown_until)
+                persisted_win_round_sess = getattr(self.risk_engine, "win_round_paused_session", None)
+                persisted_win_round_until = getattr(self.risk_engine, "win_round_pause_until", None)
+
                 self.risk_engine.current_day = today_utc
-                self.risk_engine.daily_starting_equity = inferred_start_bal
+                self.risk_engine.daily_starting_equity = round(max(1.0, inferred_start_bal), 2)
                 self.risk_engine.daily_pnl = 0.0
+                self.risk_engine.processed_deal_ids = set()
+                # Preserve a same-day persisted entry lockout (for example, an equity
+                # drawdown trigger that has no corresponding realized deal).
+                if self.risk_engine.daily_entry_lockout_date != str(today_utc):
+                    self.risk_engine.daily_entry_lockout_date = None
+                    self.risk_engine.daily_entry_lockout_reason = None
                 self.risk_engine.daily_profitable_trades = 0
+                self.risk_engine.daily_total_trades = 0
+                self.risk_engine.session_trade_counts = {}
                 self.risk_engine.is_daily_profit_locked = False
+                self.risk_engine.round_winning_trades = 0
+                self.risk_engine.win_round_paused_session = None
+                self.risk_engine.win_round_pause_until = None
                 self.risk_engine.consecutive_losses = 0
                 self.risk_engine.cooldown_until = None
+                self.risk_engine.directional_consecutive_losses = {"BUY": 0, "SELL": 0}
+                self.risk_engine.directional_cooldown_until = {"BUY": None, "SELL": None}
 
                 session = multi_account_governor.get_or_register_account(
                     primary_acc_id,
@@ -263,44 +353,111 @@ class TradingCoordinator:
                 session.daily_losing_trades = 0
                 session.daily_total_trades = 0
                 session.daily_realized_pnl = 0.0
+                session.round_winning_trades = 0
+                session.win_round_paused_session = None
+                session.win_round_pause_until = None
                 session.is_daily_locked = False
                 session.lock_reason = None
                 session.last_trade_exit_time = None
                 session.last_loss_exit_time = None
 
+                from state.structure import MarketStructureAnalyzer
                 for exit_dt, d in parsed_today:
                     t_id = int(d["ticket"])
                     self._processed_closed_tickets.add(t_id)
-                    if exit_dt < session_start_dt:
-                        continue
+                    self.risk_engine.processed_deal_ids.add(t_id)
                     pnl = float(d.get("pnl", 0.0))
-                    self.risk_engine.update_account_metrics(cur_equity, trade_pnl=pnl, current_time=exit_dt)
+                    d_side = d.get("side")
+                    d_sess = MarketStructureAnalyzer.determine_session(exit_dt).value
+                    self.risk_engine.update_account_metrics(
+                        cur_equity,
+                        trade_pnl=pnl,
+                        current_time=exit_dt,
+                        trade_side=d_side,
+                        trade_session=d_sess,
+                        account_id=primary_acc_id,
+                        persist=False,
+                        count_trade=bool(d.get("position_closed", True)),
+                        trade_outcome_pnl=(float(d.get("position_realized_pnl", pnl)) if d.get("position_closed", True) else None),
+                    )
                     multi_account_governor.record_account_trade(
                         primary_acc_id,
-                        pnl=pnl,
+                        pnl=float(d.get("position_realized_pnl", pnl)) if d.get("position_closed", True) else pnl,
                         current_date=today_utc,
-                        exit_time=exit_dt
+                        exit_time=exit_dt,
+                        trade_session=d_sess,
+                        count_trade=bool(d.get("position_closed", True)),
+                        realized_pnl_delta=pnl,
                     )
                     newly_synced.append(d)
+
+                # Keep whichever cooldown extends further (persisted vs replayed)
+                if persisted_cooldown and persisted_cooldown > now_utc:
+                    if self.risk_engine.cooldown_until is None or persisted_cooldown > self.risk_engine.cooldown_until:
+                        self.risk_engine.cooldown_until = persisted_cooldown
+                if persisted_win_round_until and persisted_win_round_until > now_utc:
+                    if self.risk_engine.win_round_pause_until is None or persisted_win_round_until > self.risk_engine.win_round_pause_until:
+                        self.risk_engine.win_round_pause_until = persisted_win_round_until
+                if persisted_win_round_sess and not self.risk_engine.win_round_paused_session:
+                    cur_round_key = self.risk_engine._resolve_round_key(now_utc)
+                    if persisted_win_round_sess == cur_round_key:
+                        self.risk_engine.win_round_paused_session = persisted_win_round_sess
+                        self.risk_engine.round_winning_trades = max(
+                            self.risk_engine.round_winning_trades,
+                            int(getattr(settings.risk, "wins_per_round", 2) or 2),
+                        )
+                for sk in ("BUY", "SELL"):
+                    pcd = persisted_dir_cd.get(sk)
+                    if pcd and pcd > now_utc:
+                        cur_dcd = self.risk_engine.directional_cooldown_until.get(sk)
+                        if cur_dcd is None or pcd > cur_dcd:
+                            self.risk_engine.directional_cooldown_until[sk] = pcd
+                if not self.risk_engine._save_persisted_state(primary_acc_id) or not self._governor_state_ok:
+                    self._history_sync_verified = False
+                    self._history_sync_error = "Risk or governor state persistence failed after broker history replay"
+                    return None
 
                 session.current_balance = round(cur_balance, 2)
                 self._deals_bootstrapped = True
                 self._bootstrapped_day = today_utc
+                self._history_sync_verified = True
+                self._history_sync_error = None
                 return newly_synced
 
+            from state.structure import MarketStructureAnalyzer
             for exit_dt, d in parsed_today:
-                t_id = int(d["ticket"])
-                if t_id in self._processed_closed_tickets:
+                t_id = int(d.get("deal_id") or d["ticket"])
+                if t_id in self._processed_closed_tickets or t_id in self.risk_engine.processed_deal_ids:
                     continue
                 self._processed_closed_tickets.add(t_id)
+                self.risk_engine.processed_deal_ids.add(t_id)
                 pnl = float(d.get("pnl", 0.0))
-                self.risk_engine.update_account_metrics(cur_equity, trade_pnl=pnl, current_time=exit_dt)
+                d_side = d.get("side")
+                d_sess = MarketStructureAnalyzer.determine_session(exit_dt).value
+                self.risk_engine.update_account_metrics(
+                    cur_equity,
+                    trade_pnl=pnl,
+                    current_time=exit_dt,
+                    trade_side=d_side,
+                    trade_session=d_sess,
+                    account_id=primary_acc_id,
+                    persist=False,
+                    count_trade=bool(d.get("position_closed", True)),
+                    trade_outcome_pnl=(float(d.get("position_realized_pnl", pnl)) if d.get("position_closed", True) else None),
+                )
+                if not self.risk_engine._save_persisted_state(primary_acc_id):
+                    self._history_sync_verified = False
+                    self._history_sync_error = "Risk state persistence failed while applying broker deal"
+                    return None
                 multi_account_governor.record_account_trade(
                     primary_acc_id,
-                    pnl=pnl,
+                    pnl=float(d.get("position_realized_pnl", pnl)) if d.get("position_closed", True) else pnl,
                     new_balance=cur_balance,
                     current_date=exit_dt.date(),
-                    exit_time=exit_dt
+                    exit_time=exit_dt,
+                    trade_session=d_sess,
+                    count_trade=bool(d.get("position_closed", True)),
+                    realized_pnl_delta=pnl,
                 )
                 newly_synced.append(d)
                 self.broadcast({
@@ -310,19 +467,38 @@ class TradingCoordinator:
                     "timestamp": now_utc.isoformat()
                 })
 
+            if not self.risk_engine._save_persisted_state(primary_acc_id):
+                self._history_sync_verified = False
+                self._history_sync_error = "Risk state persistence failed after incremental history reconciliation"
+                return None
+            if not self._governor_state_ok:
+                self._history_sync_verified = False
+                self._history_sync_error = "Daily governor state persistence failed"
+                return None
+            self._history_sync_verified = True
+            self._history_sync_error = None
             return newly_synced
         except Exception as e:
-            logger.debug(f"Broker closed-deal sync note: {e}")
-            return []
+            self._history_sync_verified = False
+            self._history_sync_error = str(e)
+            logger.error("Broker closed-deal reconciliation failed: %s", e)
+            db.record_system_event(
+                severity="CRITICAL",
+                component="TradingCoordinator",
+                event_type="BROKER_HISTORY_RECONCILIATION_FAILED",
+                message=f"{e}; new entries are blocked",
+            )
+            return None
 
     def prime_initial_state(self) -> None:
-        """Prime latest_market_state with live broker quote and sync risk engine metrics."""
+        """Prime latest_market_state with live broker quote and restore persisted risk state without wiping streaks."""
         try:
             adapter = self.get_active_adapter()
             if adapter and adapter.is_connected():
                 acc_info = adapter.get_account_info()
                 if acc_info and "equity" in acc_info and acc_info["equity"] > 0:
-                    self.risk_engine.reset_drawdown_baseline(acc_info["equity"])
+                    acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
+                    self.risk_engine.load_or_initialize_baseline(acc_id, float(acc_info["equity"]))
 
                 quote = adapter.get_quote()
                 bid = quote.get("bid", 0.0) if quote else 0.0
@@ -391,14 +567,19 @@ class TradingCoordinator:
 
     def reset_risk_baseline(self, new_equity: Optional[float] = None) -> Dict[str, Any]:
         """Reset drawdown and risk metrics baseline to current active broker equity."""
-        if new_equity is None or new_equity <= 0:
-            adapter = self.get_active_adapter()
-            if adapter and adapter.is_connected():
+        adapter = self.get_active_adapter()
+        primary_acc_id: Optional[str] = None
+        if adapter and adapter.is_connected():
+            try:
                 acc = adapter.get_account_info()
-                new_equity = acc.get("equity", 50.0)
-            else:
-                new_equity = 50.0
-        self.risk_engine.reset_drawdown_baseline(new_equity)
+                primary_acc_id = str(acc.get("login") or settings.mt5.login or "ACTIVE").strip()
+                if new_equity is None or new_equity <= 0:
+                    new_equity = float(acc.get("equity") or 0.0)
+            except Exception:
+                pass
+        if new_equity is None or new_equity <= 0:
+            new_equity = 50.0
+        self.risk_engine.reset_drawdown_baseline(new_equity, account_id=primary_acc_id)
         self._green_day_locked_date = None
         self._green_day_lock_reason = None
 
@@ -418,6 +599,9 @@ class TradingCoordinator:
                 session.daily_realized_pnl = 0.0
                 session.daily_profitable_trades = 0
                 session.daily_losing_trades = 0
+                session.round_winning_trades = 0
+                session.win_round_paused_session = None
+                session.win_round_pause_until = None
                 session.is_daily_locked = False
                 session.lock_reason = None
                 session.last_loss_exit_time = None
@@ -476,13 +660,22 @@ class TradingCoordinator:
             return []
 
         adapter = self.get_active_adapter()
-        positions = adapter.get_open_positions()
+        raw_positions = adapter.get_open_positions()
+        if isinstance(adapter, MT5ExecutionAdapter) and getattr(settings.risk, "filter_positions_by_magic", True):
+            positions = [p for p in raw_positions if self._is_engine_managed_position(p)]
+        else:
+            positions = raw_positions
         pos_count = len(positions)
         prev_pos_count = getattr(self, "_last_open_pos_count", 0)
         self._last_open_pos_count = pos_count
         if prev_pos_count > 0 and pos_count == 0:
             self._last_trade_closed_monotonic = time.time()
-            logger.info("Open position closed. Mandatory 180s anti-churn cooldown initiated.")
+            breather_sec = int(getattr(settings.risk, "post_trade_breather_seconds", 180) or 180)
+            logger.info("Open position closed. Mandatory %ss anti-churn cooldown initiated.", breather_sec)
+
+        if self.use_h1_macro_profile:
+            # Validated H1/H4 macro breakout uses fixed structural 1.5x H1 ATR SL & 2.5R TP without early BE/trailing choke
+            return []
 
         if not positions:
             self._initial_risk_dist_by_ticket.clear()
@@ -495,30 +688,27 @@ class TradingCoordinator:
         modifications = []
         point_size = settings.contract.point_size  # 0.01
 
-        # Baseline profit collection settings
+        # Baseline profit collection settings (all driven by RiskConfig; no hidden hardcoded choke ratchets)
         be_trigger = settings.risk.break_even_trigger_points
         be_lock = settings.risk.break_even_lock_points
+        be_min_r = float(getattr(settings.risk, "break_even_min_r_multiple", 0.0) or 0.0)
         trailing_trigger = settings.risk.trailing_trigger_points
         trailing_dist = settings.risk.trailing_distance_points
-        # The Oct 19 core had no immediate positive lock; only BE + trailing.
-        pos_lock_enabled = getattr(settings.risk, "enable_immediate_positive_lock", True) and not self.use_oct19_core
-        pos_lock_trigger = getattr(settings.risk, "positive_lock_trigger_points", 35.0)
+        trailing_min_r = float(getattr(settings.risk, "trailing_min_r_multiple", 0.0) or 0.0)
+        pos_lock_enabled = bool(getattr(settings.risk, "enable_immediate_positive_lock", True))
+        pos_lock_trigger = getattr(settings.risk, "positive_lock_trigger_points", 40.0)
         pos_lock_points = getattr(settings.risk, "positive_lock_points", 15.0)
+        r_ratchet_enabled = bool(getattr(settings.risk, "enable_r_multiple_ratchet", False))
+        r_ratchet_trigger = float(getattr(settings.risk, "r_multiple_ratchet_trigger", 1.35) or 1.35)
+        r_ratchet_lock = float(getattr(settings.risk, "r_multiple_ratchet_lock", 0.35) or 0.35)
+        step2_ratchet_enabled = bool(getattr(settings.risk, "enable_step2_ratchet", False))
+        step2_trigger = float(getattr(settings.risk, "step2_ratchet_trigger_points", 260.0) or 260.0)
+        step2_lock = float(getattr(settings.risk, "step2_ratchet_lock_points", 110.0) or 110.0)
         is_live_oct19 = self.use_oct19_core and settings.trading_mode == TradingMode.LIVE
-        step2_ratchet_enabled = is_live_oct19
-        step2_trigger = 190.0
-        step2_lock = 105.0
-        tier_label = "STANDARD"
+        tier_label = "OCT19_INSTITUTIONAL" if is_live_oct19 else "STANDARD"
         launch_trailing_at_be = getattr(settings.risk, "launch_trailing_at_break_even", False)
 
-        if is_live_oct19:
-            # Prevent premature break-even scratches on live XAUUSD M15 setups
-            be_trigger = max(be_trigger, 160.0)
-            be_lock = max(be_lock, 35.0)
-            trailing_trigger = be_trigger if launch_trailing_at_be else max(trailing_trigger, 240.0)
-            trailing_dist = max(trailing_dist, 110.0)
-            tier_label = "OCT19_INSTITUTIONAL"
-        elif getattr(settings.risk, "enable_adaptive_tiers", False):
+        if not is_live_oct19 and getattr(settings.risk, "enable_adaptive_tiers", False):
             active_equity = 1000.0
             try:
                 acc_info = adapter.get_account_info()
@@ -555,41 +745,47 @@ class TradingCoordinator:
                 risk_dist = 8.00
 
             risk_points = round(risk_dist / point_size, 1)
+            eff_be_trigger = max(be_trigger, round(be_min_r * risk_points, 1)) if (is_live_oct19 and be_min_r > 0) else be_trigger
+            if launch_trailing_at_be:
+                eff_trail_trigger = eff_be_trigger
+            elif is_live_oct19 and trailing_min_r > 0:
+                eff_trail_trigger = max(trailing_trigger, round(trailing_min_r * risk_points, 1))
+            else:
+                eff_trail_trigger = trailing_trigger
 
             if pos.side == OrderSide.BUY:
                 profit_points = (current_bid - pos.entry_price) / point_size
                 new_sl = pos.stop_loss
 
-                # 0. Immediate Positive Profit Lock: the moment market goes positive (>= 35 pts = $0.35)
+                # 0. Immediate Positive Profit Lock (opt-in only)
                 if pos_lock_enabled and profit_points >= pos_lock_trigger:
                     target_pos_lock = round(pos.entry_price + (pos_lock_points * point_size), 2)
                     if new_sl < target_pos_lock:
                         new_sl = target_pos_lock
 
-                # 1. Structural R-Multiple Profit Ratchet (+1.0R extension locks in +0.40R profit)
-                if profit_points >= risk_points:
-                    target_r_lock = round(pos.entry_price + (0.40 * risk_dist), 2)
+                # 1. Structural R-Multiple Profit Ratchet (opt-in only)
+                if r_ratchet_enabled and profit_points >= (r_ratchet_trigger * risk_points):
+                    target_r_lock = round(pos.entry_price + (r_ratchet_lock * risk_dist), 2)
                     if new_sl < target_r_lock:
                         new_sl = target_r_lock
 
                 # 1b. Break-Even check
-                if settings.risk.enable_break_even and profit_points >= be_trigger:
+                if settings.risk.enable_break_even and profit_points >= eff_be_trigger:
                     target_be = round(pos.entry_price + (be_lock * point_size), 2)
                     if new_sl < target_be:
                         new_sl = target_be
 
-                # 1c. Mid-Target Profit Ratchet (+190 pts -> +105 pts locked)
+                # 1c. Mid-Target Profit Ratchet (opt-in only)
                 if step2_ratchet_enabled and profit_points >= step2_trigger:
                     target_s2 = round(pos.entry_price + (step2_lock * point_size), 2)
                     if new_sl < target_s2:
                         new_sl = target_s2
 
                 # 2. Dynamic Trailing Stop check (launches at break-even when configured)
-                effective_trail_trigger = be_trigger if launch_trailing_at_be else (max(trailing_trigger, 2.0 * risk_points) if is_live_oct19 else trailing_trigger)
-                if settings.risk.enable_trailing_stop and profit_points >= effective_trail_trigger:
+                if settings.risk.enable_trailing_stop and profit_points >= eff_trail_trigger:
                     target_trail = round(current_bid - (trailing_dist * point_size), 2)
                     # When launched at break-even, ensure SL never falls below the locked break-even floor
-                    if settings.risk.enable_break_even and profit_points >= be_trigger:
+                    if settings.risk.enable_break_even and profit_points >= eff_be_trigger:
                         target_be = round(pos.entry_price + (be_lock * point_size), 2)
                         if target_trail < target_be:
                             target_trail = target_be
@@ -601,7 +797,12 @@ class TradingCoordinator:
                     success = adapter.modify_position(pos.ticket, stop_loss=new_sl, take_profit=pos.take_profit)
                     if success:
                         pos.stop_loss = new_sl
-                        trigger_type = "TRAILING_STOP" if new_sl > (pos.entry_price + (be_lock * point_size)) else "BREAK_EVEN"
+                        if new_sl > (pos.entry_price + (be_lock * point_size)):
+                            trigger_type = "TRAILING_STOP"
+                        elif settings.risk.enable_break_even and profit_points >= eff_be_trigger:
+                            trigger_type = "BREAK_EVEN"
+                        else:
+                            trigger_type = "POSITIVE_LOCK"
                         mod_info = {
                             "ticket": pos.ticket,
                             "side": "BUY",
@@ -622,36 +823,35 @@ class TradingCoordinator:
                 profit_points = (pos.entry_price - current_ask) / point_size
                 new_sl = pos.stop_loss
 
-                # 0. Immediate Positive Profit Lock: the moment market goes positive (>= 35 pts = $0.35)
+                # 0. Immediate Positive Profit Lock (opt-in only)
                 if pos_lock_enabled and profit_points >= pos_lock_trigger:
                     target_pos_lock = round(pos.entry_price - (pos_lock_points * point_size), 2)
                     if pos.stop_loss == 0.0 or target_pos_lock < new_sl:
                         new_sl = target_pos_lock
 
-                # 1. Structural R-Multiple Profit Ratchet (+1.0R extension locks in +0.40R profit)
-                if profit_points >= risk_points:
-                    target_r_lock = round(pos.entry_price - (0.40 * risk_dist), 2)
+                # 1. Structural R-Multiple Profit Ratchet (opt-in only)
+                if r_ratchet_enabled and profit_points >= (r_ratchet_trigger * risk_points):
+                    target_r_lock = round(pos.entry_price - (r_ratchet_lock * risk_dist), 2)
                     if pos.stop_loss == 0.0 or target_r_lock < new_sl:
                         new_sl = target_r_lock
 
                 # 1b. Break-Even check
-                if settings.risk.enable_break_even and profit_points >= be_trigger:
+                if settings.risk.enable_break_even and profit_points >= eff_be_trigger:
                     target_be = round(pos.entry_price - (be_lock * point_size), 2)
                     if pos.stop_loss == 0.0 or target_be < new_sl:
                         new_sl = target_be
 
-                # 1c. Mid-Target Profit Ratchet (+190 pts -> +105 pts locked)
+                # 1c. Mid-Target Profit Ratchet (opt-in only)
                 if step2_ratchet_enabled and profit_points >= step2_trigger:
                     target_s2 = round(pos.entry_price - (step2_lock * point_size), 2)
                     if pos.stop_loss == 0.0 or target_s2 < new_sl:
                         new_sl = target_s2
 
                 # 2. Dynamic Trailing Stop check (launches at break-even when configured)
-                effective_trail_trigger = be_trigger if launch_trailing_at_be else (max(trailing_trigger, 2.0 * risk_points) if is_live_oct19 else trailing_trigger)
-                if settings.risk.enable_trailing_stop and profit_points >= effective_trail_trigger:
+                if settings.risk.enable_trailing_stop and profit_points >= eff_trail_trigger:
                     target_trail = round(current_ask + (trailing_dist * point_size), 2)
                     # When launched at break-even, ensure SL never falls below the locked break-even ceiling
-                    if settings.risk.enable_break_even and profit_points >= be_trigger:
+                    if settings.risk.enable_break_even and profit_points >= eff_be_trigger:
                         target_be = round(pos.entry_price - (be_lock * point_size), 2)
                         if target_trail > target_be:
                             target_trail = target_be
@@ -663,7 +863,12 @@ class TradingCoordinator:
                     success = adapter.modify_position(pos.ticket, stop_loss=new_sl, take_profit=pos.take_profit)
                     if success:
                         pos.stop_loss = new_sl
-                        trigger_type = "TRAILING_STOP" if new_sl < (pos.entry_price - (be_lock * point_size)) else "BREAK_EVEN"
+                        if new_sl < (pos.entry_price - (be_lock * point_size)):
+                            trigger_type = "TRAILING_STOP"
+                        elif settings.risk.enable_break_even and profit_points >= eff_be_trigger:
+                            trigger_type = "BREAK_EVEN"
+                        else:
+                            trigger_type = "POSITIVE_LOCK"
                         mod_info = {
                             "ticket": pos.ticket,
                             "side": "SELL",
@@ -695,6 +900,24 @@ class TradingCoordinator:
             self.feed.process_tick(tick)
             if isinstance(adapter, PaperExecutionAdapter):
                 adapter.update_market_quote(tick.bid, tick.ask)
+                for closed_trade in adapter.pop_closed_trades():
+                    net_trade_pnl = round(closed_trade.pnl - closed_trade.commission, 2)
+                    from state.structure import MarketStructureAnalyzer
+                    closed_ts = closed_trade.exit_time or tick.time or datetime.now(timezone.utc)
+                    closed_sess = MarketStructureAnalyzer.determine_session(closed_ts).value
+                    self.risk_engine.update_account_metrics(
+                        adapter.equity,
+                        trade_pnl=net_trade_pnl,
+                        current_time=closed_ts,
+                        trade_side=closed_trade.side,
+                        trade_session=closed_sess,
+                        persist=False,
+                    )
+                    self.broadcast({
+                        "type": "POSITION_CLOSED",
+                        "trade": closed_trade.model_dump(mode="json"),
+                        "timestamp": datetime.now(timezone.utc).isoformat()
+                    })
             if tick.bid > 0 and tick.ask > 0:
                 self.manage_open_positions(tick.bid, tick.ask)
 
@@ -727,7 +950,15 @@ class TradingCoordinator:
             db.record_market_state(state_id, self.latest_market_state)
             self._last_state_record_ts = now_ts
 
-        # 2. Strategy Engine Evaluation (+ optional live CME GC Order Flow wall filter)
+        # 2. Trend-Maximizing Pyramiding on Locked-In Winning Positions
+        order_result = None
+        if open_positions and self.latest_market_state is not None:
+            pyramid_order = self.evaluate_trend_pyramiding(self.latest_market_state, open_positions)
+            if pyramid_order is not None:
+                order_result = pyramid_order
+                self.latest_order_result = pyramid_order
+
+        # 3. Strategy Engine Evaluation (+ optional live CME GC Order Flow wall filter)
         self.latest_candidate_setups = []
         for strat in self.strategies:
             setup = strat.evaluate(self.latest_market_state)
@@ -739,9 +970,8 @@ class TradingCoordinator:
                     db.record_candidate_setup(setup_id, setup)
                     self._last_setup_record_map[setup_key] = now_ts
 
-        # 3. AI Analysis (Non-blocking background queue)
-        order_result = None
-        if self.latest_candidate_setups:
+        # 4. AI Analysis (Non-blocking background queue)
+        if order_result is None and self.latest_candidate_setups:
             # Pick primary candidate setup matching highest strategy weight in fusion engine
             primary_candidate = max(
                 self.latest_candidate_setups,
@@ -948,7 +1178,316 @@ class TradingCoordinator:
 
         return True, effective_sl, effective_tp, "OK"
 
-    def _evaluate_and_execute_signal(self, signal: Optional[FusedSignal] = None) -> Optional[Order]:
+    def _apply_final_stop_risk_cap(self, order: Order, equity: float, symbol_specs: Any, risk_budget_usd: float) -> tuple[bool, str, float, float]:
+        from risk.position_sizer import PositionSizer
+
+        if isinstance(self.get_active_adapter(), MT5ExecutionAdapter) and (
+            symbol_specs is None or getattr(symbol_specs, "quote_timestamp", None) is None
+        ):
+            return False, "Fresh broker symbol specifications are unavailable", 0.0, 0.0
+        currency = str(getattr(symbol_specs, "currency", "USD")).upper() if symbol_specs is not None else "USD"
+        if currency not in {"USD", "USC", "CENT"}:
+            return False, f"Unsupported account currency for risk sizing: {currency or 'UNKNOWN'}", 0.0, 0.0
+        point_size = float(getattr(symbol_specs, "point_size", settings.contract.point_size) if symbol_specs is not None else settings.contract.point_size)
+        contract_size = float(getattr(symbol_specs, "contract_size", settings.contract.contract_size) if symbol_specs is not None else settings.contract.contract_size)
+        min_volume = float(getattr(symbol_specs, "min_volume", settings.contract.min_lot) if symbol_specs is not None else settings.contract.min_lot)
+        max_volume = float(getattr(symbol_specs, "max_volume", settings.contract.max_lot) if symbol_specs is not None else settings.contract.max_lot)
+        volume_step = float(getattr(symbol_specs, "volume_step", settings.contract.lot_step) if symbol_specs is not None else settings.contract.lot_step)
+        # Broker equity is normalized to USD; XAUUSD stop exposure from the actual
+        # contract size is already USD, so do not apply the USC balance factor twice.
+        currency_to_usd = 1.0
+        budget = float(risk_budget_usd or 0.0)
+        if min(point_size, contract_size, min_volume, max_volume, volume_step, budget, float(equity or 0.0)) <= 0:
+            return False, "Final-stop risk calculation has invalid broker/account inputs", 0.0, 0.0
+        observed_spread = self.latest_market_state.spread_points if self.latest_market_state else 0.0
+        spread_points = max(float(getattr(symbol_specs, "estimated_spread_points", 0.0) or 0.0), float(observed_spread or 0.0))
+        commission = float(getattr(symbol_specs, "commission_per_lot_usd", settings.risk.estimated_commission_per_lot_usd) if symbol_specs is not None else settings.risk.estimated_commission_per_lot_usd)
+        slippage = float(getattr(symbol_specs, "slippage_allowance_points", settings.risk.max_slippage_points) if symbol_specs is not None else settings.risk.max_slippage_points)
+        permitted_lot, _, stop_points = PositionSizer.calculate_lot_size(
+            account_equity=equity,
+            entry_price=float(order.requested_price),
+            stop_loss=float(order.stop_loss),
+            risk_pct=100.0,
+            risk_ceiling_pct=100.0,
+            max_risk_usd=budget,
+            contract_size=contract_size,
+            point_size=point_size,
+            min_lot=min_volume,
+            max_lot=max_volume,
+            lot_step=volume_step,
+            spread_points=spread_points,
+            commission_per_lot=commission,
+            slippage_points=slippage,
+            account_currency_to_usd=currency_to_usd,
+        )
+        safe_lot = min(float(order.lot_size), float(permitted_lot))
+        if safe_lot < min_volume:
+            return False, f"Final stop minimum-volume risk exceeds the nominal USD budget {budget:.2f}", 0.0, 0.0
+        loss_per_lot = (
+            abs(float(order.requested_price) - float(order.stop_loss)) * contract_size * currency_to_usd
+            + (spread_points + slippage) * point_size * contract_size * currency_to_usd
+            + commission
+        )
+        actual_risk = safe_lot * loss_per_lot
+        if actual_risk > budget + 1e-8:
+            return False, f"Final order risk {actual_risk:.2f} exceeds nominal USD budget {budget:.2f}", 0.0, actual_risk
+        return True, f"Final stop risk verified at {stop_points:.1f} points", round(safe_lot, 4), round(actual_risk, 2)
+
+    @staticmethod
+    def _estimated_cost_per_lot_usd(
+        symbol_specs: Any,
+        contract_size: float,
+        point_size: float,
+        account_currency_to_usd: float = 1.0,
+        observed_spread_points: float = 0.0,
+    ) -> float:
+        commission = float(
+            getattr(symbol_specs, "commission_per_lot_usd", settings.risk.estimated_commission_per_lot_usd)
+            if symbol_specs is not None else settings.risk.estimated_commission_per_lot_usd
+        )
+        spread_points = max(
+            float(getattr(symbol_specs, "estimated_spread_points", 0.0) or 0.0) if symbol_specs is not None else 0.0,
+            float(observed_spread_points or 0.0),
+        )
+        slippage_points = float(
+            getattr(symbol_specs, "slippage_allowance_points", settings.risk.max_slippage_points)
+            if symbol_specs is not None else settings.risk.max_slippage_points
+        )
+        return commission + (spread_points + slippage_points) * point_size * contract_size * account_currency_to_usd
+
+    @staticmethod
+    def _estimate_open_positions_risk_usd(
+        open_positions: List[Position],
+        contract_size: float,
+        account_currency_to_usd: float = 1.0,
+        trading_cost_per_lot_usd: float = 0.0,
+    ) -> float:
+        """
+        Compute aggregate worst-case dollar risk across currently open positions.
+        Positions whose stop-loss is already locked at or past entry contribute only estimated costs.
+        Positions without a stop-loss block new entries because their risk cannot be bounded.
+        """
+        total_risk = 0.0
+        for p in open_positions or []:
+            lots = float(getattr(p, "lots", 0.0) or 0.0)
+            entry = float(getattr(p, "entry_price", 0.0) or 0.0)
+            sl = float(getattr(p, "stop_loss", 0.0) or 0.0)
+            side = getattr(p, "side", None)
+            if lots <= 0 or entry <= 0:
+                continue
+            if sl <= 0:
+                # An unprotected position has unbounded loss relative to the configured stop model.
+                return float("inf")
+            elif side == OrderSide.BUY:
+                dist = max(0.0, entry - sl)
+            elif side == OrderSide.SELL:
+                dist = max(0.0, sl - entry)
+            else:
+                dist = abs(entry - sl)
+            total_risk += (dist * contract_size * account_currency_to_usd + trading_cost_per_lot_usd) * lots
+        return round(total_risk, 2)
+
+    @staticmethod
+    def _is_engine_managed_position(pos: Position) -> bool:
+        """Return True if this position belongs to this trading engine's magic number (or magic filtering is off)."""
+        if not getattr(settings.risk, "filter_positions_by_magic", True):
+            return True
+        pos_magic = getattr(pos, "magic_number", None)
+        if pos_magic is None:
+            return True
+        return int(pos_magic) == int(settings.mt5.magic_number)
+
+    @staticmethod
+    def _is_position_profit_locked(pos: Position) -> bool:
+        """Return True if the position's Stop Loss is strictly locked in profit past entry."""
+        if pos.stop_loss <= 0 or pos.entry_price <= 0:
+            return False
+        if pos.side == OrderSide.BUY:
+            return pos.stop_loss > pos.entry_price
+        if pos.side == OrderSide.SELL:
+            return pos.stop_loss < pos.entry_price
+        return False
+
+    def evaluate_trend_pyramiding(
+        self,
+        market_state: MarketState,
+        raw_open_positions: Optional[List[Position]] = None,
+    ) -> Optional[Order]:
+        """
+        Lock-First Trend Pyramiding:
+        When existing position(s) are winning and have locked profit (SL past entry),
+        and the trend remains confirmed with sufficient favorable extension, open an
+        additional trade in the same trend direction to maximize winning runs.
+        """
+        if not getattr(settings.risk, "enable_trend_pyramiding", True):
+            return None
+        if self.use_h1_macro_profile or market_state is None:
+            return None
+
+        adapter = self.get_active_adapter()
+        if not adapter or not adapter.is_connected():
+            return None
+
+        positions_source = raw_open_positions if raw_open_positions is not None else adapter.get_open_positions()
+        if isinstance(adapter, MT5ExecutionAdapter) and getattr(settings.risk, "filter_positions_by_magic", True):
+            open_positions = [p for p in positions_source if self._is_engine_managed_position(p)]
+        else:
+            open_positions = list(positions_source or [])
+
+        if not open_positions:
+            return None
+
+        max_add_ons = int(getattr(settings.risk, "pyramid_max_add_ons", 2) or 0)
+        if max_add_ons <= 0:
+            return None
+
+        # All open positions must share a single trend direction (never pyramid hedged books)
+        sides = {p.side for p in open_positions if p.side in (OrderSide.BUY, OrderSide.SELL)}
+        if len(sides) != 1:
+            return None
+        side = next(iter(sides))
+
+        eval_now = market_state.timestamp if market_state.timestamp else datetime.now(timezone.utc)
+        if eval_now.tzinfo is None:
+            eval_now = eval_now.replace(tzinfo=timezone.utc)
+
+        # Enforce minimum spacing between pyramid entries
+        pyramid_cd = float(getattr(settings.risk, "pyramid_min_cooldown_seconds", 60) or 0)
+        if self._last_pyramid_time is not None and pyramid_cd > 0:
+            last_p = self._last_pyramid_time if self._last_pyramid_time.tzinfo is not None else self._last_pyramid_time.replace(tzinfo=timezone.utc)
+            if 0.0 <= (eval_now - last_p).total_seconds() < pyramid_cd:
+                return None
+
+        bid = float(market_state.bid or market_state.current_price or 0.0)
+        ask = float(market_state.ask or market_state.current_price or 0.0)
+        if bid <= 0 or ask <= 0:
+            return None
+
+        # Lock-First Gate: existing trade(s) must be winning and profit-locked before scaling in
+        require_lock = bool(getattr(settings.risk, "pyramid_require_profit_lock", True))
+        for pos in open_positions:
+            if side == OrderSide.BUY:
+                if bid <= pos.entry_price:
+                    return None
+                if require_lock and not self._is_position_profit_locked(pos):
+                    return None
+            else:
+                if ask >= pos.entry_price:
+                    return None
+                if require_lock and not self._is_position_profit_locked(pos):
+                    return None
+
+        # Trend Direction Confirmation
+        price = float(market_state.current_price or bid)
+        if side == OrderSide.BUY:
+            if market_state.regime != MarketRegimeType.TREND_UP:
+                return None
+            if not (market_state.ema_9 > market_state.ema_21 and price >= market_state.ema_9):
+                return None
+            if market_state.m1_impulse_dollars <= -0.40 or market_state.rsi_14 > 78.0:
+                return None
+        else:
+            if market_state.regime != MarketRegimeType.TREND_DOWN:
+                return None
+            if not (market_state.ema_9 < market_state.ema_21 and price <= market_state.ema_9):
+                return None
+            if market_state.m1_impulse_dollars >= 0.40 or market_state.rsi_14 < 22.0:
+                return None
+
+        # Favorable extension beyond the furthest open entry in trend direction
+        point_sz = settings.contract.point_size
+        min_step_pts = float(getattr(settings.risk, "pyramid_min_step_points", 100.0) or 100.0)
+        if side == OrderSide.BUY:
+            anchor_entry = max(p.entry_price for p in open_positions)
+            extension_pts = (bid - anchor_entry) / point_sz
+        else:
+            anchor_entry = min(p.entry_price for p in open_positions)
+            extension_pts = (anchor_entry - ask) / point_sz
+
+        if extension_pts < min_step_pts:
+            return None
+
+        # Concurrency check against tier & pyramid_max_add_ons
+        acc_info = adapter.get_account_info()
+        equity = float(acc_info.get("equity") or 0.0)
+        cur_balance = float(acc_info.get("balance") or equity)
+        if equity <= 0:
+            return None
+
+        tier_params = settings.risk.get_tier_parameters(equity)
+        tier_max = int(tier_params.get("max_concurrent_positions", settings.risk.max_open_positions))
+        all_locked = all(self._is_position_profit_locked(p) for p in open_positions)
+        in_recovery = (self.yesterday_closing_balance is not None and cur_balance < self.yesterday_closing_balance)
+        effective_tier_max = max(tier_max, 2) if (all_locked and not in_recovery) else tier_max
+        allowed_total = min(settings.risk.max_open_positions, 1 + max_add_ons, effective_tier_max)
+        if len(open_positions) >= allowed_total:
+            return None
+
+        # Construct ATR-scaled add-on signal in the confirmed trend direction
+        atr = max(float(market_state.atr_14 or 0.0), 1.5)
+        atr_mult = float(getattr(settings.risk, "atr_stop_multiplier", 1.10) or 1.10)
+        min_sl_usd = float(getattr(settings.risk, "min_structural_stop_dollars", 1.80) or 1.80)
+        max_sl_usd = float(getattr(settings.risk, "max_structural_stop_dollars", 6.50) or 6.50)
+        target_rr = float(getattr(settings.risk, "target_rr_multiple", 2.00) or 2.00)
+        sl_dist = round(min(max(atr_mult * atr, min_sl_usd), max_sl_usd), 2)
+
+        if side == OrderSide.BUY:
+            entry_px = round(ask, 2)
+            sl_px = round(entry_px - sl_dist, 2)
+            tp_px = round(entry_px + (target_rr * sl_dist), 2)
+        else:
+            entry_px = round(bid, 2)
+            sl_px = round(entry_px + sl_dist, 2)
+            tp_px = round(entry_px - (target_rr * sl_dist), 2)
+
+        pyramid_signal = FusedSignal(
+            signal_id=f"PYR_{uuid.uuid4().hex[:10]}",
+            timestamp=eval_now,
+            symbol=market_state.symbol,
+            side=side,
+            entry=entry_px,
+            stop_loss=sl_px,
+            take_profit=tp_px,
+            risk_reward=target_rr,
+            confidence=0.80,
+            strategy_id="XAU_TREND_PYRAMID",
+            market_regime=market_state.regime,
+            reasons=[
+                f"Trend pyramid add-on #{len(open_positions)} in {side.value} trend "
+                f"(+{extension_pts:.0f} pts beyond ${anchor_entry:.2f}, existing positions profit-locked)"
+            ],
+            expiry=eval_now + timedelta(minutes=15),
+            is_valid=True,
+        )
+
+        order_res = self._evaluate_and_execute_signal(pyramid_signal, is_pyramid_addon=True)
+        if order_res and order_res.status in (OrderStatus.FILLED, OrderStatus.PARTIALLY_FILLED):
+            self._last_pyramid_time = eval_now
+            logger.info(
+                "[TREND PYRAMID] Opened %s add-on #%s (%s lots @ $%.2f, SL=$%.2f, TP=$%.2f) on winning trend.",
+                side.value,
+                order_res.ticket,
+                order_res.lot_size,
+                float(order_res.filled_price or entry_px),
+                order_res.stop_loss,
+                order_res.take_profit,
+            )
+            self.broadcast({
+                "type": "TREND_PYRAMID_EXECUTED",
+                "ticket": order_res.ticket,
+                "side": side.value,
+                "lot_size": order_res.lot_size,
+                "entry_price": float(order_res.filled_price or entry_px),
+                "open_positions_count": len(open_positions) + 1,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+        return order_res
+
+    def _evaluate_and_execute_signal(
+        self,
+        signal: Optional[FusedSignal] = None,
+        is_pyramid_addon: bool = False,
+    ) -> Optional[Order]:
         """
         Deterministic Risk Evaluation & Single Configured Account Execution
         for fused signals. Extracted from tick loop to enable decoupled execution.
@@ -958,13 +1497,58 @@ class TradingCoordinator:
         if not target_signal or not target_signal.is_valid or target_signal.side not in (OrderSide.BUY, OrderSide.SELL):
             return None
 
-        open_positions = adapter.get_open_positions()
+        raw_open_positions = adapter.get_open_positions()
+        verified_symbol_specs = None
+        if isinstance(adapter, MT5ExecutionAdapter):
+            position_status = adapter.get_position_state_status()
+            if not position_status.get("verified"):
+                reason = str(position_status.get("last_error") or "Broker positions are stale or unverified")
+                logger.error("Entry blocked: %s", reason)
+                db.record_system_event(
+                    severity="CRITICAL",
+                    component="TradingCoordinator",
+                    event_type="ENTRY_BLOCKED_BROKER_POSITIONS_UNVERIFIED",
+                    message=reason,
+                    correlation_id=target_signal.signal_id,
+                )
+                return None
+            if not self._deals_bootstrapped or not self._history_sync_verified:
+                self.sync_broker_closed_deals(bootstrap=not self._deals_bootstrapped)
+                if not self._deals_bootstrapped or not self._history_sync_verified:
+                    logger.error("Entry blocked: broker history/risk reconciliation is not verified")
+                    return None
+            if not getattr(self.risk_engine, "risk_state_ready", True) or not self._governor_state_ok:
+                logger.error("Entry blocked: risk/governor state is not durably available")
+                return None
+            verified_symbol_specs = adapter.get_symbol_specs()
+            if verified_symbol_specs is None:
+                logger.error("Entry blocked: fresh broker symbol specifications are unavailable")
+                db.record_system_event(
+                    severity="CRITICAL",
+                    component="TradingCoordinator",
+                    event_type="ENTRY_BLOCKED_SYMBOL_SPECS_UNVERIFIED",
+                    message="Broker contract, volume, currency, or spread specifications could not be verified",
+                    correlation_id=target_signal.signal_id,
+                )
+                return None
+        if isinstance(adapter, MT5ExecutionAdapter) and getattr(settings.risk, "filter_positions_by_magic", True):
+            open_positions = [p for p in raw_open_positions if self._is_engine_managed_position(p)]
+        else:
+            open_positions = raw_open_positions
         order_result = None
+
+        all_existing_profit_locked = bool(open_positions) and all(
+            self._is_position_profit_locked(p) for p in open_positions
+        )
 
         if self.use_oct19_core:
             acc_info = adapter.get_account_info()
             primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
-            equity = float(acc_info.get("equity") or 50.0)
+            raw_eq = acc_info.get("equity")
+            if raw_eq is None or float(raw_eq) <= 0:
+                logger.warning("Aborting order evaluation for account #%s: missing or non-positive broker equity (%s)", primary_acc_id, raw_eq)
+                return None
+            equity = float(raw_eq)
             cur_balance = float(acc_info.get("balance") or equity)
             req_entry = target_signal.entry
             raw_sl = target_signal.stop_loss
@@ -976,7 +1560,7 @@ class TradingCoordinator:
 
             enforce_live_shield = (settings.trading_mode == TradingMode.LIVE) or (self.yesterday_closing_balance is not None)
             can_proceed = True
-            max_pts = 230.0
+            max_pts = round(float(getattr(settings.risk, "max_structural_stop_dollars", 6.50)) / point_sz, 1)
             gate_reason = "ELIGIBLE"
 
             if enforce_live_shield:
@@ -985,68 +1569,93 @@ class TradingCoordinator:
                     current_balance=cur_balance,
                     current_date=eval_now.date()
                 )
-                # 1. Post-stopout stabilization cooldown (5m) & post-exit breather (3m)
-                if primary_session.last_loss_exit_time is not None:
+                # 1. Post-stopout stabilization cooldown (default 15m) & post-exit breather (default 3m)
+                post_loss_cd = float(getattr(settings.risk, "post_loss_cooldown_seconds", 900) or 900)
+                breather_cd = float(getattr(settings.risk, "post_trade_breather_seconds", 180) or 180)
+                if primary_session.last_loss_exit_time is not None and post_loss_cd > 0:
                     loss_ts = primary_session.last_loss_exit_time
                     if loss_ts.tzinfo is None:
                         loss_ts = loss_ts.replace(tzinfo=timezone.utc)
                     since_loss = (eval_now - loss_ts).total_seconds()
-                    if 0.0 <= since_loss < 300.0:
+                    if 0.0 <= since_loss < post_loss_cd:
                         can_proceed = False
-                        gate_reason = f"Post-stopout stabilization cooldown active ({int(300.0 - since_loss)}s remaining)."
+                        gate_reason = f"Post-stopout stabilization cooldown active ({int(post_loss_cd - since_loss)}s remaining)."
 
-                if can_proceed and primary_session.last_trade_exit_time is not None:
+                if can_proceed and primary_session.last_trade_exit_time is not None and breather_cd > 0:
                     exit_ts = primary_session.last_trade_exit_time
                     if exit_ts.tzinfo is None:
                         exit_ts = exit_ts.replace(tzinfo=timezone.utc)
                     since_exit = (eval_now - exit_ts).total_seconds()
-                    if 0.0 <= since_exit < 180.0:
+                    if 0.0 <= since_exit < breather_cd:
                         can_proceed = False
-                        gate_reason = f"Post-trade anti-whipsaw breather active ({int(180.0 - since_exit)}s remaining)."
+                        gate_reason = f"Post-trade anti-whipsaw breather active ({int(breather_cd - since_exit)}s remaining)."
 
                 # Immediate in-memory position close detector (blocks instant re-entries on MT5 deal latency)
-                if can_proceed:
+                if can_proceed and breather_cd > 0:
                     since_closed_mono = time.time() - getattr(self, "_last_trade_closed_monotonic", 0.0)
-                    if 0.0 <= since_closed_mono < 180.0:
+                    if 0.0 <= since_closed_mono < breather_cd:
                         can_proceed = False
-                        gate_reason = f"Mandatory in-memory anti-churn cooldown active ({int(180.0 - since_closed_mono)}s remaining)."
+                        gate_reason = f"Mandatory in-memory anti-churn cooldown active ({int(breather_cd - since_closed_mono)}s remaining)."
 
-                # 2. Post-boot daily loss circuit breaker
-                if can_proceed and primary_session.starting_balance > 0:
-                    if primary_session.starting_balance < 50.0:
-                        eff_loss_pct = max(settings.risk.max_daily_loss_pct, 20.0)
-                    elif primary_session.starting_balance < 250.0:
-                        eff_loss_pct = max(settings.risk.max_daily_loss_pct, 8.0)
-                    else:
-                        eff_loss_pct = settings.risk.max_daily_loss_pct
-                    cur_loss_pct = max(0.0, -primary_session.daily_realized_pnl) / primary_session.starting_balance * 100.0
-                    if cur_loss_pct >= eff_loss_pct:
+                # 2. Separate realized-loss and daily-equity drawdown entry lockouts.
+                if can_proceed and primary_session.starting_balance > 0 and getattr(settings.risk, "daily_entry_lockout_enabled", True):
+                    if self.risk_engine.daily_entry_locked:
                         can_proceed = False
-                        gate_reason = f"Daily loss circuit breaker active ({cur_loss_pct:.2f}% >= {eff_loss_pct}%)."
+                        gate_reason = self.risk_engine.daily_entry_lockout_reason or "Daily entry lockout is active"
+                    else:
+                        realized_limit = getattr(settings.risk, "max_daily_realized_loss_pct", None)
+                        if realized_limit is None:
+                            realized_limit = settings.risk.max_daily_loss_pct
+                        equity_limit = getattr(settings.risk, "max_daily_equity_drawdown_pct", None)
+                        if equity_limit is None and getattr(settings.risk, "enforce_strict_daily_loss_cap", True):
+                            equity_limit = settings.risk.max_daily_loss_pct
+                        realized_pct = max(0.0, -primary_session.daily_realized_pnl) / primary_session.starting_balance * 100.0
+                        equity_pct = max(0.0, primary_session.starting_balance - equity) / primary_session.starting_balance * 100.0
+                        breach = None
+                        if realized_limit is not None and realized_pct >= float(realized_limit):
+                            breach = f"Realized daily loss {realized_pct:.2f}% >= {float(realized_limit):.2f}%"
+                        elif equity_limit is not None and equity_pct >= float(equity_limit):
+                            breach = f"Daily equity drawdown {equity_pct:.2f}% >= {float(equity_limit):.2f}%"
+                        if breach:
+                            self.risk_engine.trip_daily_entry_lockout(breach, current_time=eval_now, account_id=primary_acc_id)
+                            can_proceed = False
+                            gate_reason = breach
 
                 # 3. Yesterday-Balance Capital Floor Shield (today_closing_balance > yesterday_closing_balance)
                 if can_proceed:
                     spread_pts_now = self.latest_market_state.spread_points if self.latest_market_state else 25.0
+                    guard_open_count = (
+                        0
+                        if (is_pyramid_addon and all_existing_profit_locked and cur_balance >= (self.yesterday_closing_balance or 0.0))
+                        else len(open_positions)
+                    )
                     can_proceed, max_pts, gate_reason = self.evaluate_yesterday_balance_guard(
                         current_balance=cur_balance,
                         current_equity=equity,
-                        open_positions_count=len(open_positions),
+                        open_positions_count=guard_open_count,
                         spread_points=spread_pts_now,
                         now=eval_now,
                         daily_profitable_trades=primary_session.daily_profitable_trades,
                     )
 
-                # 4. Mitigated Zone Lockout ($0.50 radius for 3 minutes)
-                if can_proceed and self._is_zone_mitigated(target_signal.side, req_entry, eval_now):
+                # 4. Mitigated Zone Lockout ($1.50 radius for 5 minutes)
+                if can_proceed and not is_pyramid_addon and self._is_zone_mitigated(target_signal.side, req_entry, eval_now):
                     can_proceed = False
-                    gate_reason = f"Mitigated zone lockout: {target_signal.side.value} near {req_entry:.2f} already traded within 3m."
+                    gate_reason = f"Mitigated zone lockout: {target_signal.side.value} near {req_entry:.2f} already traded within 5m."
 
             if can_proceed:
                 saved_daily_pnl = self.risk_engine.daily_pnl
                 prev_recent_sig = self.risk_engine._recent_signals.get(target_signal.strategy_id)
                 prev_mitigated_zones = list(getattr(self.risk_engine, "_mitigated_zones", []))
-                symbol_specs = adapter.get_symbol_specs() if hasattr(adapter, "get_symbol_specs") else None
+                symbol_specs = verified_symbol_specs if isinstance(adapter, MT5ExecutionAdapter) else (
+                    adapter.get_symbol_specs() if hasattr(adapter, "get_symbol_specs") else None
+                )
                 effective_contract_sz = getattr(symbol_specs, "contract_size", settings.contract.contract_size) if symbol_specs else settings.contract.contract_size
+                effective_open_count = (
+                    0
+                    if (is_pyramid_addon and all_existing_profit_locked and equity < 100.0)
+                    else len(open_positions)
+                )
                 try:
                     # Never let LegacyRiskEngine lock daily profit while current balance has not cleared yesterday's close
                     if self.yesterday_closing_balance is not None and cur_balance < (self.yesterday_closing_balance + 1.00) and saved_daily_pnl > 0:
@@ -1056,7 +1665,7 @@ class TradingCoordinator:
                         signal=target_signal,
                         market_state=self.latest_market_state,
                         account_equity=equity,
-                        open_positions_count=len(open_positions),
+                        open_positions_count=effective_open_count,
                         is_broker_connected=adapter.is_connected(),
                         symbol_specs=symbol_specs
                     )
@@ -1065,6 +1674,48 @@ class TradingCoordinator:
 
                 if risk_decision.approved and risk_decision.lot_size > 0:
                     exec_lot = risk_decision.lot_size
+                    if is_pyramid_addon:
+                        lot_scale = float(getattr(settings.risk, "pyramid_lot_scale", 1.0) or 1.0)
+                        if lot_scale < 1.0:
+                            min_v = getattr(symbol_specs, "min_volume", settings.contract.min_lot) if symbol_specs else settings.contract.min_lot
+                            v_step = getattr(symbol_specs, "volume_step", settings.contract.lot_step) if symbol_specs else settings.contract.lot_step
+                            step = v_step if v_step > 0 else 0.01
+                            scaled = math.floor((exec_lot * lot_scale) / step) * step
+                            exec_lot = round(max(min_v, scaled), 2)
+                    # Enforce aggregate open-risk ceiling across all concurrent open positions
+                    max_open_risk_pct = float(getattr(settings.risk, "max_total_open_risk_pct", 4.0) or 0.0)
+                    if max_open_risk_pct > 0 and equity > 0:
+                        account_currency_to_usd = 1.0
+                        aggregate_cost_per_lot = self._estimated_cost_per_lot_usd(
+                            symbol_specs, effective_contract_sz,
+                            float(getattr(symbol_specs, "point_size", settings.contract.point_size) if symbol_specs else settings.contract.point_size),
+                            account_currency_to_usd,
+                            self.latest_market_state.spread_points if self.latest_market_state else 0.0,
+                        )
+                        existing_open_risk_usd = self._estimate_open_positions_risk_usd(
+                            open_positions, effective_contract_sz, account_currency_to_usd, aggregate_cost_per_lot
+                        )
+                        lot_ratio = (exec_lot / risk_decision.lot_size) if risk_decision.lot_size > 0 else 1.0
+                        proposed_risk_usd = float(risk_decision.risk_amount_usd or 0.0) * lot_ratio
+                        total_open_risk_pct = (existing_open_risk_usd + proposed_risk_usd) / equity * 100.0
+                        if total_open_risk_pct > max_open_risk_pct:
+                            if prev_recent_sig is None:
+                                self.risk_engine._recent_signals.pop(target_signal.strategy_id, None)
+                            else:
+                                self.risk_engine._recent_signals[target_signal.strategy_id] = prev_recent_sig
+                            logger.warning(
+                                "Signal %s rejected: aggregate open risk %.2f%% (existing $%.2f + new $%.2f) exceeds cap %.2f%%",
+                                target_signal.signal_id, total_open_risk_pct, existing_open_risk_usd, proposed_risk_usd, max_open_risk_pct,
+                            )
+                            db.record_system_event(
+                                severity="WARNING",
+                                component="TradingCoordinator",
+                                event_type="REJECT_MAX_AGGREGATE_OPEN_RISK",
+                                message=f"Aggregate open risk {total_open_risk_pct:.2f}% exceeds limit {max_open_risk_pct:.2f}%",
+                                correlation_id=target_signal.signal_id,
+                            )
+                            return None
+
                     bracket_ok = True
                     bracket_reason = "OK"
                     if enforce_live_shield:
@@ -1093,6 +1744,12 @@ class TradingCoordinator:
                                 pts_at_lot = round((avail_risk - fric_lot) / max(per_pt_lot, 0.0001), 1)
                                 max_pts = min(max_pts, pts_at_lot)
 
+                        # Ensure volatility-scaled stops up to max_structural_stop_dollars are permitted
+                        # when account balance is healthy and not constrained by a tight surplus floor
+                        struct_cap_pts = round(float(getattr(settings.risk, "max_structural_stop_dollars", 6.50)) / point_sz, 1)
+                        if self.yesterday_closing_balance is None or (cur_balance - self.yesterday_closing_balance) < 1.00 or cur_balance >= 250.0:
+                            max_pts = max(max_pts, struct_cap_pts)
+
                         bracket_ok, effective_sl, effective_tp, bracket_reason = self._resolve_bracket_levels(
                             side=target_signal.side,
                             entry=req_entry,
@@ -1100,7 +1757,7 @@ class TradingCoordinator:
                             raw_tp=raw_tp,
                             max_pts=max_pts,
                             point_sz=point_sz,
-                            min_rr=2.0,
+                            min_rr=float(getattr(settings.risk, "target_rr_multiple", 2.0)),
                         )
                     else:
                         effective_sl = raw_sl
@@ -1136,8 +1793,21 @@ class TradingCoordinator:
                         take_profit=effective_tp,
                         created_at=datetime.now(timezone.utc)
                     )
+                    size_ok, size_reason, safe_lot, final_risk = self._apply_final_stop_risk_cap(
+                        order, equity, symbol_specs, float(risk_decision.risk_amount_usd or 0.0)
+                    )
+                    if not size_ok:
+                        db.record_system_event(
+                            severity="WARNING",
+                            component="TradingCoordinator",
+                            event_type="REJECT_FINAL_STOP_RISK_BUDGET",
+                            message=size_reason,
+                            correlation_id=target_signal.signal_id,
+                        )
+                        return None
+                    order.lot_size = safe_lot
                     order_result = adapter.submit_order(order)
-                    if order_result and order_result.status == OrderStatus.FILLED:
+                    if order_result and order_result.status in (OrderStatus.FILLED, OrderStatus.PARTIALLY_FILLED):
                         filled_px = float(order_result.filled_price or req_entry)
                         self._mitigated_live_zones.append((eval_now, target_signal.side, filled_px))
                         if order_result.ticket:
@@ -1148,7 +1818,11 @@ class TradingCoordinator:
         elif target_signal.is_valid and target_signal.side in (OrderSide.BUY, OrderSide.SELL):
             acc_info = adapter.get_account_info()
             primary_acc_id = str(acc_info.get("login") or settings.mt5.login or "ACTIVE").strip()
-            equity = acc_info.get("equity") or 50.0
+            raw_eq = acc_info.get("equity")
+            if raw_eq is None or float(raw_eq) <= 0:
+                logger.warning("Aborting order evaluation for account #%s: missing or non-positive broker equity (%s)", primary_acc_id, raw_eq)
+                return None
+            equity = float(raw_eq)
             req_entry = target_signal.entry
             raw_sl = target_signal.stop_loss
             raw_tp = target_signal.take_profit
@@ -1159,31 +1833,88 @@ class TradingCoordinator:
             can_trade_primary, primary_reason = multi_account_governor.can_account_trade(
                 primary_acc_id,
                 equity,
+                current_date=eval_now.date() if hasattr(eval_now, "date") else None,
                 now=eval_now
             )
             if can_trade_primary:
                 prev_recent_sig = self.risk_engine._recent_signals.get(target_signal.strategy_id)
                 prev_mitigated_zones = list(getattr(self.risk_engine, "_mitigated_zones", []))
-                symbol_specs = adapter.get_symbol_specs() if hasattr(adapter, "get_symbol_specs") else None
+                symbol_specs = verified_symbol_specs if isinstance(adapter, MT5ExecutionAdapter) else (
+                    adapter.get_symbol_specs() if hasattr(adapter, "get_symbol_specs") else None
+                )
                 effective_contract_sz = getattr(symbol_specs, "contract_size", settings.contract.contract_size) if symbol_specs else settings.contract.contract_size
+                effective_open_count = (
+                    0
+                    if (is_pyramid_addon and all_existing_profit_locked and equity < 100.0)
+                    else len(open_positions)
+                )
                 risk_decision = self.risk_engine.evaluate(
                     signal=target_signal,
                     market_state=self.latest_market_state,
                     account_equity=equity,
-                    open_positions_count=len(open_positions),
+                    open_positions_count=effective_open_count,
                     is_broker_connected=adapter.is_connected(),
                     symbol_specs=symbol_specs,
                     account_id=primary_acc_id
                 )
 
                 if risk_decision.approved and risk_decision.lot_size > 0:
-                    # Enforce physical maximum stop-loss distance ($2.00 structural cap), Green-Day Profit Floor, and >= 2.0:1 R:R
-                    max_pts = 200.0
                     exec_lot = risk_decision.lot_size
                     min_v = getattr(symbol_specs, "min_volume", settings.contract.min_lot) if symbol_specs else settings.contract.min_lot
                     v_step = getattr(symbol_specs, "volume_step", settings.contract.lot_step) if symbol_specs else settings.contract.lot_step
+                    if is_pyramid_addon:
+                        lot_scale = float(getattr(settings.risk, "pyramid_lot_scale", 1.0) or 1.0)
+                        if lot_scale < 1.0:
+                            step = v_step if v_step > 0 else 0.01
+                            scaled = math.floor((exec_lot * lot_scale) / step) * step
+                            exec_lot = round(max(min_v, scaled), 2)
+                    # Enforce aggregate open-risk ceiling across all concurrent open positions
+                    max_open_risk_pct = float(getattr(settings.risk, "max_total_open_risk_pct", 4.0) or 0.0)
+                    if max_open_risk_pct > 0 and equity > 0:
+                        account_currency_to_usd = 1.0
+                        aggregate_cost_per_lot = self._estimated_cost_per_lot_usd(
+                            symbol_specs, effective_contract_sz,
+                            float(getattr(symbol_specs, "point_size", settings.contract.point_size) if symbol_specs else settings.contract.point_size),
+                            account_currency_to_usd,
+                            self.latest_market_state.spread_points if self.latest_market_state else 0.0,
+                        )
+                        existing_open_risk_usd = self._estimate_open_positions_risk_usd(
+                            open_positions, effective_contract_sz, account_currency_to_usd, aggregate_cost_per_lot
+                        )
+                        lot_ratio = (exec_lot / risk_decision.lot_size) if risk_decision.lot_size > 0 else 1.0
+                        proposed_risk_usd = float(risk_decision.risk_amount_usd or 0.0) * lot_ratio
+                        total_open_risk_pct = (existing_open_risk_usd + proposed_risk_usd) / equity * 100.0
+                        if total_open_risk_pct > max_open_risk_pct:
+                            if prev_recent_sig is None:
+                                self.risk_engine._recent_signals.pop(target_signal.strategy_id, None)
+                            else:
+                                self.risk_engine._recent_signals[target_signal.strategy_id] = prev_recent_sig
+                            if hasattr(self.risk_engine, "_mitigated_zones"):
+                                self.risk_engine._mitigated_zones = prev_mitigated_zones
+                            logger.warning(
+                                "Signal %s rejected: aggregate open risk %.2f%% (existing $%.2f + new $%.2f) exceeds cap %.2f%%",
+                                target_signal.signal_id, total_open_risk_pct, existing_open_risk_usd, proposed_risk_usd, max_open_risk_pct,
+                            )
+                            db.record_system_event(
+                                severity="WARNING",
+                                component="TradingCoordinator",
+                                event_type="REJECT_MAX_AGGREGATE_OPEN_RISK",
+                                message=f"Aggregate open risk {total_open_risk_pct:.2f}% exceeds limit {max_open_risk_pct:.2f}%",
+                                correlation_id=target_signal.signal_id,
+                            )
+                            return None
 
-                    primary_session = multi_account_governor.get_or_register_account(primary_acc_id, current_balance=equity)
+                    # Enforce configurable structural stop-loss cap, Green-Day Profit Floor, and >= target R:R
+                    if self.use_h1_macro_profile:
+                        max_pts = max(settings.risk.max_stop_distance_points, getattr(settings.risk, "h1_macro_max_stop_distance_points", 6000.0))
+                    else:
+                        max_pts = round(float(getattr(settings.risk, "max_structural_stop_dollars", 6.50)) / point_sz, 1)
+
+                    primary_session = multi_account_governor.get_or_register_account(
+                        primary_acc_id,
+                        current_balance=equity,
+                        current_date=eval_now.date() if hasattr(eval_now, "date") else None,
+                    )
                     safe_risk_cap_usd = primary_session.get_max_safe_risk_usd()
                     if safe_risk_cap_usd is not None and exec_lot > 0:
                         raw_sl_pts = round(abs(req_entry - raw_sl) / point_sz, 1) if raw_sl > 0 else max_pts
@@ -1240,8 +1971,21 @@ class TradingCoordinator:
                         take_profit=effective_tp,
                         created_at=datetime.now(timezone.utc)
                     )
+                    size_ok, size_reason, safe_lot, final_risk = self._apply_final_stop_risk_cap(
+                            order, equity, symbol_specs, float(risk_decision.risk_amount_usd or 0.0)
+                        )
+                    if not size_ok:
+                        db.record_system_event(
+                            severity="WARNING",
+                            component="TradingCoordinator",
+                            event_type="REJECT_FINAL_STOP_RISK_BUDGET",
+                            message=size_reason,
+                            correlation_id=target_signal.signal_id,
+                        )
+                        return None
+                    order.lot_size = safe_lot
                     order_result = adapter.submit_order(order)
-                    if order_result and order_result.status == OrderStatus.FILLED and order_result.ticket:
+                    if order_result and order_result.status in (OrderStatus.FILLED, OrderStatus.PARTIALLY_FILLED) and order_result.ticket:
                         filled_px = float(order_result.filled_price or req_entry)
                         self._initial_risk_dist_by_ticket[order_result.ticket] = round(abs(filled_px - effective_sl), 2)
             else:
@@ -1368,7 +2112,7 @@ class TradingCoordinator:
             )
 
         # Allow continuous multi-trade compounding up to max_daily_profitable_trades (default 5 trades)
-        # Sizing stop loss to standard micro-scalp distance (250-350 pts / $2.50-$3.50) without prematurely freezing trading
+        # Sizing stop loss to standard micro-scalp distance (250-350 pts / $2.50-$3.50) unless wider volatility cap applies
         scalp_risk_pts = 350.0
         return True, scalp_risk_pts, "ELIGIBLE_MULTI_TRADE_SCALPING"
 
@@ -1425,19 +2169,16 @@ class TradingCoordinator:
             settings.risk.max_open_positions,
             tier_params.get("max_concurrent_positions", settings.risk.max_open_positions),
         )
-        is_live_oct19 = self.use_oct19_core and settings.trading_mode == TradingMode.LIVE
         launch_trailing_at_be = getattr(settings.risk, "launch_trailing_at_break_even", False)
-        be_trigger = max(settings.risk.break_even_trigger_points, 160.0) if is_live_oct19 else settings.risk.break_even_trigger_points
-        be_lock = max(settings.risk.break_even_lock_points, 35.0) if is_live_oct19 else settings.risk.break_even_lock_points
-        if launch_trailing_at_be:
-            trailing_trigger = be_trigger
-        elif is_live_oct19:
-            trailing_trigger = max(settings.risk.trailing_trigger_points, 240.0)
-        else:
-            trailing_trigger = settings.risk.trailing_trigger_points
-        trailing_dist = max(settings.risk.trailing_distance_points, 110.0) if is_live_oct19 else settings.risk.trailing_distance_points
+        be_trigger = settings.risk.break_even_trigger_points
+        be_lock = settings.risk.break_even_lock_points
+        trailing_trigger = be_trigger if launch_trailing_at_be else settings.risk.trailing_trigger_points
+        trailing_dist = settings.risk.trailing_distance_points
 
-        if equity and equity > 0 and equity < 50.0:
+        strict_daily = getattr(settings.risk, "enforce_strict_daily_loss_cap", True)
+        if strict_daily:
+            eff_daily_loss_pct = settings.risk.max_daily_loss_pct
+        elif equity and equity > 0 and equity < 50.0:
             eff_daily_loss_pct = max(settings.risk.max_daily_loss_pct, 20.0)
         elif equity and equity > 0 and self.use_oct19_core and equity < 250.0:
             eff_daily_loss_pct = max(settings.risk.max_daily_loss_pct, 8.0)
@@ -1456,15 +2197,40 @@ class TradingCoordinator:
             "max_risk_per_trade_pct": settings.risk.max_risk_per_trade_pct,
             "max_daily_loss_pct": settings.risk.max_daily_loss_pct,
             "effective_daily_loss_pct": eff_daily_loss_pct,
+            "max_drawdown_pct": settings.risk.max_drawdown_pct,
+            "max_consecutive_losses": settings.risk.max_consecutive_losses,
+            "max_directional_consecutive_losses": getattr(settings.risk, "max_directional_consecutive_losses", 2),
+            "directional_loss_cooldown_minutes": getattr(settings.risk, "directional_loss_cooldown_minutes", 60),
+            "max_daily_trades": getattr(settings.risk, "max_daily_trades", 10),
+            "max_session_trades": getattr(settings.risk, "max_session_trades", 5),
+            "max_total_open_risk_pct": getattr(settings.risk, "max_total_open_risk_pct", 4.0),
             "max_open_positions": settings.risk.max_open_positions,
             "effective_max_positions": max_positions,
             "min_risk_reward_ratio": settings.risk.min_risk_reward_ratio,
+            "enable_immediate_positive_lock": getattr(settings.risk, "enable_immediate_positive_lock", True),
+            "positive_lock_trigger_points": getattr(settings.risk, "positive_lock_trigger_points", 40.0),
+            "positive_lock_points": getattr(settings.risk, "positive_lock_points", 15.0),
+            "enable_win_round_pause": getattr(settings.risk, "enable_win_round_pause", True),
+            "wins_per_round": getattr(settings.risk, "wins_per_round", 2),
+            "win_round_pause_mode": getattr(settings.risk, "win_round_pause_mode", "NEXT_SESSION"),
+            "win_round_cooldown_minutes": getattr(settings.risk, "win_round_cooldown_minutes", 90),
+            "enable_trend_pyramiding": getattr(settings.risk, "enable_trend_pyramiding", True),
+            "pyramid_require_profit_lock": getattr(settings.risk, "pyramid_require_profit_lock", True),
+            "pyramid_min_step_points": getattr(settings.risk, "pyramid_min_step_points", 100.0),
+            "pyramid_max_add_ons": getattr(settings.risk, "pyramid_max_add_ons", 2),
+            "enable_r_multiple_ratchet": getattr(settings.risk, "enable_r_multiple_ratchet", False),
+            "enable_step2_ratchet": getattr(settings.risk, "enable_step2_ratchet", False),
             "enable_break_even": settings.risk.enable_break_even,
+            "break_even_min_r_multiple": getattr(settings.risk, "break_even_min_r_multiple", 0.0),
             "break_even_trigger_points": be_trigger,
             "break_even_lock_points": be_lock,
             "enable_trailing_stop": settings.risk.enable_trailing_stop,
+            "trailing_min_r_multiple": getattr(settings.risk, "trailing_min_r_multiple", 0.0),
             "trailing_trigger_points": trailing_trigger,
             "trailing_distance_points": trailing_dist,
+            "atr_stop_multiplier": getattr(settings.risk, "atr_stop_multiplier", 1.10),
+            "min_structural_stop_dollars": getattr(settings.risk, "min_structural_stop_dollars", 1.80),
+            "max_structural_stop_dollars": getattr(settings.risk, "max_structural_stop_dollars", 6.50),
             "contract_size": settings.contract.contract_size,
             "point_size": settings.contract.point_size,
         }
@@ -1491,6 +2257,10 @@ class TradingCoordinator:
 
         today_utc = datetime.now(timezone.utc).date()
         green_locked = bool(self._green_day_locked_date == today_utc)
+        win_round_paused, win_round_pause_reason = self.risk_engine.is_win_round_paused(
+            datetime.now(timezone.utc),
+            session_name=self.latest_market_state.session if self.latest_market_state else None,
+        )
 
         return {
             "app_name": settings.app_name,
@@ -1506,6 +2276,10 @@ class TradingCoordinator:
             "actual_today_pnl": self.actual_today_pnl,
             "green_day_locked": green_locked,
             "green_day_lock_reason": self._green_day_lock_reason if green_locked else None,
+            "round_winning_trades": getattr(self.risk_engine, "round_winning_trades", 0),
+            "wins_per_round": getattr(settings.risk, "wins_per_round", 2),
+            "win_round_paused": win_round_paused,
+            "win_round_pause_reason": win_round_pause_reason,
             "verified_account_mode": getattr(self.mt5_adapter, "get_verified_account_mode", lambda: "UNKNOWN")() if self.mt5_adapter else "UNKNOWN",
             "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
             "open_positions": [p.model_dump(mode="json") for p in adapter.get_open_positions()],

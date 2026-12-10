@@ -81,46 +81,39 @@ class LiveTrader:
 
         coordinator.feed.load_historical_candles(TimeFrame.M15, candles)
 
-        # Also prime D1 candles (for accurate PDH/PDL) and M1 candles (for impulse velocity)
+        # Also prime H1/H4 (for macro Donchian/EMA trend filter), D1 (PDH/PDL), and M1 (impulse velocity)
         try:
             def _fetch_aux():
+                h1_r = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_H1, 0, 120) if hasattr(mt5, "TIMEFRAME_H1") else None
+                h4_r = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_H4, 0, 80) if hasattr(mt5, "TIMEFRAME_H4") else None
                 d1_r = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_D1, 0, 30) if hasattr(mt5, "TIMEFRAME_D1") else None
                 m1_r = mt5.copy_rates_from_pos(self._symbol, mt5.TIMEFRAME_M1, 0, 60) if hasattr(mt5, "TIMEFRAME_M1") else None
-                return d1_r, m1_r
+                return h1_r, h4_r, d1_r, m1_r
 
-            d1_rates, m1_rates = run_on_mt5_thread(_fetch_aux, timeout=3.0)
-            if d1_rates is not None and len(d1_rates) > 0:
-                d1_candles = [
-                    Candle(
-                        symbol="XAUUSD",
-                        timeframe=TimeFrame.D1,
-                        timestamp=coordinator.mt5_adapter.broker_ts_to_utc(int(r['time'])),
-                        open=float(r['open']),
-                        high=float(r['high']),
-                        low=float(r['low']),
-                        close=float(r['close']),
-                        volume=float(r['tick_volume'])
-                    )
-                    for r in d1_rates
-                ]
-                coordinator.feed.load_historical_candles(TimeFrame.D1, d1_candles)
-            if m1_rates is not None and len(m1_rates) > 0:
-                m1_candles = [
-                    Candle(
-                        symbol="XAUUSD",
-                        timeframe=TimeFrame.M1,
-                        timestamp=coordinator.mt5_adapter.broker_ts_to_utc(int(r['time'])),
-                        open=float(r['open']),
-                        high=float(r['high']),
-                        low=float(r['low']),
-                        close=float(r['close']),
-                        volume=float(r['tick_volume'])
-                    )
-                    for r in m1_rates
-                ]
-                coordinator.feed.load_historical_candles(TimeFrame.M1, m1_candles)
+            h1_rates, h4_rates, d1_rates, m1_rates = run_on_mt5_thread(_fetch_aux, timeout=4.0)
+            for tf_enum, raw_rates in (
+                (TimeFrame.H1, h1_rates),
+                (TimeFrame.H4, h4_rates),
+                (TimeFrame.D1, d1_rates),
+                (TimeFrame.M1, m1_rates),
+            ):
+                if raw_rates is not None and len(raw_rates) > 0:
+                    tf_candles = [
+                        Candle(
+                            symbol="XAUUSD",
+                            timeframe=tf_enum,
+                            timestamp=coordinator.mt5_adapter.broker_ts_to_utc(int(r['time'])),
+                            open=float(r['open']),
+                            high=float(r['high']),
+                            low=float(r['low']),
+                            close=float(r['close']),
+                            volume=float(r['tick_volume'])
+                        )
+                        for r in raw_rates
+                    ]
+                    coordinator.feed.load_historical_candles(tf_enum, tf_candles)
         except Exception as e:
-            logger.debug(f"Auxiliary D1/M1 warm-up note: {e}")
+            logger.debug(f"Auxiliary H1/H4/D1/M1 warm-up note: {e}")
 
         coordinator.latest_market_state = coordinator.state_engine.build_current_state()
         logger.info(f"Loaded {len(candles)} real broker M15 candles. Indicators primed!")

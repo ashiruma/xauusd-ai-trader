@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
-import { verifyMemberOrAdminAuth } from '@/lib/admin';
+import { canViewMasterBrokerAccount, resolveBrokerTelemetryAccess } from '@/lib/server/tenant-guard';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: Request) {
-  if (!(await verifyMemberOrAdminAuth(req))) {
+  const access = await resolveBrokerTelemetryAccess(req);
+  if (!access.authenticated) {
     return NextResponse.json({ error: 'Unauthorized', is_connected: false, mt5_connected: false }, { status: 401 });
   }
   const apiBase = getTradingApiBase(req);
@@ -31,6 +32,20 @@ export async function GET(req: Request) {
 
     if (res.ok) {
       const data = await res.json();
+      const connectedLogin = data.account?.login ?? data.active_account ?? null;
+      if (!canViewMasterBrokerAccount(access, connectedLogin)) {
+        return NextResponse.json({
+          running: Boolean(data.running),
+          trading_mode: data.trading_mode || 'PAPER',
+          symbol: data.symbol || 'XAUUSD.m',
+          mt5_connected: false,
+          is_connected: false,
+          status: 'NO_ISOLATED_WORKER',
+          account: {},
+          active_account: null,
+          message: 'No isolated MT5 worker is reporting this member account.',
+        });
+      }
       const isOnline = Boolean(
         data.is_connected ||
         data.mt5_connected ||
@@ -56,6 +71,20 @@ export async function GET(req: Request) {
 
       if (fallbackRes.ok) {
         const fbData = await fallbackRes.json();
+        const connectedLogin = fbData.account?.login ?? fbData.active_account ?? null;
+        if (!canViewMasterBrokerAccount(access, connectedLogin)) {
+          return NextResponse.json({
+            running: Boolean(fbData.running),
+            trading_mode: fbData.trading_mode || 'PAPER',
+            symbol: fbData.symbol || 'XAUUSD.m',
+            mt5_connected: false,
+            is_connected: false,
+            status: 'NO_ISOLATED_WORKER',
+            account: {},
+            active_account: null,
+            message: 'No isolated MT5 worker is reporting this member account.',
+          });
+        }
         const isOnline = Boolean(fbData.broker_connected || fbData.is_connected || fbData.mt5_connected);
         return NextResponse.json({
           running: true,

@@ -29,6 +29,7 @@ import InstitutionalGeoSchema from '@/components/InstitutionalGeoSchema';
 import AiAssistantWidget from '@/components/AiAssistantWidget';
 import AnalyticsTracker from '@/components/common/AnalyticsTracker';
 import { VoiceReaderProvider } from '@/components/providers/VoiceReaderProvider';
+import { PartnerProvider } from '@/components/providers/PartnerProvider';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.velarion.co.ke'),
@@ -157,17 +158,19 @@ export default function RootLayout({
           strategy="afterInteractive"
           crossOrigin="anonymous"
         />
-        <VoiceReaderProvider>
-          <Suspense fallback={null}>
-            <AnalyticsTracker />
-          </Suspense>
-          <Navbar />
-          <main style={{ flex: 1 }}>
-            {children}
-          </main>
-          <AiAssistantWidget />
-          <Footer />
-        </VoiceReaderProvider>
+        <PartnerProvider>
+          <VoiceReaderProvider>
+            <Suspense fallback={null}>
+              <AnalyticsTracker />
+            </Suspense>
+            <Navbar />
+            <main style={{ flex: 1 }}>
+              {children}
+            </main>
+            <AiAssistantWidget />
+            <Footer />
+          </VoiceReaderProvider>
+        </PartnerProvider>
       </body>
     </html>
   );

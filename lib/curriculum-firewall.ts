@@ -17,6 +17,7 @@ export interface FirewallCheckParams {
   isLinked?: boolean;
   isFunded?: boolean;
   isAdmin?: boolean;
+  activePartnerCode?: string;
 }
 
 export type FirewallGateReason =
@@ -57,6 +58,7 @@ export function evaluateLessonAccess({
   isLinked = false,
   isFunded = false,
   isAdmin = false,
+  activePartnerCode = 'tohstb0d83',
 }: FirewallCheckParams): FirewallResult {
   const nextAllowed = getNextSequentialLesson(completedLessons);
 
@@ -101,12 +103,12 @@ export function evaluateLessonAccess({
         allowed: false,
         gateReason: 'link_required',
         nextAllowedLesson: nextAllowed,
-        message: 'Checkpoint 01 Firewall: Link your JustMarkets MT5 account under partner code tohstb0d83 to unlock Lessons 3 to 5.',
+        message: `Checkpoint 01 Firewall: Link your JustMarkets MT5 account under partner code ${activePartnerCode} to unlock Lessons 3 to 5.`,
       };
     }
   }
 
-  // 5. Milestone 2 Check: Lessons 6 to 40 require funded JustMarkets account to finish school
+  // 5. Milestone 2 Check: Lessons 6 to 48 require funded JustMarkets account to finish school
   if (lessonNum >= 6) {
     const hasFoundationCompleted = [1, 2, 3, 4, 5].every((n) => completedLessons.includes(n));
     if (!hasFoundationCompleted && !isAlreadyCompleted) {

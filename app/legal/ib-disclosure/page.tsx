@@ -2,13 +2,18 @@ import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
 
 export const metadata: Metadata = {
   title: 'Affiliate & Conflict Disclosure | Velarion',
   description: 'How Velarion’s JustMarkets affiliate relationship may be compensated and what it means for visitors.',
 };
 
-export default function IbDisclosurePage() {
+export const dynamic = 'force-dynamic';
+
+export default async function IbDisclosurePage() {
+  const partnerState = await getPartnerRotationState();
+  const activePartnerCode = partnerState.activeCode || DEFAULT_PARTNER_CONFIG.primaryCode;
   return (
     <div style={{ maxWidth: '880px', margin: '48px auto 80px', padding: '0 24px' }}>
       <nav aria-label="Breadcrumb" style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '20px' }}>
@@ -37,7 +42,7 @@ export default function IbDisclosurePage() {
           Affiliate Relationship Summary
         </div>
         <p style={{ fontSize: '13.5px', color: 'var(--text-primary)', lineHeight: 1.6, margin: 0 }}>
-          Velarion is an independent education and affiliate platform. <strong>JustMarkets</strong> provides brokerage services and manages client accounts, deposits, withdrawals, and trade execution. Velarion may receive affiliate compensation under the applicable partner agreement when visitors use our referral link or code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>.
+          Velarion is an independent education and affiliate platform. <strong>JustMarkets</strong> provides brokerage services and manages client accounts, deposits, withdrawals, and trade execution. Velarion may receive affiliate compensation under the applicable partner agreement when visitors use our referral link or code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{activePartnerCode}</code>.
         </p>
       </div>
 

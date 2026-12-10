@@ -119,6 +119,16 @@ class MarketState(BaseModel):
     regime: MarketRegimeType
     trend_description: str
 
+    # Higher-Timeframe Macro Context (strictly closed H1/H4 bars, zero lookahead)
+    h1_ema_20: Optional[float] = None
+    h1_ema_50: Optional[float] = None
+    h1_atr_14: Optional[float] = None
+    h1_high_20: Optional[float] = None
+    h1_low_20: Optional[float] = None
+    h4_ema_10: Optional[float] = None
+    h4_ema_25: Optional[float] = None
+    prev_m15_close: Optional[float] = None
+
     # Live Candle & Impulse Microstructure (optional for backward compatibility)
     last_candle_open: Optional[float] = None
     last_candle_high: Optional[float] = None
@@ -191,6 +201,8 @@ class RiskDecision(BaseModel):
 class OrderStatus(str, Enum):
     PENDING = "PENDING"
     FILLED = "FILLED"
+    PARTIALLY_FILLED = "PARTIALLY_FILLED"
+    EXECUTION_UNKNOWN = "EXECUTION_UNKNOWN"
     REJECTED = "REJECTED"
     CANCELLED = "CANCELLED"
     CLOSED = "CLOSED"
@@ -213,6 +225,11 @@ class Order(BaseModel):
     created_at: datetime
     executed_at: Optional[datetime] = None
     ticket: Optional[int] = None
+    actual_volume: Optional[float] = None
+    broker_order_id: Optional[int] = None
+    broker_deal_id: Optional[int] = None
+    position_ticket: Optional[int] = None
+    protective_stop_verified: Optional[bool] = None
     error_message: Optional[str] = None
 
 

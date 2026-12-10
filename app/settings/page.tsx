@@ -3,8 +3,14 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
+import { getConfiguredAdminAccountId, hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
 import MemberNav from '@/components/MemberNav';
 import SettingsClientPanel from '@/components/settings/SettingsClientPanel';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Settings & Support | Velarion Member Portal',
@@ -14,22 +20,42 @@ export const metadata: Metadata = {
 
 export default async function SettingsPage() {
   const cookieStore = await cookies();
+  let supabaseUser: { id: string; email?: string } | null = null;
+  let profileMt5Id: string | null = null;
+  let isAdmin = false;
+  let isApproved = false;
+
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      supabaseUser = data.user;
+      const profile = await loadMemberProfile(supabase, data.user);
+      profileMt5Id = profile.mt5AccountId;
+      isAdmin = profile.isAdmin;
+      isApproved = profile.isApproved;
+    }
+  } catch {
+    // Supabase fallback
+  }
+
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
 
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
-  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
   const isOwner = Boolean(
     hasAdminMasterCookie(adminToken) ||
-    session?.role === 'admin'
+    session?.role === 'admin' ||
+    isAdmin
   );
 
-  if (!session && !isOwner) {
+  if (!supabaseUser && !session && !isOwner) {
     redirect('/login?redirect=/settings');
   }
 
-  const userEmail = session?.email || (isOwner ? 'coordinator@velarion.internal' : 'trader@velarion.internal');
-  const accountId = session?.mt5Account || session?.accountId || (isOwner ? (getConfiguredAdminAccountId() || 'UNLINKED') : 'UNLINKED');
+  const partnerState = await getPartnerRotationState();
+  const userEmail = supabaseUser?.email || session?.email || (isOwner ? 'coordinator@velarion.internal' : 'trader@velarion.internal');
+  const accountId = profileMt5Id || session?.mt5Account || session?.accountId || (isOwner ? (getConfiguredAdminAccountId() || 'UNLINKED') : 'UNLINKED');
 
   return (
     <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
@@ -57,8 +83,8 @@ export default async function SettingsPage() {
           accountId={accountId}
           userEmail={userEmail}
           isOwner={isOwner}
-          isVerified={Boolean(isOwner || session?.verified)}
-          partnerCode="tohstb0d83"
+          isVerified={Boolean(isOwner || isApproved || session?.verified)}
+          partnerCode={session?.partnerCode || partnerState.activeCode}
         />
       </main>
     </div>

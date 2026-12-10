@@ -28,6 +28,7 @@ class PerformanceEngine:
                 "average_loss_usd": 0.0,
                 "max_drawdown_usd": 0.0,
                 "max_drawdown_pct": 0.0,
+                "max_consecutive_wins": 0,
                 "max_consecutive_losses": 0,
                 "avg_holding_time_minutes": 0.0,
                 "by_strategy": {},
@@ -61,14 +62,22 @@ class PerformanceEngine:
         max_dd_usd = float(np.max(drawdowns)) if len(drawdowns) > 0 else 0.0
         max_dd_pct = float(np.max(drawdowns / running_max * 100.0)) if len(drawdowns) > 0 else 0.0
 
-        # Max consecutive losses
+        # Max consecutive wins and losses
+        max_consec_wins = 0
+        current_win_streak = 0
         max_consec_losses = 0
         current_consec = 0
         for p in pnls:
-            if p < 0:
+            if p > 0:
+                current_win_streak += 1
+                max_consec_wins = max(max_consec_wins, current_win_streak)
+                current_consec = 0
+            elif p < 0:
                 current_consec += 1
                 max_consec_losses = max(max_consec_losses, current_consec)
+                current_win_streak = 0
             else:
+                current_win_streak = 0
                 current_consec = 0
 
         # Holding times
@@ -125,6 +134,7 @@ class PerformanceEngine:
             "average_loss_usd": round(avg_loss, 2),
             "max_drawdown_usd": round(max_dd_usd, 2),
             "max_drawdown_pct": round(max_dd_pct, 2),
+            "max_consecutive_wins": max_consec_wins,
             "max_consecutive_losses": max_consec_losses,
             "avg_holding_time_minutes": round(avg_holding_time, 1),
             "by_strategy": format_breakdown(by_strategy),

@@ -2,6 +2,7 @@ import React from 'react';
 import { Metadata } from 'next';
 import { DOCUMENTED_MODELS, DOCUMENTED_MODELS_COUNT } from '@/lib/site-data';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { getPartnerRotationState } from '@/lib/server/partner-store';
 import PageHero from '@/components/shared/PageHero';
 import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
 import SectionHeader from '@/components/shared/SectionHeader';
@@ -20,7 +21,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function StrategiesPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function StrategiesPage() {
+  const partnerState = await getPartnerRotationState();
+  const activePartnerCode = partnerState.activeCode || DEFAULT_PARTNER_CONFIG.primaryCode;
   return (
     <div className="rd-page">
       <style>{`
@@ -44,7 +49,7 @@ export default function StrategiesPage() {
         eyebrowPrimary="Trading Strategies"
         eyebrowSecondary={`${DOCUMENTED_MODELS_COUNT} Documented Models • Capital Preservation Protocol`}
         title="Develop a Structured Trading Approach."
-        description={`Explore ${DOCUMENTED_MODELS_COUNT} documented methodologies—from structural setups to Order Flow Absorption & GEX Confluence—presented as disciplined educational frameworks under partner governance (${DEFAULT_PARTNER_CONFIG.primaryCode}), not performance claims.`}
+        description={`Explore ${DOCUMENTED_MODELS_COUNT} documented methodologies—from structural setups to Order Flow Absorption & GEX Confluence—presented as disciplined educational frameworks under partner governance (${activePartnerCode}), not performance claims.`}
       />
 
       {/* Risk Notice Strip */}

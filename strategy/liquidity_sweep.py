@@ -6,7 +6,7 @@ capitalizing on rapid mean-reversion rejections with asymmetric R:R.
 
 from datetime import timedelta
 from typing import Optional
-from config.settings import OrderSide, MarketRegimeType, SessionName
+from config.settings import OrderSide, MarketRegimeType, SessionName, settings
 from data.models import MarketState, CandidateSetup
 from strategy.base import BaseStrategy
 
@@ -26,6 +26,10 @@ class LiquiditySweepStrategy(BaseStrategy):
 
         price = state.current_price
         atr = max(state.atr_14, 1.2)
+        atr_mult = float(getattr(settings.risk, "atr_stop_multiplier", 1.10) or 1.10)
+        min_sl_usd = float(getattr(settings.risk, "min_structural_stop_dollars", 1.80) or 1.80)
+        max_sl_usd = float(getattr(settings.risk, "max_structural_stop_dollars", 6.50) or 6.50)
+        target_rr = float(getattr(settings.risk, "target_rr_multiple", 2.00) or 2.00)
         macro_bull_stack = (state.ema_21 > state.ema_50 >= state.ema_200) and (price > state.ema_21)
         macro_bear_stack = (state.ema_21 < state.ema_50 <= state.ema_200) and (price < state.ema_21)
 
@@ -54,15 +58,15 @@ class LiquiditySweepStrategy(BaseStrategy):
                             continue
 
                     if state.rsi_14 <= 54.0:
-                        sl_dist = round(min(max(0.85 * atr, 1.40), 3.20), 2)
+                        sl_dist = round(min(max(atr_mult * atr, min_sl_usd), max_sl_usd), 2)
                         sl = round(max(min(price, support_level) - 0.35, price - sl_dist), 2)
-                        sl = round(min(sl, price - 1.20), 2)
-                        sl = round(max(sl, price - 3.50), 2)
+                        sl = round(min(sl, price - min_sl_usd), 2)
+                        sl = round(max(sl, price - max_sl_usd), 2)
                         risk_dist = round(price - sl, 2)
-                        if risk_dist <= 0 or risk_dist > 3.50:
+                        if risk_dist <= 0 or risk_dist > max_sl_usd:
                             continue
 
-                        tp = round(price + (1.60 * risk_dist), 2)
+                        tp = round(price + (target_rr * risk_dist), 2)
                         rr = round((tp - price) / risk_dist, 2)
                         if rr < 1.3:
                             continue
@@ -104,15 +108,15 @@ class LiquiditySweepStrategy(BaseStrategy):
                             continue
 
                     if state.rsi_14 >= 46.0:
-                        sl_dist = round(min(max(0.85 * atr, 1.40), 3.20), 2)
+                        sl_dist = round(min(max(atr_mult * atr, min_sl_usd), max_sl_usd), 2)
                         sl = round(min(max(price, resistance_level) + 0.35, price + sl_dist), 2)
-                        sl = round(max(sl, price + 1.20), 2)
-                        sl = round(min(sl, price + 3.50), 2)
+                        sl = round(max(sl, price + min_sl_usd), 2)
+                        sl = round(min(sl, price + max_sl_usd), 2)
                         risk_dist = round(sl - price, 2)
-                        if risk_dist <= 0 or risk_dist > 3.50:
+                        if risk_dist <= 0 or risk_dist > max_sl_usd:
                             continue
 
-                        tp = round(price - (1.60 * risk_dist), 2)
+                        tp = round(price - (target_rr * risk_dist), 2)
                         rr = round((price - tp) / risk_dist, 2)
                         if rr < 1.3:
                             continue

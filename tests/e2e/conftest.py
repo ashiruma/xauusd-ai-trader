@@ -97,6 +97,7 @@ class FakeMT5Terminal:
             visible=True,
             filling_mode=self.filling_mode,
             point=0.01,
+            trade_contract_size=100.0,
             trade_tick_size=0.01,
             spread=int(round((self.ask - self.bid) * 100))
         )

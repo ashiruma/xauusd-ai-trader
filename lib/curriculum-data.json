@@ -19,12 +19,12 @@
       "quiz": {
         "question": "Why does the Forex market operate continuously 24 hours a day during the business week?",
         "options": [
-          "Because trading takes place on one centralized exchange located in London that never closes.",
-          "Because as one major financial hub closes, another opens across global time zones (Sydney, Tokyo, London, New York).",
-          "Because automated retail algorithms never sleep, eliminating the need for banking hours.",
-          "Because government regulations mandate 24-hour trading across all asset classes."
+          "Major financial hubs open sequentially across global time zones (Sydney, Tokyo, London, NY).",
+          "Because trading takes place on one centralized London bullion exchange that stays open continuously.",
+          "Because retail trading algorithms submit orders over weekends to compensate for closed commercial banks.",
+          "Because sovereign central banks mandate fixed 24-hour exchange windows across all global stock exchanges."
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "The Forex market is decentralized (Over-the-Counter) and operates across consecutive global time zones. As Asian markets wind down, European markets open, followed by North American markets."
       },
       "legacyLessonNum": 1,
@@ -51,10 +51,10 @@
       "quiz": {
         "question": "What is the primary role of Tier-1 commercial banks in the foreign exchange ecosystem?",
         "options": [
-          "They set fixed exchange rates for retail tourists.",
-          "They act as primary liquidity providers, quoting continuous bid and ask prices to the interbank market.",
-          "They guarantee that retail traders will never experience losses.",
-          "They print physical fiat currency for sovereign nations."
+          "They set fixed retail exchange rates once per day for currency conversion desks.",
+          "They act as primary liquidity providers, quoting continuous two-way bid and ask prices.",
+          "They underwrite retail trader margin accounts against negative slippage during major releases.",
+          "They match only retail client limit orders without participating in interbank price discovery."
         ],
         "correct": 1,
         "explanation": "Tier-1 commercial banks form the interbank network, providing massive pools of liquidity and quoting competitive bid/ask prices to institutional and broker participants."
@@ -83,12 +83,12 @@
       "quiz": {
         "question": "In the currency pair GBP/USD quoted at 1.2800, what does this exchange rate mean?",
         "options": [
-          "1 US Dollar equals 1.28 British Pounds.",
-          "1 British Pound costs 1.28 US Dollars.",
-          "The British Pound has decreased in value by 1.28% today.",
-          "You must deposit 1,280 GBP to trade the pair."
+          "1 US Dollar is equal to 1.2800 British Pounds.",
+          "The British Pound appreciated by 1.28% during London.",
+          "1 British Pound costs 1.2800 US Dollars.",
+          "You must hold 1,280 GBP in margin to trade one micro-lot."
         ],
-        "correct": 1,
+        "correct": 2,
         "explanation": "The first currency (GBP) is the Base Currency. The price tells you how much of the second currency (USD) is required to purchase 1 unit of the base currency: 1 GBP = $1.28 USD."
       },
       "legacyLessonNum": 3,
@@ -115,12 +115,12 @@
       "quiz": {
         "question": "If you wish to open an immediate BUY position on EUR/USD, which price will your order execute at?",
         "options": [
-          "The Bid Price",
-          "The Ask Price",
-          "The Midpoint between Bid and Ask",
-          "The closing price of the previous 1-hour candle"
+          "The prevailing Bid Price quoted in Market Watch",
+          "The closing price of the prior 1-hour candlestick",
+          "The midpoint average between Bid and Ask prices",
+          "The prevailing Ask Price quoted in Market Watch"
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "Buyers always pay the Ask price, while sellers receive the Bid price. The difference between the two is the spread."
       },
       "legacyLessonNum": 4,
@@ -147,12 +147,12 @@
       "quiz": {
         "question": "What happens to the bid-ask spread during high-impact news releases or the daily session rollover?",
         "options": [
-          "It drops to exactly zero.",
-          "It typically widens due to temporary drops in interbank liquidity and higher risk pricing by banks.",
-          "It is locked by central bank regulators.",
-          "It only changes for retail traders, not banks."
+          "Spreads widen as liquidity providers pull tight quotes to manage risk.",
+          "It compresses to zero because retail volume drops off.",
+          "It remains permanently locked at its London-session average.",
+          "It narrows only on Gold while widening exclusively on JPY crosses."
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "During periods of high uncertainty or low liquidity (such as rollover hours or major news), liquidity providers widen their quotes to compensate for inventory risk."
       },
       "legacyLessonNum": 5,
@@ -213,7 +213,7 @@
         "options": [
           "$10.00",
           "$1.00",
-          "$0.10 (10 cents)",
+          "$0.10 per pip",
           "$0.01 (1 cent)"
         ],
         "correct": 2,
@@ -246,12 +246,12 @@
       "quiz": {
         "question": "Why does true ECN/STP agency execution reduce broker conflict of interest compared to an opaque dealing desk?",
         "options": [
-          "Because ECN brokers guarantee every trade will end in profit.",
-          "Because ECN brokers route orders to external liquidity pools and earn a transparent fee or commission regardless of whether the trader wins or loses.",
-          "Because ECN accounts eliminate market volatility during CPI and NFP releases.",
-          "Because ECN brokers waive margin collateral requirements."
+          "Because ECN brokers guarantee positive slippage on every market execution.",
+          "Because ECN accounts waive initial margin requirements on leveraged commodity contracts.",
+          "Because ECN accounts eliminate spread widening during high-impact CPI and NFP releases.",
+          "ECN brokers route flow externally and earn fixed fees regardless of outcome."
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "In an agency/ECN model, the broker does not profit from client losses; revenue comes from transparent volume-based commissions or spread markups."
       }
     },
@@ -277,12 +277,12 @@
       "quiz": {
         "question": "Why are three days of overnight swap charges typically applied to positions held through Wednesday rollover?",
         "options": [
-          "Because brokers charge a weekend penalty fee exclusively to retail traders on Wednesdays.",
-          "Because spot FX and bullion settle on a T+2 banking cycle, making Wednesday rollover cover Saturday and Sunday bank settlement.",
-          "Because global central banks double interest rates every Wednesday afternoon.",
-          "Because Wednesday trading hours are three times longer than Monday trading hours."
+          "Because spot FX and bullion settle T+2, incorporating weekend rollover on Wednesday.",
+          "Because brokers apply a midweek administrative surcharge on profitable intraday trades.",
+          "Because central bank policy rates automatically triple between London and New York close.",
+          "Because interbank rollover windows extend to 72 hours every Wednesday evening."
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "Due to standard T+2 settlement conventions in spot banking markets, positions carried past Wednesday 21:00–22:00 UTC roll across the weekend settlement dates."
       }
     },
@@ -305,10 +305,10 @@
       "quiz": {
         "question": "What happens if your account Equity falls below your broker's Stop-Out margin level?",
         "options": [
-          "The broker deposits additional emergency funds into your account.",
-          "Your open positions are automatically closed by the broker to prevent negative balance.",
-          "Your account leverage automatically increases to 1:1000.",
-          "Nothing happens until you manually click close."
+          "The broker extends an interest-free credit line until price recovers.",
+          "Open positions auto-liquidate to prevent a negative account balance.",
+          "Account leverage steps up automatically to reduce used margin pressure.",
+          "Pending limit orders convert into market hedges until equity stabilizes."
         ],
         "correct": 1,
         "explanation": "A Stop-Out is an automated risk safety measure where the broker closes active positions at current market prices when equity cannot support required margin."
@@ -370,11 +370,11 @@
         "question": "Which keyboard shortcut opens the Order Ticket dialog in MetaTrader 5?",
         "options": [
           "Ctrl + Z",
-          "F9",
+          "Ctrl + T",
           "Alt + F4",
-          "Ctrl + T"
+          "F9"
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "Pressing F9 in MT5 opens the New Order ticket dialog directly."
       },
       "legacyLessonNum": 10,
@@ -401,12 +401,12 @@
       "quiz": {
         "question": "Why should a trader never move or widen their Stop-Loss further away when a trade is in negative territory?",
         "options": [
-          "Because MT5 charges extra commission for moving orders.",
-          "Because moving the stop-loss breaks risk parameters, invites uncontrolled drawdown, and turns disciplined trading into emotional hope.",
-          "Because the broker will instantly cancel the entire account.",
-          "Because exchange rates only move in one direction."
+          "Because widening a stop breaks risk limits and exposes equity to uncontrolled drawdown.",
+          "Because MT5 assesses higher round-turn commissions whenever a stop order is modified.",
+          "Because liquidity providers reject any stop-loss placed more than 15 pips from entry.",
+          "Because moving a stop converts a non-custodial position into an unhedged B-Book contract."
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "Moving your stop-loss during a losing trade violates your initial risk plan and exposes your account to catastrophic loss."
       },
       "legacyLessonNum": 11,
@@ -433,10 +433,10 @@
       "quiz": {
         "question": "What is the primary objective of trading on a demo account before opening a live funded account?",
         "options": [
-          "To generate real withdrawable cash profits.",
-          "To build muscle memory, test execution, and prove risk discipline without risking real capital.",
-          "To bypass broker identity verification regulations.",
-          "To trade maximum 100-lot positions without consequence."
+          "To generate withdrawable seed profits before funding a live broker account.",
+          "To build execution discipline and test risk rules without risking capital.",
+          "To verify live interbank ECN depth across Sunday rollover hours.",
+          "To bypass standard margin requirements and test 100-lot scalping entries."
         ],
         "correct": 1,
         "explanation": "Demo accounts allow traders to master the terminal, test strategy rules, and verify disciplined execution without financial risk."
@@ -465,12 +465,12 @@
       "quiz": {
         "question": "What does a long lower wick on a candlestick indicate?",
         "options": [
-          "Sellers completely controlled the market from start to finish.",
-          "Price attempted to move lower, but strong buying pressure pushed it back up before the close, rejecting lower prices.",
-          "The broker's data feed experienced an error.",
-          "Trading volume was exactly zero."
+          "Aggressive sellers maintained full control from open through candle close.",
+          "Interbank liquidity dried up completely, leaving an unexecuted price vacuum.",
+          "Price probed lower before buyers absorbed supply and lifted the close.",
+          "Institutional algorithms triggered a downward Break of Structure on the close."
         ],
-        "correct": 1,
+        "correct": 2,
         "explanation": "A long lower wick reveals that price visited lower levels, but buyers entered aggressively and pushed the close higher, signaling rejection."
       },
       "legacyLessonNum": 13,
@@ -497,12 +497,12 @@
       "quiz": {
         "question": "What happens when a strongly tested Support level is decisively broken to the downside?",
         "options": [
-          "It ceases to have any market significance permanently.",
-          "It frequently flips into a Resistance level on subsequent upward retests.",
-          "The broker automatically closes all market orders.",
-          "Exchange rates immediately freeze."
+          "The broken level loses all technical relevance for future sessions.",
+          "Sellers stop defending the zone once a single 15-minute candle closes below.",
+          "Price immediately returns inside the prior range to re-establish support.",
+          "Broken floors often flip into overhead resistance on later retests."
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "Role reversal is a core market mechanic: once buyers fail to defend support and price breaks through, that level becomes a barrier of supply (resistance) on future retests."
       },
       "legacyLessonNum": 14,
@@ -532,12 +532,12 @@
       "quiz": {
         "question": "Why do institutional algorithms frequently spike price cleanly through an obvious three-touch ascending trendline before resuming higher?",
         "options": [
-          "Because diagonal trendlines automatically trigger central bank interest rate hikes.",
-          "Because retail stop-loss orders cluster tightly beneath the obvious trendline, creating a Sell-Side Liquidity pool to fill institutional buy size.",
-          "Because trendlines are mathematically invalid on any timeframe below Monthly.",
-          "Because brokers erase candle wicks after every third touch."
+          "Because dense retail sell-stops cluster below the line, forming a liquidity pool.",
+          "Because three-touch trendlines always signal exhausted higher-timeframe momentum.",
+          "Because diagonal trendlines only remain valid on weekly and monthly charts.",
+          "Because algorithms must break every ascending channel before London Open."
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "Obvious multi-touch trendlines attract dense clusters of retail stop losses right beneath the line; sweeping those sell stops delivers counterparty liquidity for larger buy orders."
       }
     },
@@ -563,10 +563,10 @@
       "quiz": {
         "question": "In the institutional three-horizon alignment workflow, what is the primary purpose of dropping to the 5M/1M timeframe?",
         "options": [
-          "To contradict the Daily trend whenever a single opposite candle closes.",
-          "To confirm a post-sweep Market Structure Shift and refine entry precision with a tighter structural stop loss aligned to the 4H/1H narrative.",
-          "To trade 50 times per hour regardless of market session liquidity.",
-          "To disable spread and slippage protection on MT5."
+          "To override the Daily bias whenever an opposing 5-minute candle closes.",
+          "Confirm a post-sweep shift and tighten stop size within the 4H/1H bias.",
+          "To increase intraday trade frequency regardless of session liquidity.",
+          "To bypass higher-timeframe premium and discount pricing boundaries."
         ],
         "correct": 1,
         "explanation": "Lower timeframes refine entry timing and compress stop-loss distance only after the higher-timeframe narrative and key liquidity level are already aligned."
@@ -591,12 +591,12 @@
       "quiz": {
         "question": "How is a healthy Bullish Uptrend defined in market structure?",
         "options": [
-          "A continuous series of Lower Highs and Lower Lows.",
-          "A series of Higher Highs and Higher Lows.",
-          "Horizontal price movement with zero volume.",
-          "A straight vertical line with no retracements."
+          "A sequence of Lower Highs and Lower Lows below resistance.",
+          "Tight horizontal consolidation between equal session highs and lows.",
+          "A sequence of Higher Highs and Higher Lows across swings.",
+          "A vertical spike without any structural pullback or retest."
         ],
-        "correct": 1,
+        "correct": 2,
         "explanation": "A bullish trend requires successive Higher Highs and Higher Lows, indicating ongoing dominance by buyers on both expansion and pullback phases."
       },
       "legacyLessonNum": 15,
@@ -623,12 +623,12 @@
       "quiz": {
         "question": "What is the primary danger of trading exclusively on a 5-minute chart without consulting higher timeframes?",
         "options": [
-          "Your internet connection will slow down.",
-          "You risk taking positions directly into major higher-timeframe support or resistance zones, fighting institutional order flow.",
-          "MetaTrader 5 will automatically disable buy orders.",
-          "Spreads become completely fixed."
+          "5-minute charts omit bid-ask spread friction from historical candles.",
+          "Broker margin requirements double automatically below the 15-minute chart.",
+          "Lower timeframes fail to print institutional displacement bodies during London.",
+          "You risk trading straight into major Daily/4H support or resistance barriers."
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "Lower timeframe price action is subordinate to higher timeframe flows. Trading M5 in isolation blinds you to major daily and 4-hour support/resistance barriers."
       },
       "legacyLessonNum": 16,
@@ -655,12 +655,12 @@
       "quiz": {
         "question": "What is the primary purpose of the Average True Range (ATR) indicator?",
         "options": [
-          "It predicts the exact hour that price will reverse direction.",
-          "It measures market volatility over a set lookback period, helping traders set realistic stop-loss distances.",
-          "It guarantees that a trade will hit its take-profit target.",
-          "It calculates the broker's commission."
+          "It tracks average volatility to help calibrate stop-loss distances.",
+          "It forecasts the exact directional reversal point of a macro trend.",
+          "It confirms whether institutional delta is positive or negative.",
+          "It calculates round-turn broker commissions across volatile sessions."
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "ATR measures how much an asset moves on average per candle, making it an invaluable tool for volatility-adjusted position sizing and stop placement."
       },
       "legacyLessonNum": 17,
@@ -687,12 +687,12 @@
       "quiz": {
         "question": "What typically happens to a currency's exchange rate when its central bank unexpectedly hikes interest rates?",
         "options": [
-          "The currency tends to appreciate (strengthen) as foreign investors seek higher yields.",
-          "The currency immediately drops by 50%.",
-          "The currency is delisted from global brokers.",
-          "Trading in that currency becomes completely illegal."
+          "The currency weakens sharply because higher rates reduce FX liquidity.",
+          "The currency tends to strengthen as global capital seeks higher yields.",
+          "Gold immediately decouples from USD and trades purely on EUR flows.",
+          "Commercial banks widen fixed spreads permanently for the rest of the quarter."
         ],
-        "correct": 0,
+        "correct": 1,
         "explanation": "Higher interest rates attract foreign capital seeking higher returns on sovereign debt and bank deposits, increasing demand for that currency."
       },
       "legacyLessonNum": 18,
@@ -719,12 +719,12 @@
       "quiz": {
         "question": "Why is entering market orders immediately at the release second of high-impact news dangerous for retail traders?",
         "options": [
-          "Trading servers are always turned off during news.",
-          "Liquidity providers temporarily withdraw quotes, causing severe spread widening and adverse slippage.",
-          "Brokers charge double commissions on winning trades.",
-          "Exchange rates only change once per week."
+          "Brokers pause all order routing for 15 minutes around red-folder releases.",
+          "Take-profit orders automatically convert into trailing stops at news time.",
+          "Liquidity providers pull tight quotes, triggering wide spreads and slippage.",
+          "Institutional algorithms stop matching orders until the daily close."
         ],
-        "correct": 1,
+        "correct": 2,
         "explanation": "During high-impact releases, liquidity briefly dries up, causing spreads to expand dramatically and exposing market orders to severe slippage."
       },
       "legacyLessonNum": 19,
@@ -752,11 +752,11 @@
         "question": "Which trading window offers the highest liquidity and lowest average spreads during the 24-hour cycle?",
         "options": [
           "The Sunday evening market open",
-          "The London / New York overlap window (12:30 - 16:30 UTC)",
+          "Midday in the Tokyo session",
           "The daily rollover hour (21:00 - 23:00 UTC)",
-          "Midday in the Tokyo session"
+          "The London / New York overlap window (12:30 - 16:30 UTC)"
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "When both the London and New York banking centers are operating simultaneously, market depth is at its peak and spreads are tightest."
       },
       "legacyLessonNum": 20,
@@ -786,12 +786,12 @@
       "quiz": {
         "question": "What is the Mean Threshold of an Order Block, and what does a candle body close beyond it indicate?",
         "options": [
-          "It is the 200-period moving average; closing above it confirms a golden cross.",
-          "It is the exact 50% midpoint of the Order Block body; a candle body closing beyond it invalidates the setup.",
-          "It is the broker's spread fee; closing beyond it means commission is waived.",
-          "It is the highest wick of the day; closing beyond it guarantees infinite continuation."
+          "It is the 50% body midpoint of the Order Block; closing past it invalidates it.",
+          "It is the 200-EMA crossover level; closing past it confirms trend continuation.",
+          "It is the open of the displacement candle; retesting it voids the FVG.",
+          "It is the highest sweep wick of the session; touching it confirms mitigation."
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "The Mean Threshold represents the 50% equilibrium level of the institutional Order Block. If a candle body closes beyond this midpoint, the order flow absorption thesis is compromised and the setup is invalidated."
       }
     },
@@ -817,12 +817,12 @@
       "quiz": {
         "question": "What is the Consequent Encroachment (CE) of a Fair Value Gap?",
         "options": [
-          "The 50% mathematical midpoint of the price void between Candle 1 and Candle 3.",
-          "The 200 EMA crossing the middle candle.",
-          "The time at which the New York Stock Exchange opens.",
-          "The point at which a broker charges negative swap fees."
+          "The upper wick boundary of Candle 2 inside a displacement leg.",
+          "The 50% midpoint of the FVG void between Candle 1 and Candle 3.",
+          "The session opening price prior to a London liquidity sweep.",
+          "The point where equal highs transform into external sell-side liquidity."
         ],
-        "correct": 0,
+        "correct": 1,
         "explanation": "Consequent Encroachment is the exact 50% midpoint of the Fair Value Gap imbalance, acting as an algorithmic equilibrium level where institutional entries are frequently triggered."
       }
     },
@@ -877,12 +877,12 @@
       "quiz": {
         "question": "What is the primary value of maintaining a detailed trading journal?",
         "options": [
-          "It guarantees that your broker will refund your trading losses.",
-          "It allows you to objectively analyze your edge, identify psychological leaks, and measure whether you followed your plan.",
-          "It automatically trades for you while you sleep.",
-          "It is required by tax authorities in every country."
+          "It reduces overnight swap financing charges on swing positions held past Wednesday.",
+          "It guarantees positive expectancy as long as win rate stays above 60%.",
+          "It replaces the need for backtesting across trending and ranging market regimes.",
+          "It turns trades into objective data to expose behavioral leaks and edge drift."
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "A trade journal transforms subjective opinions into objective data, exposing whether losses are due to random market variance or undisciplined rule-breaking."
       },
       "legacyLessonNum": 22,
@@ -909,12 +909,12 @@
       "quiz": {
         "question": "If your account balance is $200 and your risk rule is 1% ($2.00 risk), what lot size should you trade if your stop-loss on EUR/USD is 20 pips?",
         "options": [
-          "0.10 Mini-Lot ($20 risk)",
           "0.01 Micro-Lot ($2.00 risk)",
+          "0.10 Mini-Lot ($20 risk)",
           "1.00 Standard Lot ($200 risk)",
           "0.05 Lots ($10 risk)"
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "20 pips on 0.01 micro-lot = 20 * $0.10 = $2.00. That matches your exact 1% ($2.00) risk allowance."
       },
       "legacyLessonNum": 23,
@@ -941,12 +941,12 @@
       "quiz": {
         "question": "Why is simultaneously buying EUR/USD and buying GBP/USD considered double exposure rather than diversification?",
         "options": [
-          "Because both pairs share high positive correlation driven by the US Dollar.",
-          "Because MetaTrader 5 will error out on two European pairs.",
-          "Because the British Pound is pegged to the Euro.",
-          "Because broker margins double automatically."
+          "Because EUR/USD and GBP/USD move inversely during the London-NY overlap.",
+          "Because both pairs share strong positive correlation driven by US Dollar flows.",
+          "Because holding two European pairs doubles the broker spread per pip.",
+          "Because MT5 combines correlated tickets into a single margin call threshold."
         ],
-        "correct": 0,
+        "correct": 1,
         "explanation": "EUR/USD and GBP/USD have high positive correlation. Going long on both effectively doubles your directional risk on the US Dollar."
       },
       "legacyLessonNum": 24,
@@ -1008,12 +1008,12 @@
       "quiz": {
         "question": "What is the primary documented failure mode of Model 02 (Session Breakout) during early London Open?",
         "options": [
-          "Overnight swap rates automatically closing trades at 08:00 UTC.",
-          "A deceptive 'Judas Swing' stop sweep that triggers breakout orders outside the Asian range before reversing violently back inside.",
-          "Spreads tightening to zero pips during news events.",
-          "Asian ranges lasting longer than 48 continuous hours."
+          "Overnight swap financing forcing positions closed during the Asian session.",
+          "Extended multi-day consolidation lasting past Wednesday rollover.",
+          "Spreads compressing too tightly during the London-New York overlap.",
+          "A Judas Swing false breakout sweeping Asian stops before snapping back inside."
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "Session Breakout setups must filter against Judas Swing liquidity sweeps, where price pokes past the Asian range only to harvest stop orders before reversing."
       }
     },
@@ -1039,12 +1039,12 @@
       "quiz": {
         "question": "In the Liquidity Sweep model, what is the crucial requirement for confirming a valid Market Structure Shift (MSS)?",
         "options": [
-          "A moving average crossover on the daily chart.",
-          "An energetic displacement candle whose body closes decisively beyond the recent swing point.",
-          "A social media sentiment indicator signaling oversold.",
-          "Waiting for the daily candle to close before taking any action."
+          "A displacement candle closing its body decisively past a key swing point.",
+          "A moving average crossover confirmed on the daily timeframe.",
+          "A simple upper or lower wick piercing the swing point without a body close.",
+          "Waiting for the weekly candle to close before placing any limit order."
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "A valid Market Structure Shift requires an aggressive displacement candle whose real body closes beyond the key swing point, confirming that institutional volume has taken control."
       }
     },
@@ -1067,10 +1067,10 @@
       "quiz": {
         "question": "What is 'Loss Aversion' and how does it manifest in retail trading?",
         "options": [
-          "It causes traders to refuse to open demo accounts.",
-          "It causes traders to feel the pain of losses twice as intensely as equivalent wins, leading them to hold losers too long and cut winners too quickly.",
-          "It guarantees that brokers will never experience server outages.",
-          "It causes all trades to hit break-even."
+          "It pushes traders to size up aggressively on winning streaks while cutting losers fast.",
+          "Losses hurt roughly twice as much as gains, causing traders to hold losers too long.",
+          "It makes traders ignore demo accounts and risk 1% consistently from day one.",
+          "It causes traders to exit every trade immediately at exact break-even."
         ],
         "correct": 1,
         "explanation": "Loss aversion causes traders to avoid realizing paper losses, leading them to widen stops or hold losing trades while prematurely taking tiny profits on winning trades."
@@ -1099,12 +1099,12 @@
       "quiz": {
         "question": "Why must historical backtests always include broker spreads, commissions, and swap fees?",
         "options": [
-          "Because MT5 will not run without them.",
-          "Because a strategy that appears profitable on paper without friction can easily become net-negative once real execution costs are deducted.",
-          "To speed up the computer's CPU processing.",
-          "Because historical prices are always 100% incorrect."
+          "Because backtest engines reject strategies without explicit commission parameters.",
+          "Because transaction costs determine the direction of higher-timeframe trends.",
+          "Because real spreads, swaps, and fees can turn a paper edge net-negative live.",
+          "Because historical OHLC candles exclude high and low wick extremes."
         ],
-        "correct": 1,
+        "correct": 2,
         "explanation": "Transaction friction (spreads and commissions) is unavoidable in live trading; failing to model it creates wildly unrealistic expectations."
       },
       "legacyLessonNum": 27,
@@ -1131,12 +1131,12 @@
       "quiz": {
         "question": "What is a Fair Value Gap (FVG) in institutional market analysis?",
         "options": [
-          "A holiday when bank exchanges close completely.",
-          "A three-candle price imbalance where aggressive displacement leaves an unfilled gap between candle wicks.",
-          "A broker's spread fee during news releases.",
-          "A technical error in the MT5 platform."
+          "A weekend price gap formed between Friday close and Sunday open.",
+          "A widening bid-ask spread occurring during the daily rollover window.",
+          "A high-volume consolidation shelf around the prior session Point of Control.",
+          "A three-candle price imbalance where opposing wicks fail to overlap."
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "An FVG represents price inefficiency caused by one-sided institutional buying or selling, leaving a price pocket that the market frequently revisits to rebalance."
       },
       "legacyLessonNum": 28,
@@ -1163,12 +1163,12 @@
       "quiz": {
         "question": "If you buy 0.01 micro-lots of XAUUSD at $2,640.00 and close it at $2,645.00 (a $5.00 price move), what is your gross profit in USD?",
         "options": [
-          "$50.00",
           "$5.00",
+          "$50.00",
           "$0.50",
           "$500.00"
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "On a 0.01 micro-lot of gold (1 oz), a $1.00 move equals $1.00 USD. A $5.00 price move equals exactly $5.00 profit."
       },
       "legacyLessonNum": 29,
@@ -1230,12 +1230,12 @@
       "quiz": {
         "question": "How does Loss Aversion typically distort a trader's execution when managing open positions?",
         "options": [
-          "It forces traders to strictly follow a 1:3 mechanical take-profit plan.",
-          "It tempts traders to close winning trades prematurely to lock small gains while holding or widening stops on losing trades to avoid realizing pain.",
-          "It eliminates spread and commission costs during volatile sessions.",
-          "It automatically triggers a 2% daily circuit breaker."
+          "It forces traders to hold every winning trade strictly to a 1:3 target.",
+          "It lowers transaction friction by reducing total weekly trade frequency.",
+          "It tempts traders to grab tiny wins early while letting losing trades run.",
+          "It automatically enforces a strict 2% daily loss circuit breaker."
         ],
-        "correct": 1,
+        "correct": 2,
         "explanation": "Because financial losses hurt roughly twice as intensely as equivalent gains feel pleasurable, traders feel compelled to grab tiny profits quickly while hoping losers recover."
       }
     },
@@ -1263,10 +1263,10 @@
         "options": [
           "Good Process paired with a Good Outcome.",
           "Good Process paired with a Bad Outcome.",
-          "Bad Process paired with a Good Outcome, because winning after breaking rules reinforces destructive habits.",
-          "Never taking any trades during the Asian session."
+          "Bad Process paired with a Bad Outcome, triggering a fast review.",
+          "Bad Process paired with a Good Outcome, rewarding broken rules."
         ],
-        "correct": 2,
+        "correct": 3,
         "explanation": "Being financially rewarded for violating risk or entry rules builds false confidence and almost guarantees eventual account blowup when variance normalizes."
       }
     },
@@ -1292,12 +1292,12 @@
       "quiz": {
         "question": "In institutional market microstructure, what is the critical functional difference between an ICT Fair Value Gap and Order Flow telemetry?",
         "options": [
-          "An FVG guarantees reversal 100% of the time, whereas Order Flow only measures broker commissions.",
-          "ICT/SMC identifies structural locations of potential interest, while Order Flow measures real-time passive liquidity and aggressive buyer/seller intent at that location.",
-          "Order Flow replaces stop losses so traders never take losing positions.",
-          "Fair Value Gaps only exist in Spot Forex while Order Flow only exists in cryptocurrency."
+          "ICT/SMC marks structural zones of interest; Order Flow reveals live intent there.",
+          "An FVG guarantees directional reversal, whereas Order Flow tracks historical OHLC.",
+          "Order Flow removes the need for structural stop losses behind swing extremes.",
+          "Fair Value Gaps apply only to Spot FX while Order Flow applies only to indices."
         ],
-        "correct": 1,
+        "correct": 0,
         "explanation": "Structural boxes define where liquidity or imbalances formed historically; Order Flow reveals whether institutional participants are actively absorbing or driving price at that exact moment."
       }
     },
@@ -1323,10 +1323,10 @@
       "quiz": {
         "question": "In Volume Profile analysis, why do Low Volume Nodes (LVNs) frequently provide sharp rejection entries when aligned with a Fair Value Gap?",
         "options": [
-          "Because LVNs represent maximum fair-value consolidation where institutions trade sideways for days.",
-          "Because LVNs mark price zones of unfairness where aggressive volume pushed through rapidly, leaving minimal accepted liquidity and high likelihood of fast rejection or traversal.",
-          "Because brokers charge zero spread inside Low Volume Nodes.",
-          "Because an LVN automatically triggers a margin call on short sellers."
+          "Because LVNs mark balanced fair value where price rotates sideways for hours.",
+          "Because LVNs mark rejected price vacuums where price rarely lingers on retests.",
+          "Because LVNs hold the highest resting limit order density on the entire profile.",
+          "Because an LVN automatically guarantees a Positive Net Gamma pinning regime."
         ],
         "correct": 1,
         "explanation": "Low Volume Nodes indicate prices the market previously rejected or traversed impulsively; when price returns to an LVN, institutions often defend the imbalance rather than accepting value there."
@@ -1354,12 +1354,12 @@
       "quiz": {
         "question": "If a bright resting Ask liquidity wall on a Liquidity Heatmap suddenly vanishes right before price reaches it, what does that 'pulling' behavior signify?",
         "options": [
-          "Guaranteed reversal resistance that should be shorted immediately with a tight stop.",
-          "That the resting limit supply was withdrawn or spoofed, reducing overhead resistance and increasing the odds of upward breakout continuation.",
-          "That the exchange has closed for the weekend.",
-          "That net gamma exposure has flipped instantaneously to zero."
+          "Confirmed institutional absorption that should be faded immediately at market.",
+          "An imminent shift from Negative Gamma expansion into Positive Gamma pinning.",
+          "Withdrawn or spoofed supply, reducing overhead resistance against a breakout.",
+          "A CME futures trading halt triggered by excessive aggressive market delta."
         ],
-        "correct": 1,
+        "correct": 2,
         "explanation": "When resting limit orders pull away as price approaches, the opposing liquidity barrier disappears, often allowing aggressive market orders to push price straight through."
       }
     },
@@ -1385,12 +1385,12 @@
       "quiz": {
         "question": "If price breaks slightly above a swing high while Cumulative Volume Delta (CVD) makes a lower high and large positive Big Trades fail to push price higher, what is occurring?",
         "options": [
-          "Unchecked bullish trend momentum with zero overhead supply.",
-          "Passive institutional limit selling is absorbing aggressive breakout buyers (Delta Divergence / Absorption), signaling high reversal risk.",
-          "All limit orders have been converted into overnight swap fees.",
-          "The asset is guaranteed to double in value within 24 hours."
+          "Unchecked bullish continuation with minimal passive resistance overhead.",
+          "Positive EFP futures basis widening above Spot XAUUSD during New York.",
+          "A Finished Auction confirming that all sell orders have been cleared out.",
+          "Passive limit selling absorbing aggressive buyers (Bearish Delta Divergence)."
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "Heavy positive aggressive delta accompanied by price stalling or failing to expand indicates passive limit sellers absorbing demand, trapping late buyers at the high."
       }
     },
@@ -1416,12 +1416,12 @@
       "quiz": {
         "question": "In a Bid x Ask Footprint chart, how is a Diagonal Buying Imbalance calculated between adjacent price ticks?",
         "options": [
-          "By dividing the candle's closing price by the 200-period moving average.",
-          "By comparing Bid volume at price P against Bid volume two days earlier.",
-          "By comparing aggressive Ask volume at price P diagonally against Bid volume one tick lower (P - 1 tick), typically flagging ratios of 300% or higher.",
-          "By subtracting overnight swap charges from the candle's high price."
+          "Comparing Ask volume at P diagonally against Bid volume at P - 1 tick (>= 300%).",
+          "Comparing aggressive Ask volume at price P against Bid volume at P + 1 tick.",
+          "Comparing Bid volume at price P against Bid volume at the prior candle close.",
+          "Subtracting total session Bid volume from total session Ask volume per bar."
         ],
-        "correct": 2,
+        "correct": 0,
         "explanation": "Because the Ask sits one tick above the Bid in an active order book, Footprint charts compare Ask volume diagonally against the Bid volume one tick below."
       }
     },
@@ -1447,10 +1447,10 @@
       "quiz": {
         "question": "How do options market-maker hedging flows affect price action when the market trades inside a Positive Net Gamma (+GEX) regime?",
         "options": [
-          "Dealers must buy into rallies and sell into drops, creating explosive runaway volatility.",
-          "Dealers sell into rallies and buy into dips to stay delta-neutral, suppressing volatility and promoting mean reversion and strike pinning.",
-          "Options contracts are cancelled automatically until the next calendar month.",
-          "Brokers widen FX spreads to 50 pips regardless of session hours."
+          "Dealers chase momentum—buying rallies and selling drops—amplifying volatility.",
+          "Dealers hedge counter-trend—selling rallies and buying dips—dampening swings.",
+          "Options market makers halt delta hedging whenever price nears a Call Wall.",
+          "Dealers widen FX spreads during London Open regardless of underlying liquidity."
         ],
         "correct": 1,
         "explanation": "In a +GEX regime, dealers' hedging trades oppose directional moves (buying dips, selling rips), dampening volatility and pinning price toward high-gamma strikes like the Call Wall."
@@ -1478,12 +1478,12 @@
       "quiz": {
         "question": "In the 5-Layer Unified Confluence Stack, what is the required sequence before committing capital at an ICT Liquidity Pool or FVG?",
         "options": [
-          "Place blind limit orders at every FVG on the 1M chart without checking session time or volume.",
-          "Verify the GEX/macro regime, confirm structural alignment with Volume Profile (LVN/VAH/VAL), observe resting Heatmap depth, and wait for Footprint/Delta absorption before sizing with strict 1–2% risk.",
-          "Wait until a trade is already +200 pips away and double lot sizes manually.",
-          "Disable stop losses whenever Cumulative Volume Delta is positive."
+          "Place blind limit orders at every 1M Fair Value Gap without filtering regime.",
+          "Enter at market on any Big Trades print and average down if price retests.",
+          "Align GEX regime, ICT + Volume Profile zone, Heatmap depth, and Footprint trigger.",
+          "Skip structural stop placement whenever Cumulative Volume Delta turns positive."
         ],
-        "correct": 1,
+        "correct": 2,
         "explanation": "The 5-Layer stack filters static chart zones through regime (GEX), location (ICT + Volume Profile), resting intent (Heatmap), and live execution proof (Footprint/Delta) under strict risk governance."
       }
     },
@@ -1510,11 +1510,11 @@
         "question": "If COMEX Gold Futures (GC) trades at $2,665.00 while Spot Gold (XAUUSD) trades at $2,651.00 (a +$14.00 futures basis), where does a GC Volume Profile Naked POC at $2,644.00 map onto your MT5 XAUUSD chart?",
         "options": [
           "$2,658.00",
-          "$2,630.00",
+          "$2,679.00",
           "$2,644.00",
-          "$2,679.00"
+          "$2,630.00"
         ],
-        "correct": 1,
+        "correct": 3,
         "explanation": "Subtract the +$14.00 futures basis offset from the GC level: $2,644.00 - $14.00 = $2,630.00 on Spot XAUUSD."
       }
     }

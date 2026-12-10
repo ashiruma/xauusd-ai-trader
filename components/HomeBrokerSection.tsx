@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface HomeBrokerSectionProps {
   initialSignedIn: boolean;
@@ -10,6 +10,7 @@ interface HomeBrokerSectionProps {
 
 export default function HomeBrokerSection({ initialSignedIn }: HomeBrokerSectionProps) {
   const [isSignedIn, setIsSignedIn] = useState<boolean>(initialSignedIn);
+  const partner = useActivePartner();
 
   useEffect(() => {
     fetch('/api/auth/session')
@@ -38,11 +39,11 @@ export default function HomeBrokerSection({ initialSignedIn }: HomeBrokerSection
               Trade Spot Gold with Raw Broker Execution
             </h2>
             <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '20px' }}>
-              Velarion members benefit from raw spreads, fast ECN execution, and MetaTrader 5 support through official broker partner JustMarkets. Register with partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code> to unlock full platform features with zero subscription fees.
+              Velarion members benefit from raw spreads, fast ECN execution, and MetaTrader 5 support through official broker partner JustMarkets. Register with partner code <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{partner.code}</code> to unlock full platform features with zero subscription fees.
             </p>
             <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
               <a
-                href={DEFAULT_PARTNER_CONFIG.primaryLink}
+                href={partner.link}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary"
@@ -52,7 +53,7 @@ export default function HomeBrokerSection({ initialSignedIn }: HomeBrokerSection
                 <span aria-hidden="true">&rarr;</span>
               </a>
               <span className="mono-nums" style={{ fontSize: '13px', color: 'var(--accent-gold)' }}>
-                Partner Code: <strong>{DEFAULT_PARTNER_CONFIG.primaryCode}</strong>
+                Partner Code: <strong>{partner.code}</strong>
               </span>
             </div>
           </div>
@@ -69,7 +70,7 @@ export default function HomeBrokerSection({ initialSignedIn }: HomeBrokerSection
                   Member Connection Status
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-                  <div>Connected via official partner code: <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{DEFAULT_PARTNER_CONFIG.primaryCode}</code></div>
+                  <div>Connected via official partner code: <code className="mono-nums" style={{ color: 'var(--accent-gold)' }}>{partner.code}</code></div>
                   <div>Direct MetaTrader 5 execution enabled for XAUUSD.</div>
                   <div>Deposit and withdrawal requests are processed directly via your JustMarkets client portal.</div>
                 </div>

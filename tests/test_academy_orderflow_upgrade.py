@@ -96,13 +96,33 @@ def test_glossary_includes_order_flow_and_gex_terms():
 
 def test_quiz_data_covers_completed_and_stage_6_lessons():
     quiz_src = (ROOT / "lib" / "quizData.ts").read_text(encoding="utf-8")
-    for lesson_num in [1, 2, 3, 4, 5, 8, 9, 17, 18, 32, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48]:
+    for lesson_num in range(1, 49):
         assert re.search(rf"^\s*{lesson_num}:\s*\[", quiz_src, re.MULTILINE), (
             f"Missing 3-question assessment in LESSON_3_QUESTION_QUIZZES for lesson {lesson_num}"
         )
         assert re.search(rf"^\s*{lesson_num}:\s*\{{", quiz_src, re.MULTILINE), (
             f"Missing takeaways entry in LESSON_TAKEAWAYS for lesson {lesson_num}"
         )
+
+
+def test_curriculum_json_quizzes_are_balanced():
+    data = json.loads((ROOT / "lib" / "curriculum-data.json").read_text(encoding="utf-8"))
+    lessons = data["lessons"]
+    dist = {0: 0, 1: 0, 2: 0, 3: 0}
+    longest_correct = 0
+    for lesson in lessons:
+        quiz = lesson["quiz"]
+        ci = quiz["correct"]
+        opts = quiz["options"]
+        dist[ci] += 1
+        if len(opts[ci]) == max(len(o) for o in opts):
+            longest_correct += 1
+    for idx in range(4):
+        share = dist[idx] / len(lessons)
+        assert 0.20 <= share <= 0.30, f"Unbalanced curriculum-data.json answer slot {idx}: {dist}"
+    assert longest_correct / len(lessons) < 0.50, (
+        f"curriculum-data.json longest-is-correct too high: {longest_correct}/{len(lessons)}"
+    )
 
 
 def test_zero_emojis_across_upgraded_education_files():
@@ -115,7 +135,13 @@ def test_zero_emojis_across_upgraded_education_files():
         "lib/curriculum-levels.ts",
         "lib/curriculum-firewall.ts",
         "lib/assistant-knowledge.ts",
+        "lib/partner.ts",
+        "lib/server/partner-store.ts",
+        "lib/server/tenant-guard.ts",
+        "lib/server/school-cookie.ts",
         "components/academy/TradingDiagrams.tsx",
+        "components/admin/PartnerRotationManager.tsx",
+        "components/providers/PartnerProvider.tsx",
         "components/CourseProgressGate.tsx",
         "components/LessonQuiz.tsx",
         "components/Footer.tsx",

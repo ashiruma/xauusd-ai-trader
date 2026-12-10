@@ -45,6 +45,9 @@ class AccountDailySession:
         self.daily_losing_trades: int = 0
         self.daily_total_trades: int = 0
         self.daily_realized_pnl: float = 0.0
+        self.round_winning_trades: int = 0
+        self.win_round_paused_session: Optional[str] = None
+        self.win_round_pause_until: Optional[datetime] = None
         
         self.is_daily_locked: bool = False
         self.lock_reason: Optional[str] = None
@@ -76,6 +79,9 @@ class AccountDailySession:
             self.daily_losing_trades = 0
             self.daily_total_trades = 0
             self.daily_realized_pnl = 0.0
+            self.round_winning_trades = 0
+            self.win_round_paused_session = None
+            self.win_round_pause_until = None
             self.is_daily_locked = False
             self.lock_reason = None
             self.last_trade_exit_time = None
@@ -113,28 +119,37 @@ class AccountDailySession:
             )
             return False, self.lock_reason
 
-        # Post-loss stabilization cooldown (15 minutes) & post-exit anti-whipsaw breather (90 seconds)
+        # Post-loss stabilization cooldown (default 15 minutes) & post-exit anti-whipsaw breather
+        post_loss_sec = float(getattr(settings.risk, "post_loss_cooldown_seconds", 900) or 900)
+        breather_sec = 90.0
         eval_now = now or datetime.now(timezone.utc)
         if eval_now.tzinfo is None:
             eval_now = eval_now.replace(tzinfo=timezone.utc)
-        if self.last_loss_exit_time is not None:
+        if self.last_loss_exit_time is not None and post_loss_sec > 0:
             loss_ts = self.last_loss_exit_time if self.last_loss_exit_time.tzinfo is not None else self.last_loss_exit_time.replace(tzinfo=timezone.utc)
             since_loss = (eval_now - loss_ts).total_seconds()
-            if 0.0 <= since_loss < 900.0:
-                rem = int(900.0 - since_loss)
+            if 0.0 <= since_loss < post_loss_sec:
+                rem = int(post_loss_sec - since_loss)
                 return False, f"Post-stopout stabilization cooldown active ({rem}s remaining) to prevent rapid re-entry losses."
 
         if self.last_trade_exit_time is not None:
             exit_ts = self.last_trade_exit_time if self.last_trade_exit_time.tzinfo is not None else self.last_trade_exit_time.replace(tzinfo=timezone.utc)
             since_exit = (eval_now - exit_ts).total_seconds()
-            if 0.0 <= since_exit < 90.0:
-                rem = int(90.0 - since_exit)
+            if 0.0 <= since_exit < breather_sec:
+                rem = int(breather_sec - since_exit)
                 return False, f"Post-trade anti-whipsaw breather active ({rem}s remaining)."
 
+        # Daily trade count cap
+        max_daily_trades = int(getattr(settings.risk, "max_daily_trades", 10) or 0)
+        if max_daily_trades > 0 and self.daily_total_trades >= max_daily_trades:
+            return False, f"Maximum daily trade count reached ({self.daily_total_trades}/{max_daily_trades})."
+
         # Daily loss circuit breaker check
-        max_daily_loss_pct = getattr(settings.risk, "max_daily_loss_pct", 6.0)
-        # Adapt loss limit for accounts < $250 to allow normal micro-lot stopout buffer
-        if self.starting_balance < 50.0:
+        max_daily_loss_pct = getattr(settings.risk, "max_daily_loss_pct", 3.0)
+        strict_daily = getattr(settings.risk, "enforce_strict_daily_loss_cap", True)
+        if strict_daily:
+            effective_loss_pct = max_daily_loss_pct
+        elif self.starting_balance < 50.0:
             effective_loss_pct = max(max_daily_loss_pct, 20.0)
         elif self.starting_balance < 250.0:
             effective_loss_pct = max(max_daily_loss_pct, 8.0)
@@ -256,15 +271,19 @@ class AccountDailySession:
         self,
         pnl: float,
         new_balance: Optional[float] = None,
-        exit_time: Optional[datetime] = None
+        exit_time: Optional[datetime] = None,
+        trade_session: Optional[str] = None,
+        count_trade: bool = True,
+        realized_pnl_delta: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Record trade result, update profitable trade counter, and enforce closing balance rules."""
-        self.daily_total_trades += 1
-        self.daily_realized_pnl = round(self.daily_realized_pnl + pnl, 2)
-        if exit_time is not None:
-            self.last_trade_exit_time = exit_time
-            if pnl < 0:
-                self.last_loss_exit_time = exit_time
+        """Record realized deal PnL and optionally finalize its containing position."""
+        self.daily_realized_pnl = round(self.daily_realized_pnl + (pnl if realized_pnl_delta is None else realized_pnl_delta), 2)
+        if count_trade:
+            self.daily_total_trades += 1
+            if exit_time is not None:
+                self.last_trade_exit_time = exit_time
+                if pnl < 0:
+                    self.last_loss_exit_time = exit_time
         
         if new_balance is not None and new_balance > 0:
             self.current_balance = round(float(new_balance), 2)
@@ -276,8 +295,39 @@ class AccountDailySession:
 
         max_winning_trades = getattr(settings.risk, "max_daily_profitable_trades", 5)
         
-        if pnl > 0:
+        if count_trade and pnl > 0:
             self.daily_profitable_trades += 1
+            if exit_time is not None or trade_session is not None:
+                from datetime import timedelta as _td
+                eval_exit = exit_time or datetime.now(timezone.utc)
+                if eval_exit.tzinfo is None:
+                    eval_exit = eval_exit.replace(tzinfo=timezone.utc)
+                if trade_session:
+                    sess_key = str(getattr(trade_session, "value", trade_session)).strip().upper()
+                else:
+                    from state.structure import MarketStructureAnalyzer
+                    sess_key = MarketStructureAnalyzer.determine_session(eval_exit).value.upper()
+                round_key = f"{eval_exit.date()}:{sess_key}"
+                if self.win_round_paused_session and self.win_round_paused_session != round_key:
+                    self.win_round_paused_session = None
+                    self.round_winning_trades = 0
+                if self.win_round_pause_until is not None:
+                    wcd = self.win_round_pause_until if self.win_round_pause_until.tzinfo is not None else self.win_round_pause_until.replace(tzinfo=timezone.utc)
+                    if eval_exit >= wcd:
+                        self.win_round_pause_until = None
+                        self.round_winning_trades = 0
+                self.round_winning_trades += 1
+                if getattr(settings.risk, "enable_win_round_pause", True):
+                    wins_per_round = int(getattr(settings.risk, "wins_per_round", 2) or 2)
+                    if self.round_winning_trades >= wins_per_round:
+                        pause_mode = str(getattr(settings.risk, "win_round_pause_mode", "NEXT_SESSION") or "NEXT_SESSION").upper()
+                        if pause_mode == "COOLDOWN":
+                            win_cd_mins = int(getattr(settings.risk, "win_round_cooldown_minutes", 90) or 90)
+                            self.win_round_pause_until = eval_exit + _td(minutes=win_cd_mins)
+                            self.win_round_paused_session = None
+                        else:
+                            self.win_round_paused_session = round_key
+                            self.win_round_pause_until = None
             logger.info(
                 f"[PROFITABLE TRADE] Account #{self.account_id}: +${pnl:.2f} "
                 f"({self.daily_profitable_trades}/{max_winning_trades} wins today). "
@@ -295,7 +345,7 @@ class AccountDailySession:
                     f"< closing balance (${self.current_balance:.2f})."
                 )
                 logger.info(f"[DAILY GOAL ACHIEVED] Account #{self.account_id}: {self.lock_reason}")
-        else:
+        elif count_trade:
             self.daily_losing_trades += 1
             logger.warning(
                 f"[LOSS RECORDED] Account #{self.account_id}: ${pnl:.2f}. "
@@ -341,6 +391,10 @@ class AccountDailySession:
             "net_profit_pct": round(((self.current_balance - self.starting_balance) / self.starting_balance * 100.0) if self.starting_balance > 0 else 0.0, 2),
             "daily_profitable_trades": self.daily_profitable_trades,
             "max_daily_profitable_trades": max_winning,
+            "round_winning_trades": self.round_winning_trades,
+            "wins_per_round": int(getattr(settings.risk, "wins_per_round", 2) or 2),
+            "win_round_paused": bool(self.win_round_paused_session or self.win_round_pause_until),
+            "win_round_paused_session": self.win_round_paused_session,
             "daily_total_trades": self.daily_total_trades,
             "is_daily_locked": self.is_daily_locked,
             "lock_reason": self.lock_reason,
@@ -373,7 +427,7 @@ class MultiAccountGovernor:
         else:
             if current_date is not None:
                 self._accounts[acc_key].rollover_if_new_day(current_balance, current_date=current_date)
-            elif self._accounts[acc_key].current_date == datetime.now(timezone.utc).date():
+            elif self._accounts[acc_key].current_date != datetime.now(timezone.utc).date():
                 self._accounts[acc_key].rollover_if_new_day(current_balance)
         return self._accounts[acc_key]
 
@@ -392,14 +446,15 @@ class MultiAccountGovernor:
         self,
         account_id: str,
         current_equity: float,
-        market_regime: Optional[str] = None
+        market_regime: Optional[str] = None,
+        current_date: Optional[date] = None,
     ) -> Tuple[float, Optional[float], str, str]:
         """
         Calculates dynamic risk tier and cushion cap for an account using Model 2 rules.
         Returns:
             (effective_risk_pct, max_cushion_dollar_cap, accelerator_state, reason)
         """
-        session = self.get_or_register_account(account_id, current_equity)
+        session = self.get_or_register_account(account_id, current_equity, current_date=current_date)
         return session.evaluate_cushion_risk_tier(current_equity, market_regime=market_regime)
 
     def record_account_trade(
@@ -408,11 +463,21 @@ class MultiAccountGovernor:
         pnl: float,
         new_balance: Optional[float] = None,
         current_date: Optional[date] = None,
-        exit_time: Optional[datetime] = None
+        exit_time: Optional[datetime] = None,
+        trade_session: Optional[str] = None,
+        count_trade: bool = True,
+        realized_pnl_delta: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Record trade execution outcome for an account."""
         session = self.get_or_register_account(account_id, current_date=current_date)
-        return session.record_trade_completion(pnl=pnl, new_balance=new_balance, exit_time=exit_time)
+        return session.record_trade_completion(
+            pnl=pnl,
+            new_balance=new_balance,
+            exit_time=exit_time,
+            trade_session=trade_session,
+            count_trade=count_trade,
+            realized_pnl_delta=realized_pnl_delta,
+        )
 
     def get_active_trader_summaries(self) -> List[Dict[str, Any]]:
         """Returns the real-time status of all managed trader accounts."""

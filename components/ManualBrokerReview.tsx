@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 type ReviewItem = { id: string; stage: 'demo' | 'live'; brokerEmail: string; mt5Id: string; server: string; referralCode: string; status: string; revision: number; submittedAt: string; evidenceReference: string; latestNote?: string };
 type SelfResponse = { submissions: ReviewItem[]; eligibility: { demoVerified: boolean; liveVerified: boolean; checkpointSatisfied: boolean }; locked?: boolean };
 
 export default function ManualBrokerReview() {
+  const partner = useActivePartner();
   const [data, setData] = useState<SelfResponse | null>(null);
   const [available, setAvailable] = useState(false);
   const [error, setError] = useState('');
@@ -49,6 +50,6 @@ export default function ManualBrokerReview() {
       {error && <p role="alert">{error}</p>}
       <h3>Your review submissions</h3>{data?.submissions.length ? <ul>{data.submissions.map(item => <li key={item.id}>{item.stage} · MT5 ID {item.mt5Id} · {item.status} · revision {item.revision}{item.latestNote ? ` — ${item.latestNote}` : ''}</li>)}</ul> : <p>No submissions.</p>}
     </>}
-    <p>Registration must start at the existing <a href={DEFAULT_PARTNER_CONFIG.primaryLink} target="_blank" rel="noopener noreferrer sponsored">JustMarkets partner link</a> (referral code <code>{DEFAULT_PARTNER_CONFIG.primaryCode}</code>). This alphanumeric referral ID is distinct from your numeric MT5 account ID. ID/email alone do not prove ownership or attribution.</p>
+    <p>Registration must start at the existing <a href={partner.link} target="_blank" rel="noopener noreferrer sponsored">JustMarkets partner link</a> (referral code <code>{partner.code}</code>). This alphanumeric referral ID is distinct from your numeric MT5 account ID. ID/email alone do not prove ownership or attribution.</p>
   </section>;
 }

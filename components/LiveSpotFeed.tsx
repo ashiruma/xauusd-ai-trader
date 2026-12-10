@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 interface LiveSpotFeedProps {
   className?: string;
@@ -23,6 +24,7 @@ export interface QuoteResponse {
 }
 
 export default function LiveSpotFeed({ className = '', style, initialQuote }: LiveSpotFeedProps) {
+  const partner = useActivePartner();
   const [quote, setQuote] = useState<QuoteResponse | null>(initialQuote || null);
   const [isConnected, setIsConnected] = useState<boolean>(true);
   const [flashType, setFlashType] = useState<'up' | 'down' | null>(null);
@@ -242,7 +244,7 @@ export default function LiveSpotFeed({ className = '', style, initialQuote }: Li
       }}>
         <span>Execution: JustMarkets MT5</span>
         <a
-          href="https://one.justmarkets.link/a/tohstb0d83"
+          href={partner.link}
           target="_blank"
           rel="noopener noreferrer"
           style={{ color: 'var(--accent-gold)', textDecoration: 'none', fontWeight: 600 }}

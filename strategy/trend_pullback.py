@@ -5,7 +5,7 @@ Specialized for XAUUSD trend continuation after healthy pullbacks to key dynamic
 
 from datetime import timedelta
 from typing import Optional
-from config.settings import MarketRegimeType, OrderSide, SessionName
+from config.settings import MarketRegimeType, OrderSide, SessionName, settings
 from data.models import MarketState, CandidateSetup
 from strategy.base import BaseStrategy
 
@@ -28,6 +28,10 @@ class TrendPullbackStrategy(BaseStrategy):
         has_candle_ctx = state.last_candle_open is not None
         price = state.current_price
         atr = max(state.atr_14, 1.5)
+        atr_mult = float(getattr(settings.risk, "atr_stop_multiplier", 1.10) or 1.10)
+        min_sl_usd = float(getattr(settings.risk, "min_structural_stop_dollars", 1.80) or 1.80)
+        max_sl_usd = float(getattr(settings.risk, "max_structural_stop_dollars", 6.50) or 6.50)
+        target_rr = float(getattr(settings.risk, "target_rr_multiple", 2.00) or 2.00)
 
         # 1. Bullish Setup (TREND_UP)
         if state.regime == MarketRegimeType.TREND_UP:
@@ -58,21 +62,21 @@ class TrendPullbackStrategy(BaseStrategy):
             )
 
             if is_value_pullback or is_ema9_flag:
-                sl_dist = round(min(max(0.85 * atr, 1.50), 3.20), 2)
-                if state.recent_swing_low and 1.20 <= (price - state.recent_swing_low) <= 3.50:
-                    sl = state.recent_swing_low - 0.20
-                elif has_candle_ctx and state.last_candle_low is not None and 1.20 <= (price - state.last_candle_low) <= 3.50:
-                    sl = state.last_candle_low - 0.25
+                sl_dist = round(min(max(atr_mult * atr, min_sl_usd), max_sl_usd), 2)
+                if state.recent_swing_low and min_sl_usd <= (price - state.recent_swing_low) <= max_sl_usd:
+                    sl = state.recent_swing_low - 0.25
+                elif has_candle_ctx and state.last_candle_low is not None and min_sl_usd <= (price - state.last_candle_low) <= max_sl_usd:
+                    sl = state.last_candle_low - 0.30
                 else:
                     sl = price - sl_dist
 
-                sl = round(min(sl, price - 1.30), 2)
-                sl = round(max(sl, price - 3.80), 2)
+                sl = round(min(sl, price - min_sl_usd), 2)
+                sl = round(max(sl, price - max_sl_usd), 2)
                 risk_dist = round(price - sl, 2)
-                if risk_dist < 1.10 or risk_dist > 3.80:
+                if risk_dist < min_sl_usd or risk_dist > max_sl_usd:
                     return None
 
-                tp = round(price + (1.60 * risk_dist), 2)
+                tp = round(price + (target_rr * risk_dist), 2)
                 rr = round((tp - price) / risk_dist, 2)
                 if rr < 1.3:
                     return None
@@ -119,21 +123,21 @@ class TrendPullbackStrategy(BaseStrategy):
             )
 
             if is_value_pullback or is_ema9_flag:
-                sl_dist = round(min(max(0.85 * atr, 1.50), 3.20), 2)
-                if state.recent_swing_high and 1.20 <= (state.recent_swing_high - price) <= 3.50:
-                    sl = state.recent_swing_high + 0.20
-                elif has_candle_ctx and state.last_candle_high is not None and 1.20 <= (state.last_candle_high - price) <= 3.50:
-                    sl = state.last_candle_high + 0.25
+                sl_dist = round(min(max(atr_mult * atr, min_sl_usd), max_sl_usd), 2)
+                if state.recent_swing_high and min_sl_usd <= (state.recent_swing_high - price) <= max_sl_usd:
+                    sl = state.recent_swing_high + 0.25
+                elif has_candle_ctx and state.last_candle_high is not None and min_sl_usd <= (state.last_candle_high - price) <= max_sl_usd:
+                    sl = state.last_candle_high + 0.30
                 else:
                     sl = price + sl_dist
 
-                sl = round(max(sl, price + 1.30), 2)
-                sl = round(min(sl, price + 3.80), 2)
+                sl = round(max(sl, price + min_sl_usd), 2)
+                sl = round(min(sl, price + max_sl_usd), 2)
                 risk_dist = round(sl - price, 2)
-                if risk_dist < 1.10 or risk_dist > 3.80:
+                if risk_dist < min_sl_usd or risk_dist > max_sl_usd:
                     return None
 
-                tp = round(price - (1.60 * risk_dist), 2)
+                tp = round(price - (target_rr * risk_dist), 2)
                 rr = round((price - tp) / risk_dist, 2)
                 if rr < 1.3:
                     return None

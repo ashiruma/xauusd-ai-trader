@@ -165,7 +165,7 @@ class TestBrokerDealSyncAndStrategyAttribution:
             multi_account_governor._accounts.pop("1200533810", None)
             coord = TradingCoordinator()
             coord._governor_state_path = tmp_path / "daily_governor_state.json"
-            coord.risk_engine = RiskEngine()
+            coord.risk_engine = RiskEngine(state_path=str(tmp_path / "risk_state.json"))
 
             now_utc = datetime.now(timezone.utc)
             earlier_utc = now_utc - timedelta(hours=3)
@@ -184,14 +184,17 @@ class TestBrokerDealSyncAndStrategyAttribution:
             ]
             coord.mt5_adapter = mock_mt5
 
-            # First bootstrap anchors starting_balance at $136.23 and skips pre-upgrade losses
+            # Bootstrap reconstructs today's session from all broker exits, including
+            # losses closed before this service instance started.
             synced = coord.sync_broker_closed_deals(bootstrap=True)
-            assert synced == []
+            assert len(synced) == 2
             live_sess = multi_account_governor.get_or_register_account("1200533810", current_balance=136.23)
-            assert live_sess.starting_balance == pytest.approx(136.23)
+            assert live_sess.starting_balance == pytest.approx(142.84)
+            assert live_sess.daily_realized_pnl == pytest.approx(-6.61)
             assert live_sess.is_daily_locked is False
-            can_trade, _ = live_sess.can_open_trade(now=now_utc + timedelta(seconds=5))
-            assert can_trade is True
+            can_trade, lock_reason = live_sess.can_open_trade(now=now_utc + timedelta(seconds=5))
+            assert can_trade is False
+            assert "Daily loss limit hit" in lock_reason
 
             # Now simulate 5 live profitable deals closing AFTER activation
             post_deals = list(mock_mt5.get_closed_deals.return_value)
@@ -212,10 +215,12 @@ class TestBrokerDealSyncAndStrategyAttribution:
             coord._last_deal_sync_ts = 0.0
             newly = coord.sync_broker_closed_deals(bootstrap=False)
             assert len(newly) == 5
-            assert live_sess.daily_profitable_trades == 5
+            # The startup replay already counted the earlier $1.20 winning exit.
+            assert live_sess.daily_profitable_trades == 6
             assert live_sess.is_daily_locked is True
-            assert coord.risk_engine.is_daily_profit_locked is True
-            assert live_sess.current_balance > live_sess.starting_balance
+            assert coord.risk_engine.daily_pnl == pytest.approx(-1.11)
+            assert coord.risk_engine.is_daily_profit_locked is False
+            assert live_sess.current_balance < live_sess.starting_balance
         finally:
             if prev_sess is not None:
                 multi_account_governor._accounts["1200533810"] = prev_sess
@@ -227,7 +232,14 @@ class TestBrokerDealSyncAndStrategyAttribution:
         adapter._connected = True
 
         fake_mt5 = MagicMock()
+        fake_mt5.DEAL_ENTRY_IN = 0
+        fake_mt5.DEAL_ENTRY_OUT = 1
+        fake_mt5.DEAL_ENTRY_OUT_BY = 3
+        fake_mt5.DEAL_ENTRY_INOUT = 2
+        fake_mt5.DEAL_TYPE_BUY = 0
+        fake_mt5.DEAL_TYPE_SELL = 1
         entry_deal = SimpleNamespace(
+            ticket=99010,
             position_id=99001,
             entry=0,
             type=0,
@@ -241,6 +253,7 @@ class TestBrokerDealSyncAndStrategyAttribution:
             comment="XAU_ICT_SM|SIG_1234",
         )
         exit_deal = SimpleNamespace(
+            ticket=99011,
             position_id=99001,
             entry=1,
             type=1,

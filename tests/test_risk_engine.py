@@ -221,7 +221,7 @@ def test_session_restriction_rejection(base_market_state, valid_buy_signal):
     assert decision.rejection_code == "REJECT_SESSION_RESTRICTION"
 
 
-def test_small_account_50_dollar_equity_approval(base_market_state, valid_buy_signal):
+def test_small_account_50_dollar_equity_rejects_minimum_lot_over_risk(base_market_state, valid_buy_signal):
     engine = RiskEngine()  # dynamic equity initialization
     # Spot price $4162.00, entry 4162.00, stop 4158.00 ($4.00 stop distance = 400 pts)
     base_market_state.current_price = 4162.0
@@ -239,9 +239,9 @@ def test_small_account_50_dollar_equity_approval(base_market_state, valid_buy_si
         open_positions_count=0,
         is_broker_connected=True
     )
-    assert decision.approved is True
-    assert decision.rejection_code is None
-    assert decision.lot_size == 0.01
+    assert decision.approved is False
+    assert decision.rejection_code == "REJECT_LOT_SIZE_ZERO"
+    assert decision.lot_size == 0.0
     assert decision.account_equity == 50.0
     assert engine.peak_equity == 50.0
     assert engine.initial_equity == 50.0
@@ -281,7 +281,7 @@ def test_reset_drawdown_baseline(base_market_state, valid_buy_signal):
     assert engine.consecutive_losses == 0
     assert engine.cooldown_until is None
 
-    # Now an approved tight setup with $3.00 stop distance evaluates cleanly without drawdown lockout
+    # A tight setup may still fail when the broker minimum exceeds the nominal risk budget.
     base_market_state.current_price = 4162.0
     valid_buy_signal.entry = 4162.0
     valid_buy_signal.stop_loss = 4159.0  # 300 pts
@@ -294,8 +294,9 @@ def test_reset_drawdown_baseline(base_market_state, valid_buy_signal):
         open_positions_count=0,
         is_broker_connected=True
     )
-    assert decision.approved is True
-    assert decision.lot_size == 0.01
+    assert decision.approved is False
+    assert decision.rejection_code == "REJECT_LOT_SIZE_ZERO"
+    assert decision.lot_size == 0.0
 
 
 

@@ -6,8 +6,10 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { GateRequirement, AccessStatusResponse, StepStatus } from '@/lib/access-control';
 import { RELEASE_POLICY } from '@/lib/release-policy';
 import ConnectionPending from '@/components/ConnectionPending';
+import { useActivePartner } from '@/components/providers/PartnerProvider';
 
 function VerificationContent() {
+  const partner = useActivePartner();
   const searchParams = useSearchParams();
   const router = useRouter();
   const redirectTarget = searchParams.get('redirect') || '/terminal';
@@ -233,7 +235,7 @@ function VerificationContent() {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ color: '#E2E8F0', fontWeight: 600 }}>Partner Attribution:</span>
-            <span style={{ color: '#C5A059', fontFamily: 'monospace', fontWeight: 700 }}>tohstb0d83</span>
+            <span style={{ color: '#C5A059', fontFamily: 'monospace', fontWeight: 700 }}>{partner.code}</span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -615,7 +617,7 @@ function VerificationContent() {
               <div style={{ fontFamily: 'monospace', fontSize: '12px', fontWeight: 700, color: '#C5A059', marginBottom: '6px' }}>01</div>
               <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF', margin: '0 0 6px' }}>Partner Attributed</h3>
               <p style={{ fontSize: '12px', color: '#94A3B8', margin: 0, lineHeight: 1.45 }}>
-                Account created under partner code <code style={{ color: '#E2E8F0', background: '#1E293B', padding: '1px 4px', borderRadius: '3px' }}>tohstb0d83</code>. Verified server-side against JustMarkets broker records.
+                Account created under partner code <code style={{ color: '#E2E8F0', background: '#1E293B', padding: '1px 4px', borderRadius: '3px' }}>{partner.code}</code>. Verified server-side against JustMarkets broker records.
               </p>
             </div>
 
@@ -742,7 +744,7 @@ function VerificationContent() {
               Delayed Broker Synchronization or Manual Partner Review?
             </h3>
             <p style={{ fontSize: '12.5px', color: '#94A3B8', margin: 0, maxWidth: '600px' }}>
-              If your JustMarkets account was registered with code <strong>tohstb0d83</strong> and you are awaiting broker ledger synchronization, contact the platform owner directly for accelerated verification.
+              If your JustMarkets account was registered with code <strong>{partner.code}</strong> and you are awaiting broker ledger synchronization, contact the platform owner directly for accelerated verification.
             </p>
           </div>
           <a

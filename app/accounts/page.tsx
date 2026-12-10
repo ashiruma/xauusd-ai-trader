@@ -4,8 +4,12 @@ import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
+import { getConfiguredAdminAccountId, hasAdminMasterCookie } from '@/lib/admin';
+import { loadMemberProfile } from '@/lib/server/member-profile';
 import MemberNav from '@/components/MemberNav';
 import AccountsClientDesk from '@/components/accounts/AccountsClientDesk';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Accounts Desk | Least-Privilege Account Linking',
@@ -28,16 +32,11 @@ export default async function AccountsPage() {
     const { data } = await supabase.auth.getUser();
     if (data?.user) {
       supabaseUser = data.user;
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('status, is_admin, mt5_account_id, is_funded')
-        .eq('id', data.user.id)
-        .maybeSingle();
-
-      profileMt5Id = profile?.mt5_account_id || null;
-      isApproved = profile?.status === 'approved' || Boolean(profile?.is_admin);
-      isAdmin = Boolean(profile?.is_admin);
-      isFunded = Boolean(profile?.is_funded);
+      const profile = await loadMemberProfile(supabase, data.user);
+      profileMt5Id = profile.mt5AccountId;
+      isApproved = profile.isApproved;
+      isAdmin = profile.isAdmin;
+      isFunded = profile.isFunded;
     }
   } catch {
     // Supabase fallback
@@ -47,7 +46,6 @@ export default async function AccountsPage() {
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
   const adminToken = cookieStore.get('velarion_admin_token')?.value;
-  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
   const isOwner = Boolean(
     hasAdminMasterCookie(adminToken) ||
     session?.role === 'admin' ||
@@ -70,7 +68,7 @@ export default async function AccountsPage() {
     '';
   const accountId = rawAccountId;
 
-  const isLinked = Boolean(profileMt5Id || (session?.accountLinked && accountId));
+  const isLinked = Boolean(profileMt5Id || (session?.accountLinked && accountId) || (isOwner && accountId));
 
   return (
     <div style={{ backgroundColor: 'var(--bg-base)', minHeight: '100vh', color: 'var(--text-primary)' }}>
@@ -99,7 +97,7 @@ export default async function AccountsPage() {
           isInitiallyLinked={isLinked}
           isOwner={isOwner}
           userEmail={supabaseUser?.email || session?.email || (isOwner ? 'coordinator@velarion.internal' : '')}
-          isInitiallyFunded={activeEnvironment === 'LIVE'}
+          isInitiallyFunded={Boolean(isOwner || isFunded || activeEnvironment === 'LIVE')}
           initialEnvironment={activeEnvironment}
         />
       </main>

@@ -4,12 +4,13 @@ Strict bar-by-bar evaluation with zero look-ahead bias, realistic spread,
 slippage modeling, commission accounting, session filters, and dynamic risk enforcement.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+import math
 from typing import List, Dict, Any, Optional
 import uuid
 
-from config.settings import settings
-from data.models import Candle, OrderSide, TimeFrame, TradeRecord, Order, OrderStatus
+from config.settings import settings, MarketRegimeType
+from data.models import Candle, OrderSide, TimeFrame, TradeRecord, Order, OrderStatus, FusedSignal
 from data.feed import MarketDataEngine
 from state.market_state import MarketStateEngine
 from strategy.base import BaseStrategy
@@ -19,6 +20,7 @@ from strategy.ict_smc_confluence import IctSmcConfluenceStrategy
 from strategy.trend_continuation_v2 import TrendContinuationV2Strategy
 from strategy.trend_pullback import TrendPullbackStrategy
 from strategy.mean_reversion import MeanReversionStrategy
+from strategy.h1_macro_breakout import H1MacroBreakoutStrategy
 from ai.analyst import AIAnalyst
 from fusion.signal_fusion import SignalFusionEngine
 import legacy_oct19
@@ -26,6 +28,7 @@ from risk.risk_engine import RiskEngine
 from execution.order_validator import OrderValidator
 from performance.metrics import PerformanceEngine
 from data.storage import db
+from engine_profiles import build_profile_components, evaluate_profile_risk
 
 
 class BacktestEngine:
@@ -37,7 +40,8 @@ class BacktestEngine:
         slippage_points: float = 2.0,
         persist_to_db: bool = False,
         execution_latency_ms: float = 150.0,
-        engine_profile: Optional[str] = None
+        engine_profile: Optional[str] = None,
+        trade_start_time: Optional[datetime] = None,
     ):
         self.initial_balance = initial_balance
         self.balance = initial_balance
@@ -48,30 +52,49 @@ class BacktestEngine:
         self.persist_to_db = persist_to_db
         self.execution_latency_ms = execution_latency_ms
         self.engine_profile = str(engine_profile or getattr(settings, "engine_profile", "CURRENT")).upper()
+        if trade_start_time is not None and (trade_start_time.tzinfo is None or trade_start_time.utcoffset() is None):
+            raise ValueError("trade_start_time must be timezone-aware.")
+        self.trade_start_time = trade_start_time.astimezone(timezone.utc) if trade_start_time else None
 
-        # Core engines aligned with active engine_profile (OCT19_PROVEN vs CURRENT)
-        if self.engine_profile == "OCT19_PROVEN":
-            self.strategies: List[BaseStrategy] = legacy_oct19.build_strategies()
-            self.fusion_engine = legacy_oct19.build_fusion_engine()
-        else:
-            self.strategies: List[BaseStrategy] = [
-                SessionBreakoutStrategy(),
-                LiquiditySweepStrategy(),
-                IctSmcConfluenceStrategy(),
-                TrendContinuationV2Strategy(),
-                TrendPullbackStrategy(),
-                MeanReversionStrategy()
-            ]
-            self.fusion_engine = SignalFusionEngine()
+        # Runtime and backtests share the same registered strategy/fusion profile.
+        self.strategies, self.fusion_engine = build_profile_components(self.engine_profile)
+
         self.ai_analyst = AIAnalyst()
         self.risk_engine = RiskEngine()
         self.risk_engine.initial_equity = initial_balance
         self.risk_engine.peak_equity = initial_balance
+        from risk.account_eligibility import BrokerSymbolSpecs
+        self._backtest_symbol_specs = BrokerSymbolSpecs(
+            symbol=settings.mt5.symbol,
+            contract_size=settings.contract.contract_size,
+            point_size=settings.contract.point_size,
+            tick_size=settings.contract.point_size,
+            tick_value=settings.contract.point_size * settings.contract.contract_size,
+            min_volume=settings.contract.min_lot,
+            max_volume=settings.contract.max_lot,
+            volume_step=settings.contract.lot_step,
+            currency="USD",
+            quote_timestamp=datetime.now(timezone.utc),
+            estimated_spread_points=self.spread_points,
+            commission_per_lot_usd=self.commission_per_lot,
+            slippage_allowance_points=self.slippage_points,
+        )
 
-        # Active trade
-        self.active_position: Optional[Dict[str, Any]] = None
+        # Active trades (supports multi-position trend pyramiding)
+        self.active_positions: List[Dict[str, Any]] = []
         self.trades: List[TradeRecord] = []
         self.equity_curve: List[Dict[str, Any]] = []
+
+    @property
+    def active_position(self) -> Optional[Dict[str, Any]]:
+        return self.active_positions[0] if self.active_positions else None
+
+    @active_position.setter
+    def active_position(self, value: Optional[Dict[str, Any]]) -> None:
+        if value is None:
+            self.active_positions = []
+        else:
+            self.active_positions = [value]
 
     def run(self, historical_candles: List[Candle]) -> Dict[str, Any]:
         """
@@ -93,6 +116,9 @@ class BacktestEngine:
         atr_history: List[float] = []
         high_vol_count = 0
         total_drift_points = 0.0
+        pyramid_trades_opened = 0
+        next_ticket_seq = 800001
+        last_pyramid_time: Optional[datetime] = None
 
         for i, candle in enumerate(historical_candles):
             # Feed current bar to data engine
@@ -108,9 +134,9 @@ class BacktestEngine:
             bar_low = candle.low
             bar_close = candle.close
 
-            # 1. Manage Active Position (Check for SL / TP hits inside current candle)
-            if self.active_position is not None:
-                pos = self.active_position
+            # 1. Manage All Active Positions (Check for SL / TP hits and profit-first lock inside current candle)
+            remaining_positions: List[Dict[str, Any]] = []
+            for pos in self.active_positions:
                 closed = False
                 exit_price = 0.0
                 exit_reason = ""
@@ -127,14 +153,19 @@ class BacktestEngine:
                         exit_reason = "TP"
                         closed = True
                     else:
-                        enable_pos_lock = getattr(settings.risk, "enable_immediate_positive_lock", False)
+                        enable_pos_lock = getattr(settings.risk, "enable_immediate_positive_lock", True)
                         if enable_pos_lock or settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
                             profit_pts = (bar_high - pos["entry_price"]) / settings.contract.point_size
-                            if enable_pos_lock and profit_pts >= getattr(settings.risk, "positive_lock_trigger_points", 70.0):
-                                pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (getattr(settings.risk, "positive_lock_points", 25.0) * settings.contract.point_size), 2))
-                            if settings.risk.enable_break_even and profit_pts >= settings.risk.break_even_trigger_points:
+                            risk_pts = pos.get("initial_risk_pts", 200.0)
+                            be_min_r = float(getattr(settings.risk, "break_even_min_r_multiple", 0.0) or 0.0)
+                            tr_min_r = float(getattr(settings.risk, "trailing_min_r_multiple", 0.0) or 0.0)
+                            eff_be_trig = max(settings.risk.break_even_trigger_points, be_min_r * risk_pts) if be_min_r > 0 else settings.risk.break_even_trigger_points
+                            eff_tr_trig = max(settings.risk.trailing_trigger_points, tr_min_r * risk_pts) if tr_min_r > 0 else settings.risk.trailing_trigger_points
+                            if enable_pos_lock and profit_pts >= getattr(settings.risk, "positive_lock_trigger_points", 40.0):
+                                pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (getattr(settings.risk, "positive_lock_points", 15.0) * settings.contract.point_size), 2))
+                            if settings.risk.enable_break_even and profit_pts >= eff_be_trig:
                                 pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (settings.risk.break_even_lock_points * settings.contract.point_size), 2))
-                            if settings.risk.enable_trailing_stop and profit_pts >= settings.risk.trailing_trigger_points:
+                            if settings.risk.enable_trailing_stop and profit_pts >= eff_tr_trig:
                                 pos["stop_loss"] = max(pos["stop_loss"], round(bar_high - (settings.risk.trailing_distance_points * settings.contract.point_size), 2))
 
                 elif pos["side"] == OrderSide.SELL:
@@ -149,31 +180,43 @@ class BacktestEngine:
                         exit_reason = "TP"
                         closed = True
                     else:
-                        enable_pos_lock = getattr(settings.risk, "enable_immediate_positive_lock", False)
+                        enable_pos_lock = getattr(settings.risk, "enable_immediate_positive_lock", True)
                         if enable_pos_lock or settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
                             profit_pts = (pos["entry_price"] - bar_low) / settings.contract.point_size
-                            if enable_pos_lock and profit_pts >= getattr(settings.risk, "positive_lock_trigger_points", 70.0):
-                                pos["stop_loss"] = min(pos["stop_loss"], round(pos["entry_price"] - (getattr(settings.risk, "positive_lock_points", 25.0) * settings.contract.point_size), 2))
-                            if settings.risk.enable_break_even and profit_pts >= settings.risk.break_even_trigger_points:
+                            risk_pts = pos.get("initial_risk_pts", 200.0)
+                            be_min_r = float(getattr(settings.risk, "break_even_min_r_multiple", 0.0) or 0.0)
+                            tr_min_r = float(getattr(settings.risk, "trailing_min_r_multiple", 0.0) or 0.0)
+                            eff_be_trig = max(settings.risk.break_even_trigger_points, be_min_r * risk_pts) if be_min_r > 0 else settings.risk.break_even_trigger_points
+                            eff_tr_trig = max(settings.risk.trailing_trigger_points, tr_min_r * risk_pts) if tr_min_r > 0 else settings.risk.trailing_trigger_points
+                            if enable_pos_lock and profit_pts >= getattr(settings.risk, "positive_lock_trigger_points", 40.0):
+                                pos["stop_loss"] = min(pos["stop_loss"], round(pos["entry_price"] - (getattr(settings.risk, "positive_lock_points", 15.0) * settings.contract.point_size), 2))
+                            if settings.risk.enable_break_even and profit_pts >= eff_be_trig:
                                 pos["stop_loss"] = min(pos["stop_loss"], round(pos["entry_price"] - (settings.risk.break_even_lock_points * settings.contract.point_size), 2))
-                            if settings.risk.enable_trailing_stop and profit_pts >= settings.risk.trailing_trigger_points:
+                            if settings.risk.enable_trailing_stop and profit_pts >= eff_tr_trig:
                                 pos["stop_loss"] = min(pos["stop_loss"], round(bar_low + (settings.risk.trailing_distance_points * settings.contract.point_size), 2))
 
                 if closed:
                     # Calculate PnL
                     lots = pos["lots"]
                     if pos["side"] == OrderSide.BUY:
-                        pnl = (exit_price - pos["entry_price"]) * lots * settings.contract.contract_size
+                        pnl = (exit_price - pos["entry_price"]) * lots * self._backtest_symbol_specs.contract_size
                     else:
-                        pnl = (pos["entry_price"] - exit_price) * lots * settings.contract.contract_size
+                        pnl = (pos["entry_price"] - exit_price) * lots * self._backtest_symbol_specs.contract_size
 
                     comm = lots * self.commission_per_lot
                     net_pnl = round(pnl - comm, 2)
                     self.balance = round(self.balance + net_pnl, 2)
                     self.equity = self.balance
 
-                    # Update risk engine metrics
-                    self.risk_engine.update_account_metrics(self.equity, trade_pnl=net_pnl, current_time=current_time)
+                    # Update risk engine metrics (including direction, session, and 2-win round tracking)
+                    self.risk_engine.update_account_metrics(
+                        self.equity,
+                        trade_pnl=net_pnl,
+                        current_time=current_time,
+                        trade_side=pos["side"],
+                        trade_session=pos.get("session"),
+                        persist=False,
+                    )
 
                     trade = TradeRecord(
                         trade_id=f"BKT_{uuid.uuid4().hex[:10]}",
@@ -199,34 +242,93 @@ class BacktestEngine:
                     self.trades.append(trade)
                     if self.persist_to_db:
                         db.record_trade(trade)
-                    self.active_position = None
-
-            # 2. If no position is open, evaluate market state and strategies
-            if self.active_position is None:
-                market_state = state_engine.build_current_state(open_positions_count=0)
-
-                # Track ATR and compute 20-period rolling average for volatility regime
-                current_atr = market_state.atr_14 if (market_state and market_state.atr_14 > 0) else (bar_high - bar_low)
-                atr_history.append(current_atr)
-
-                if len(atr_history) >= 20:
-                    atr_20_avg = sum(atr_history[-20:]) / 20.0
                 else:
-                    atr_20_avg = sum(atr_history) / len(atr_history) if atr_history else current_atr
+                    remaining_positions.append(pos)
 
-                # Spread-widening penalty during high-volatility candles (where ATR > 2x 20-period average)
-                is_high_volatility = (len(atr_history) >= 5) and (current_atr > 2.0 * atr_20_avg)
-                spread_widening_penalty_pts = 0.0
+            self.active_positions = remaining_positions
 
-                if is_high_volatility:
-                    high_vol_count += 1
-                    vol_ratio = current_atr / max(atr_20_avg, 0.001)
-                    spread_widening_penalty_pts = round(self.spread_points * (vol_ratio - 1.0), 1)
+            # Build market state & realistic volatility-scaled spread for entry / pyramid decisions
+            market_state = state_engine.build_current_state(open_positions_count=len(self.active_positions))
 
-                effective_spread_pts = self.spread_points + spread_widening_penalty_pts
-                spread_dollars = effective_spread_pts * settings.contract.point_size
+            current_atr = market_state.atr_14 if (market_state and market_state.atr_14 > 0) else (bar_high - bar_low)
+            atr_history.append(current_atr)
 
-                # Evaluate strategies
+            if len(atr_history) >= 20:
+                atr_20_avg = sum(atr_history[-20:]) / 20.0
+            else:
+                atr_20_avg = sum(atr_history) / len(atr_history) if atr_history else current_atr
+
+            is_high_volatility = (len(atr_history) >= 5) and (current_atr > 2.0 * atr_20_avg)
+            spread_widening_penalty_pts = 0.0
+
+            if is_high_volatility:
+                high_vol_count += 1
+                vol_ratio = current_atr / max(atr_20_avg, 0.001)
+                spread_widening_penalty_pts = round(self.spread_points * (vol_ratio - 1.0), 1)
+
+            effective_spread_pts = self.spread_points + spread_widening_penalty_pts
+            spread_dollars = effective_spread_pts * settings.contract.point_size
+
+            # Helper to simulate latency drift & open a filled position
+            def _open_simulated_position(sig: FusedSignal, lot_sz: float, is_pyramid: bool = False) -> bool:
+                nonlocal total_drift_points, next_ticket_seq, pyramid_trades_opened, last_pyramid_time
+                point_sz = settings.contract.point_size
+                price_drift = 0.0
+                if self.execution_latency_ms > 0:
+                    if i + 1 < len(historical_candles):
+                        next_bar = historical_candles[i + 1]
+                        gap = abs(next_bar.open - bar_close)
+                        envelope = next_bar.high - next_bar.low
+                        latency_frac = min(1.0, max(0.01, self.execution_latency_ms / 900000.0))
+                        price_drift = round(gap + (envelope * latency_frac * 0.5), 2)
+                    else:
+                        envelope = bar_high - bar_low
+                        latency_frac = min(1.0, max(0.01, self.execution_latency_ms / 900000.0))
+                        price_drift = round(envelope * latency_frac * 0.5, 2)
+
+                total_drift_points += round(price_drift / point_sz, 1)
+
+                eff_sl = round(sig.stop_loss, 2)
+                eff_tp = round(sig.take_profit, 2)
+                if sig.side == OrderSide.BUY:
+                    base_fill = bar_close + (spread_dollars / 2.0) + slippage_dollars
+                    fill_price = round(base_fill + price_drift, 2)
+                    valid_fill = eff_sl < (fill_price - 0.20) and eff_tp > (fill_price + 0.20)
+                else:
+                    base_fill = bar_close - (spread_dollars / 2.0) - slippage_dollars
+                    fill_price = round(base_fill - price_drift, 2)
+                    valid_fill = eff_sl > (fill_price + 0.20) and eff_tp < (fill_price - 0.20)
+
+                if not valid_fill:
+                    return False
+
+                self.active_positions.append({
+                    "ticket": next_ticket_seq,
+                    "signal_id": sig.signal_id,
+                    "strategy_id": sig.strategy_id,
+                    "side": sig.side,
+                    "lots": lot_sz,
+                    "entry_price": fill_price,
+                    "stop_loss": eff_sl,
+                    "take_profit": eff_tp,
+                    "initial_risk_pts": round(abs(fill_price - eff_sl) / point_sz, 1),
+                    "entry_time": current_time,
+                    "market_regime": market_state.regime,
+                    "session": market_state.session,
+                    "price_drift": price_drift,
+                    "spread_widening_penalty_pts": spread_widening_penalty_pts,
+                    "is_pyramid": is_pyramid,
+                })
+                next_ticket_seq += 1
+                if is_pyramid:
+                    pyramid_trades_opened += 1
+                    last_pyramid_time = current_time
+                return True
+
+            # 2. If no position is open, evaluate strategies for base entry
+            if not self.active_positions and (
+                self.trade_start_time is None or current_time.astimezone(timezone.utc) >= self.trade_start_time
+            ):
                 candidate_setups = []
                 for strat in self.strategies:
                     setup = strat.evaluate(market_state)
@@ -234,79 +336,136 @@ class BacktestEngine:
                         candidate_setups.append(setup)
 
                 if candidate_setups:
-                    # Pick primary candidate setup matching highest strategy weight in fusion engine
                     primary_candidate = max(
                         candidate_setups,
                         key=lambda s: self.fusion_engine.strategy_weights.get(s.strategy_id, 1.0)
                     )
                     ai_decision = self.ai_analyst.analyze_setup(market_state, primary_candidate)
-                    
-                    # Signal fusion
                     fused_signal = self.fusion_engine.fuse(market_state, candidate_setups, ai_decision)
 
                     if fused_signal.is_valid and fused_signal.side in (OrderSide.BUY, OrderSide.SELL):
-                        # Pass through deterministic risk engine
-                        risk_decision = self.risk_engine.evaluate(
+                        risk_decision = evaluate_profile_risk(
+                            self.engine_profile,
+                            self.risk_engine,
                             signal=fused_signal,
                             market_state=market_state,
                             account_equity=self.equity,
                             open_positions_count=0,
-                            is_broker_connected=True
+                            is_broker_connected=True,
+                            symbol_specs=self._backtest_symbol_specs,
                         )
-
                         if risk_decision.approved and risk_decision.lot_size > 0:
+                            _open_simulated_position(fused_signal, risk_decision.lot_size, is_pyramid=False)
+
+            # 3. Lock-First Trend Pyramiding on winning open positions in the same trend direction
+            elif (
+                getattr(settings.risk, "enable_trend_pyramiding", True)
+                and self.engine_profile != "H1_MACRO_BREAKOUT"
+            ):
+                max_add_ons = int(getattr(settings.risk, "pyramid_max_add_ons", 2) or 0)
+                sides = {p["side"] for p in self.active_positions}
+                if max_add_ons > 0 and len(sides) == 1:
+                    side = next(iter(sides))
+                    require_lock = bool(getattr(settings.risk, "pyramid_require_profit_lock", True))
+                    tier_params = settings.risk.get_tier_parameters(self.equity)
+                    tier_max = int(tier_params.get("max_concurrent_positions", settings.risk.max_open_positions))
+                    all_locked = all(
+                        (p["stop_loss"] > p["entry_price"] if side == OrderSide.BUY else (0 < p["stop_loss"] < p["entry_price"]))
+                        for p in self.active_positions
+                    )
+                    effective_tier_max = max(tier_max, 2) if all_locked else tier_max
+                    allowed_total = min(settings.risk.max_open_positions, 1 + max_add_ons, effective_tier_max)
+
+                    pyramid_cd = float(getattr(settings.risk, "pyramid_min_cooldown_seconds", 60) or 0)
+                    cd_ok = (
+                        last_pyramid_time is None
+                        or pyramid_cd <= 0
+                        or (current_time - last_pyramid_time).total_seconds() >= pyramid_cd
+                    )
+
+                    if len(self.active_positions) < allowed_total and cd_ok and (not require_lock or all_locked):
+                        all_winning = all(
+                            (bar_close > p["entry_price"] if side == OrderSide.BUY else bar_close < p["entry_price"])
+                            for p in self.active_positions
+                        )
+                        trend_ok = (
+                            (
+                                side == OrderSide.BUY
+                                and market_state.regime == MarketRegimeType.TREND_UP
+                                and market_state.ema_9 > market_state.ema_21
+                                and bar_close >= market_state.ema_9
+                                and market_state.rsi_14 <= 78.0
+                            )
+                            or (
+                                side == OrderSide.SELL
+                                and market_state.regime == MarketRegimeType.TREND_DOWN
+                                and market_state.ema_9 < market_state.ema_21
+                                and bar_close <= market_state.ema_9
+                                and market_state.rsi_14 >= 22.0
+                            )
+                        )
+                        if all_winning and trend_ok:
                             point_sz = settings.contract.point_size
-
-                            # Compute price drift between signal generation and order fill using next tick or envelope
-                            price_drift = 0.0
-                            if self.execution_latency_ms > 0:
-                                if i + 1 < len(historical_candles):
-                                    next_bar = historical_candles[i + 1]
-                                    gap = abs(next_bar.open - bar_close)
-                                    envelope = next_bar.high - next_bar.low
-                                    latency_frac = min(1.0, max(0.01, self.execution_latency_ms / 900000.0))
-                                    price_drift = round(gap + (envelope * latency_frac * 0.5), 2)
-                                else:
-                                    envelope = bar_high - bar_low
-                                    latency_frac = min(1.0, max(0.01, self.execution_latency_ms / 900000.0))
-                                    price_drift = round(envelope * latency_frac * 0.5, 2)
-
-                            total_drift_points += round(price_drift / point_sz, 1)
-
-                            eff_sl = round(fused_signal.stop_loss, 2)
-                            eff_tp = round(fused_signal.take_profit, 2)
-                            if fused_signal.side == OrderSide.BUY:
-                                base_fill = bar_close + (spread_dollars / 2.0) + slippage_dollars
-                                fill_price = round(base_fill + price_drift, 2)
-                                valid_fill = eff_sl < (fill_price - 0.20) and eff_tp > (fill_price + 0.20)
+                            min_step_pts = float(getattr(settings.risk, "pyramid_min_step_points", 100.0) or 100.0)
+                            if side == OrderSide.BUY:
+                                anchor = max(p["entry_price"] for p in self.active_positions)
+                                ext_pts = (bar_close - anchor) / point_sz
                             else:
-                                base_fill = bar_close - (spread_dollars / 2.0) - slippage_dollars
-                                fill_price = round(base_fill - price_drift, 2)
-                                valid_fill = eff_sl > (fill_price + 0.20) and eff_tp < (fill_price - 0.20)
+                                anchor = min(p["entry_price"] for p in self.active_positions)
+                                ext_pts = (anchor - bar_close) / point_sz
 
-                            if valid_fill:
-                                self.active_position = {
-                                    "ticket": 800000 + len(self.trades) + 1,
-                                    "signal_id": fused_signal.signal_id,
-                                    "strategy_id": fused_signal.strategy_id,
-                                    "side": fused_signal.side,
-                                    "lots": risk_decision.lot_size,
-                                    "entry_price": fill_price,
-                                    "stop_loss": eff_sl,
-                                    "take_profit": eff_tp,
-                                    "entry_time": current_time,
-                                    "market_regime": market_state.regime,
-                                    "session": market_state.session,
-                                    "price_drift": price_drift,
-                                    "spread_widening_penalty_pts": spread_widening_penalty_pts
-                                }
+                            if ext_pts >= min_step_pts:
+                                atr_val = max(current_atr, 1.5)
+                                atr_mult = float(getattr(settings.risk, "atr_stop_multiplier", 1.10) or 1.10)
+                                min_sl_usd = float(getattr(settings.risk, "min_structural_stop_dollars", 1.80) or 1.80)
+                                max_sl_usd = float(getattr(settings.risk, "max_structural_stop_dollars", 6.50) or 6.50)
+                                target_rr = float(getattr(settings.risk, "target_rr_multiple", 2.00) or 2.00)
+                                sl_dist = round(min(max(atr_mult * atr_val, min_sl_usd), max_sl_usd), 2)
+                                if side == OrderSide.BUY:
+                                    p_sl = round(bar_close - sl_dist, 2)
+                                    p_tp = round(bar_close + (target_rr * sl_dist), 2)
+                                else:
+                                    p_sl = round(bar_close + sl_dist, 2)
+                                    p_tp = round(bar_close - (target_rr * sl_dist), 2)
+
+                                pyr_signal = FusedSignal(
+                                    signal_id=f"PYR_{uuid.uuid4().hex[:10]}",
+                                    timestamp=current_time,
+                                    symbol="XAUUSD",
+                                    side=side,
+                                    entry=bar_close,
+                                    stop_loss=p_sl,
+                                    take_profit=p_tp,
+                                    risk_reward=target_rr,
+                                    confidence=0.80,
+                                    strategy_id="XAU_TREND_PYRAMID",
+                                    market_regime=market_state.regime,
+                                    reasons=[f"Backtest trend pyramid add-on (+{ext_pts:.0f} pts beyond {anchor:.2f})"],
+                                    expiry=current_time + timedelta(minutes=15),
+                                    is_valid=True,
+                                )
+                                eval_open_cnt = 0 if (all_locked and self.equity < 100.0) else len(self.active_positions)
+                                pyr_decision = self.risk_engine.evaluate(
+                                    signal=pyr_signal,
+                                    market_state=market_state,
+                                    account_equity=self.equity,
+                                    open_positions_count=eval_open_cnt,
+                                    is_broker_connected=True,
+                                )
+                                if pyr_decision.approved and pyr_decision.lot_size > 0:
+                                    exec_lot = pyr_decision.lot_size
+                                    lot_scale = float(getattr(settings.risk, "pyramid_lot_scale", 1.0) or 1.0)
+                                    if lot_scale < 1.0:
+                                        step = settings.contract.lot_step or 0.01
+                                        exec_lot = round(max(settings.contract.min_lot, math.floor((exec_lot * lot_scale) / step) * step), 2)
+                                    _open_simulated_position(pyr_signal, exec_lot, is_pyramid=True)
 
             # Record periodic equity curve
             self.equity_curve.append({
                 "time": current_time.isoformat(),
                 "equity": self.equity,
                 "balance": self.balance,
-                "open_trades": 1 if self.active_position else 0
+                "open_trades": len(self.active_positions)
             })
 
         db.enabled = db_prev
@@ -317,6 +476,7 @@ class BacktestEngine:
             "final_balance": self.balance,
             "net_profit": round(self.balance - self.initial_balance, 2),
             "total_trades": len(self.trades),
+            "pyramid_trades_opened": pyramid_trades_opened,
             "trades": self.trades,
             "equity_curve": self.equity_curve,
             "execution_latency_ms": self.execution_latency_ms,

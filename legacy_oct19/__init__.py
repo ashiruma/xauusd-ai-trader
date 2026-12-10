@@ -42,10 +42,7 @@ def build_fusion_engine():
 
 
 def legacy_evaluate(engine, **kwargs):
-    """
-    Run the Oct 19 risk checks against the shared, live RiskEngine instance so
-    emergency stop, daily P&L, drawdown and cooldown state stay in one place.
-    """
-    from legacy_oct19.risk_engine import LegacyRiskEngine
+    """Compatibility wrapper; every profile uses the same risk checks and strict sizer."""
+    from risk.risk_engine import RiskEngine
 
-    return LegacyRiskEngine.evaluate(engine, **kwargs)
+    return RiskEngine.evaluate(engine, **kwargs)
