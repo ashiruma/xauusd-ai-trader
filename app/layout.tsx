@@ -28,6 +28,7 @@ import FinancialProductSchema from '@/components/FinancialProductSchema';
 import InstitutionalGeoSchema from '@/components/InstitutionalGeoSchema';
 import AiAssistantWidget from '@/components/AiAssistantWidget';
 import AnalyticsTracker from '@/components/common/AnalyticsTracker';
+import MetaPixel from '@/components/common/MetaPixel';
 import { VoiceReaderProvider } from '@/components/providers/VoiceReaderProvider';
 import { PartnerProvider } from '@/components/providers/PartnerProvider';
 
@@ -162,6 +163,7 @@ export default function RootLayout({
           <VoiceReaderProvider>
             <Suspense fallback={null}>
               <AnalyticsTracker />
+              <MetaPixel />
             </Suspense>
             <Navbar />
             <main style={{ flex: 1 }}>

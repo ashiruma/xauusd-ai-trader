@@ -972,38 +972,51 @@ class TradingCoordinator:
 
         # 4. AI Analysis (Non-blocking background queue)
         if order_result is None and self.latest_candidate_setups:
-            # Pick primary candidate setup matching highest strategy weight in fusion engine
-            primary_candidate = max(
-                self.latest_candidate_setups,
-                key=lambda s: self.fusion_engine.strategy_weights.get(s.strategy_id, 1.0)
-            )
-            cand_key = f"{primary_candidate.strategy_id}:{primary_candidate.side.value}:{round(primary_candidate.entry, 2)}"
-
-            if synchronous_ai:
-                ai_decision = self.ai_analyst.analyze_setup(
-                    market_state=self.latest_market_state,
-                    candidate_setup=primary_candidate,
-                    news_status=news_status.value
-                )
-                self.latest_ai_decision = ai_decision
+            # Enforce simultaneous BUY/SELL conflict veto BEFORE async AI dispatch so single-candidate callbacks cannot bypass it
+            has_buy_setup = any(s.side == OrderSide.BUY for s in self.latest_candidate_setups)
+            has_sell_setup = any(s.side == OrderSide.SELL for s in self.latest_candidate_setups)
+            if has_buy_setup and has_sell_setup:
                 self.latest_fused_signal = self.fusion_engine.fuse(
                     market_state=self.latest_market_state,
-                    candidate_setups=self.latest_candidate_setups,
-                    ai_decision=ai_decision
+                    candidate_setups=list(self.latest_candidate_setups),
+                    ai_decision=None,
                 )
-                order_result = self._evaluate_and_execute_signal(self.latest_fused_signal)
             else:
-                # Submit to non-blocking background analysis queue
-                if not self._ai_analysis_in_flight or (now_ts - self._last_ai_submitted_ts) >= 3.0:
-                    self._ai_analysis_in_flight = True
-                    self._last_ai_submitted_ts = now_ts
-                    self._last_ai_setup_key = cand_key
-                    self.ai_analyst.submit_analysis(
+                # Pick primary candidate setup matching highest strategy weight in fusion engine
+                primary_candidate = max(
+                    self.latest_candidate_setups,
+                    key=lambda s: self.fusion_engine.strategy_weights.get(s.strategy_id, 1.0)
+                )
+                cand_key = f"{primary_candidate.strategy_id}:{primary_candidate.side.value}:{round(primary_candidate.entry, 2)}"
+
+                if synchronous_ai:
+                    ai_decision = self.ai_analyst.analyze_setup(
                         market_state=self.latest_market_state,
                         candidate_setup=primary_candidate,
-                        news_status=news_status.value,
-                        callback=self.on_ai_decision_returned
+                        news_status=news_status.value
                     )
+                    self.latest_ai_decision = ai_decision
+                    self.latest_fused_signal = self.fusion_engine.fuse(
+                        market_state=self.latest_market_state,
+                        candidate_setups=self.latest_candidate_setups,
+                        ai_decision=ai_decision
+                    )
+                    order_result = self._evaluate_and_execute_signal(self.latest_fused_signal)
+                    if not (order_result and order_result.status in (OrderStatus.FILLED, OrderStatus.PARTIALLY_FILLED)):
+                        self._release_h1_daily_lock(primary_candidate.strategy_id, primary_candidate.timestamp)
+                else:
+                    # Submit to non-blocking background analysis queue with full candidate set
+                    if not self._ai_analysis_in_flight or (now_ts - self._last_ai_submitted_ts) >= 3.0:
+                        self._ai_analysis_in_flight = True
+                        self._last_ai_submitted_ts = now_ts
+                        self._last_ai_setup_key = cand_key
+                        self.ai_analyst.submit_analysis(
+                            market_state=self.latest_market_state,
+                            candidate_setup=primary_candidate,
+                            news_status=news_status.value,
+                            callback=self.on_ai_decision_returned,
+                            candidate_setups=list(self.latest_candidate_setups),
+                        )
 
         result = {
             "type": "TICK_STEP",
@@ -1016,6 +1029,15 @@ class TradingCoordinator:
         }
         self.broadcast(result)
         return result
+
+    def _release_h1_daily_lock(self, strategy_id: Optional[str], signal_ts: Optional[datetime]) -> None:
+        """Release H1MacroBreakoutStrategy's daily lock if a candidate signal did not fill."""
+        if strategy_id != "XAU_H1_MACRO_BREAKOUT":
+            return
+        sig_day = signal_ts.date() if signal_ts is not None else None
+        for strat in self.strategies:
+            if getattr(strat, "strategy_id", None) == "XAU_H1_MACRO_BREAKOUT" and hasattr(strat, "release_daily_lock"):
+                strat.release_daily_lock(sig_day)
 
     def on_ai_decision_returned(self, ai_decision: AISignalDecision, metadata: Dict[str, Any]) -> None:
         """
@@ -1085,13 +1107,19 @@ class TradingCoordinator:
                 "current_price": current_price,
                 "timestamp": datetime.now(timezone.utc).isoformat()
             })
+            if candidate_setup is not None:
+                self._release_h1_daily_lock(candidate_setup.strategy_id, candidate_setup.timestamp)
             return
 
         # Fresh decision! Update latest AI decision, fuse signal, and evaluate execution
         self.latest_ai_decision = ai_decision
-        setups_to_fuse = [candidate_setup] if candidate_setup else self.latest_candidate_setups
-        if not setups_to_fuse and candidate_setup:
+        submitted_setups = metadata.get("candidate_setups")
+        if submitted_setups:
+            setups_to_fuse = list(submitted_setups)
+        elif candidate_setup:
             setups_to_fuse = [candidate_setup]
+        else:
+            setups_to_fuse = list(self.latest_candidate_setups)
 
         self.latest_fused_signal = self.fusion_engine.fuse(
             market_state=self.latest_market_state,
@@ -1102,6 +1130,10 @@ class TradingCoordinator:
         order_res = self._evaluate_and_execute_signal(self.latest_fused_signal)
         if order_res:
             self.latest_order_result = order_res
+        if candidate_setup is not None and not (
+            order_res and order_res.status in (OrderStatus.FILLED, OrderStatus.PARTIALLY_FILLED)
+        ):
+            self._release_h1_daily_lock(candidate_setup.strategy_id, candidate_setup.timestamp)
 
     @staticmethod
     def _step_down_lot_for_stop(
@@ -2235,20 +2267,9 @@ class TradingCoordinator:
             "point_size": settings.contract.point_size,
         }
 
-    def get_system_status(self) -> Dict[str, Any]:
+    def get_system_status(self, include_sensitive: bool = True) -> Dict[str, Any]:
         adapter = self.get_active_adapter()
-        acc = adapter.get_account_info()
-        now_ts = time.time()
-        is_bg_live = bool(getattr(self.mt5_adapter, "_background_managed", False))
-        if is_bg_live and self._perf_cache is not None and (now_ts - self._perf_cache_ts) < 10.0:
-            perf = self._perf_cache
-        else:
-            trades = db.get_all_trades(limit=100)
-            from data.models import TradeRecord
-            typed_trades = [TradeRecord.model_validate(t) for t in trades]
-            perf = PerformanceEngine.compute_metrics(typed_trades, initial_capital=100000.0)
-            self._perf_cache = perf
-            self._perf_cache_ts = now_ts
+        is_connected = bool(adapter and adapter.is_connected())
         emergency_active, emergency_reason = self.risk_engine.is_emergency_stop_active()
 
         mt5_trade_allowed = False
@@ -2261,6 +2282,64 @@ class TradingCoordinator:
             datetime.now(timezone.utc),
             session_name=self.latest_market_state.session if self.latest_market_state else None,
         )
+        verified_mode = (
+            getattr(self.mt5_adapter, "get_verified_account_mode", lambda: "UNKNOWN")()
+            if self.mt5_adapter
+            else "UNKNOWN"
+        )
+        expected_mode = getattr(settings, "expected_account_mode", "DEMO").upper()
+
+        if not include_sensitive:
+            from execution.live_trader import live_trader
+            quote_summary = None
+            if self.latest_market_state is not None:
+                quote_summary = {
+                    "symbol": self.latest_market_state.symbol,
+                    "bid": self.latest_market_state.bid,
+                    "ask": self.latest_market_state.ask,
+                    "current_price": self.latest_market_state.current_price,
+                }
+            return {
+                "app_name": settings.app_name,
+                "version": settings.app_version,
+                "status": "ok",
+                "trading_mode": settings.trading_mode.value,
+                "data_mode": settings.data_mode.value,
+                "connected": is_connected,
+                "broker_connected": is_connected,
+                "bot_running": bool(live_trader.is_running),
+                "emergency_stop": emergency_active,
+                "emergency_stop_reason": emergency_reason,
+                "mt5_algo_trading_allowed": mt5_trade_allowed,
+                "account": {"connected": is_connected},
+                "quote": quote_summary,
+                "yesterday_closing_balance": None,
+                "actual_today_pnl": None,
+                "green_day_locked": green_locked,
+                "green_day_lock_reason": None,
+                "round_winning_trades": getattr(self.risk_engine, "round_winning_trades", 0),
+                "wins_per_round": getattr(settings.risk, "wins_per_round", 2),
+                "win_round_paused": win_round_paused,
+                "win_round_pause_reason": None,
+                "verified_account_mode": verified_mode,
+                "expected_account_mode": expected_mode,
+                "open_positions": [],
+                "ai_provider": type(self.ai_analyst.provider).__name__,
+                "last_heartbeat": datetime.now(timezone.utc).isoformat(),
+            }
+
+        acc = adapter.get_account_info()
+        now_ts = time.time()
+        is_bg_live = bool(getattr(self.mt5_adapter, "_background_managed", False))
+        if is_bg_live and self._perf_cache is not None and (now_ts - self._perf_cache_ts) < 10.0:
+            perf = self._perf_cache
+        else:
+            trades = db.get_all_trades(limit=100)
+            from data.models import TradeRecord
+            typed_trades = [TradeRecord.model_validate(t) for t in trades]
+            perf = PerformanceEngine.compute_metrics(typed_trades, initial_capital=100000.0)
+            self._perf_cache = perf
+            self._perf_cache_ts = now_ts
 
         return {
             "app_name": settings.app_name,
@@ -2269,7 +2348,7 @@ class TradingCoordinator:
             "data_mode": settings.data_mode.value,
             "emergency_stop": emergency_active,
             "emergency_stop_reason": emergency_reason,
-            "broker_connected": adapter.is_connected(),
+            "broker_connected": is_connected,
             "mt5_algo_trading_allowed": mt5_trade_allowed,
             "account": acc,
             "yesterday_closing_balance": self.yesterday_closing_balance,
@@ -2280,8 +2359,8 @@ class TradingCoordinator:
             "wins_per_round": getattr(settings.risk, "wins_per_round", 2),
             "win_round_paused": win_round_paused,
             "win_round_pause_reason": win_round_pause_reason,
-            "verified_account_mode": getattr(self.mt5_adapter, "get_verified_account_mode", lambda: "UNKNOWN")() if self.mt5_adapter else "UNKNOWN",
-            "expected_account_mode": getattr(settings, "expected_account_mode", "DEMO").upper(),
+            "verified_account_mode": verified_mode,
+            "expected_account_mode": expected_mode,
             "open_positions": [p.model_dump(mode="json") for p in adapter.get_open_positions()],
             "performance": perf,
             "risk_policy": self.get_risk_policy(account_equity=float(acc.get("equity") or 0.0)),

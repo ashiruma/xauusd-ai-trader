@@ -144,11 +144,28 @@ declare global {
   var __velarion_analytics_events: AnalyticsEvent[] | undefined;
 }
 
-function getSupabaseClient() {
+function getSupabaseAnonInsertClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  return createClient(url, key);
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function getSupabaseServiceRoleClient(failClosedInProd: boolean = true) {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url) return null;
+  if (!serviceKey) {
+    if (failClosedInProd && (process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production')) {
+      throw new Error('SUPABASE_SERVICE_ROLE_KEY is required for admin analytics operations.');
+    }
+    return null;
+  }
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 export function anonymizeIp(ip?: string | null): string {
@@ -227,8 +244,8 @@ export function classifyReferrer(ref?: string | null): 'Direct' | 'Google Search
  * Reads real events from memory, local storage, or Supabase.
  */
 export async function loadAnalyticsEventsAsync(): Promise<AnalyticsEvent[]> {
-  // 1. Check Supabase cloud database if table exists
-  const sb = getSupabaseClient();
+  // 1. Check Supabase cloud database using server-only service-role client (never anon key)
+  const sb = getSupabaseServiceRoleClient(true);
   if (sb) {
     try {
       const { data, error } = await sb
@@ -327,6 +344,8 @@ export function saveAnalyticsEvents(events: AnalyticsEvent[]): void {
 }
 
 export function purgeAllAnalytics(): void {
+  const sb = getSupabaseServiceRoleClient(true);
+
   globalThis.__velarion_analytics_events = [];
   try {
     if (fs.existsSync(DATA_FILE)) {
@@ -336,7 +355,6 @@ export function purgeAllAnalytics(): void {
     // Ignore
   }
 
-  const sb = getSupabaseClient();
   if (sb) {
     void (async () => {
       try {
@@ -363,7 +381,7 @@ export async function recordAnalyticsEvent(entry: {
   };
   durationMs?: number;
 }): Promise<AnalyticsEvent> {
-  const events = await loadAnalyticsEventsAsync();
+  const events = loadAnalyticsEventsSync();
   const ua = entry.userAgent || '';
   const crawler = detectCrawler(ua);
 
@@ -412,8 +430,8 @@ export async function recordAnalyticsEvent(entry: {
   events.unshift(newEvent);
   saveAnalyticsEvents(events);
 
-  // Asynchronously sync to Supabase for multi-instance cloud persistence
-  const sb = getSupabaseClient();
+  // Asynchronously sync to Supabase for multi-instance cloud persistence (insert-only via anon/beacon policy)
+  const sb = getSupabaseAnonInsertClient();
   if (sb) {
     void (async () => {
       try {
@@ -664,3 +682,5 @@ export async function getAnalyticsSummary(timeframe: '24h' | '7d' | '30d' | 'all
     hourlyTrend,
   };
 }
+
+export const getAnalyticsStats = getAnalyticsSummary;

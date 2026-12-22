@@ -36,6 +36,11 @@ class H1MacroBreakoutStrategy(BaseStrategy):
     def reset(self) -> None:
         self._last_signal_day = None
 
+    def release_daily_lock(self, day: Optional[date] = None) -> None:
+        """Roll back the once-per-day lock when an emitted setup did not execute."""
+        if day is None or self._last_signal_day == day:
+            self._last_signal_day = None
+
     def evaluate(self, state: MarketState) -> Optional[CandidateSetup]:
         if state.regime == MarketRegimeType.NEWS_EVENT:
             return None
@@ -69,6 +74,7 @@ class H1MacroBreakoutStrategy(BaseStrategy):
             return None
 
         price = state.current_price
+        eval_price = state.last_candle_close if state.last_candle_close is not None else price
         prev_close = state.prev_m15_close if state.prev_m15_close is not None else state.last_candle_open
         if prev_close is None:
             return None
@@ -80,8 +86,8 @@ class H1MacroBreakoutStrategy(BaseStrategy):
         if sl_dist < 1.50:
             return None
 
-        # Bullish breakout above 20-bar H1 high with fresh crossing
-        if bull_macro and price > state.h1_high_20 and prev_close <= state.h1_high_20:
+        # Bullish breakout above 20-bar H1 high with fresh crossing confirmed by bar close
+        if bull_macro and eval_price > state.h1_high_20 and prev_close <= state.h1_high_20:
             sl = round(price - sl_dist, 2)
             tp = round(price + (self.tp_rr_multiple * sl_dist), 2)
             rr = round((tp - price) / sl_dist, 2)
@@ -104,8 +110,8 @@ class H1MacroBreakoutStrategy(BaseStrategy):
                 expiry=state.timestamp + timedelta(hours=2),
             )
 
-        # Bearish breakdown below 20-bar H1 low with fresh crossing
-        if bear_macro and price < state.h1_low_20 and prev_close >= state.h1_low_20:
+        # Bearish breakdown below 20-bar H1 low with fresh crossing confirmed by bar close
+        if bear_macro and eval_price < state.h1_low_20 and prev_close >= state.h1_low_20:
             sl = round(price + sl_dist, 2)
             tp = round(price - (self.tp_rr_multiple * sl_dist), 2)
             rr = round((price - tp) / sl_dist, 2)

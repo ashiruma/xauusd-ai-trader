@@ -6,12 +6,20 @@ import { verifyAdminOrInternalAuth } from '@/lib/admin';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const INTERNAL_API_KEY =
-  process.env.VELARION_INTERNAL_API_KEY ||
-  process.env.TRADING_API_KEY ||
-  process.env.ADMIN_MASTER_SECRET;
 const ALLOWED_GATEWAY_REGEX =
   /^https:\/\/(api\.velarion\.co\.ke|[a-z0-9-]{4,80}\.trycloudflare\.com)$/i;
+
+function resolveBridgeInternalApiKey(): string | undefined {
+  const isProdOrLive =
+    process.env.NODE_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'production' ||
+    process.env.VELARION_ENV === 'production' ||
+    String(process.env.TRADING_MODE || '').toUpperCase() === 'LIVE';
+  const raw = isProdOrLive
+    ? (process.env.VELARION_INTERNAL_API_KEY || process.env.TRADING_API_KEY)
+    : (process.env.VELARION_INTERNAL_API_KEY || process.env.TRADING_API_KEY || process.env.ADMIN_MASTER_SECRET);
+  return raw?.trim() || undefined;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -50,7 +58,8 @@ export async function POST(req: NextRequest) {
     let verifiedLiveStatus: Record<string, any> | null = null;
     try {
       const pingHeaders: Record<string, string> = {};
-      if (INTERNAL_API_KEY) pingHeaders['x-velarion-key'] = INTERNAL_API_KEY;
+      const internalKey = resolveBridgeInternalApiKey();
+      if (internalKey) pingHeaders['x-velarion-key'] = internalKey;
       const pingRes = await fetch(`${cleanUrl}/api/live/status`, {
         cache: 'no-store',
         redirect: 'error',

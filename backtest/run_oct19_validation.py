@@ -41,6 +41,7 @@ from data.feed import MarketDataEngine  # noqa: E402
 from data.storage import db  # noqa: E402
 from state.market_state import MarketStateEngine  # noqa: E402
 from ai.analyst import AIAnalyst  # noqa: E402
+from ai.provider import DeterministicMockProvider  # noqa: E402
 from risk.risk_engine import RiskEngine  # noqa: E402
 import legacy_oct19  # noqa: E402
 from service import TradingCoordinator  # noqa: E402
@@ -79,7 +80,7 @@ class Oct19Sim:
         self.comm = comm_per_lot
         self.strategies = legacy_oct19.build_strategies()
         self.fusion = legacy_oct19.build_fusion_engine()
-        self.ai = AIAnalyst()
+        self.ai = AIAnalyst(provider=DeterministicMockProvider(), enable_background_worker=False)
         self.risk = RiskEngine()
         self.risk.set_emergency_stop(False, "backtest") if hasattr(self.risk, "set_emergency_stop") else None
         self.risk._emergency_stop = False
@@ -122,25 +123,33 @@ class Oct19Sim:
                 self.guard_ctx.yesterday_closing_balance = balance
                 day_closes[day] = {"open": balance, "close": balance}
 
-            # 1. Manage open position against this bar
+            # 1. Manage open position against this bar (gap-capped fills, causal bar-close ratchets, stop slippage)
             if pos is not None:
                 exit_px, reason = None, ""
                 if pos["side"] == OrderSide.BUY:
                     if c.low <= pos["sl"]:
-                        exit_px, reason = pos["sl"], ("SL" if pos["sl"] < pos["entry"] else "LOCK")
+                        exit_px = round(min(c.open, pos["sl"]) - self.slip, 2)
+                        reason = "SL" if pos["sl"] < pos["entry"] else "LOCK"
                     elif c.high >= pos["tp"]:
-                        exit_px, reason = pos["tp"], "TP"
+                        exit_px = pos["tp"]
+                        reason = "TP"
                     else:
-                        prof = (c.high - self.spread - pos["entry"]) / POINT
-                        pos["sl"] = self._ratchet(pos, prof, c.high - self.spread, up=True)
+                        prof = (c.close - pos["entry"]) / POINT
+                        pos["sl"] = self._ratchet(pos, prof, c.close, up=True)
                 else:
-                    if c.high + self.spread >= pos["sl"]:
-                        exit_px, reason = pos["sl"], ("SL" if pos["sl"] > pos["entry"] else "LOCK")
-                    elif c.low + self.spread <= pos["tp"]:
-                        exit_px, reason = pos["tp"], "TP"
+                    ask_open = c.open + self.spread
+                    ask_high = c.high + self.spread
+                    ask_low = c.low + self.spread
+                    ask_close = c.close + self.spread
+                    if ask_high >= pos["sl"]:
+                        exit_px = round(max(ask_open, pos["sl"]) + self.slip, 2)
+                        reason = "SL" if pos["sl"] > pos["entry"] else "LOCK"
+                    elif ask_low <= pos["tp"]:
+                        exit_px = pos["tp"]
+                        reason = "TP"
                     else:
-                        prof = (pos["entry"] - (c.low + self.spread)) / POINT
-                        pos["sl"] = self._ratchet(pos, prof, c.low + self.spread, up=False)
+                        prof = (pos["entry"] - ask_close) / POINT
+                        pos["sl"] = self._ratchet(pos, prof, ask_close, up=False)
                 if exit_px is not None:
                     gross = (exit_px - pos["entry"]) if pos["side"] == OrderSide.BUY else (pos["entry"] - exit_px)
                     pnl = round(gross * pos["lots"] * CONTRACT - pos["lots"] * self.comm, 2)

@@ -3,26 +3,22 @@ import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateLessonAccess } from '@/lib/curriculum-firewall';
 import { getQuizForLesson } from '@/lib/quizData';
-import { hasAdminMasterCookie } from '@/lib/admin';
+import { getSupabaseServiceClient, hasAdminMasterCookie } from '@/lib/admin';
 import { loadMemberProfile } from '@/lib/server/member-profile';
 import {
   MANDATORY_STUDY_MS,
   TOTAL_TIMEOUT_MS,
-  LOCKOUT_COOKIE_PREFIX,
-  ATTEMPTS_COOKIE_PREFIX,
   reverseCompletedLessons,
 } from '@/lib/school-lockout';
 import {
-  readSignedCompletedLessons,
-  readSignedLessonAttempts,
-  readSignedLessonLockout,
-  writeSignedCompletedLessons,
-  writeSignedLessonAttempts,
-  writeSignedLessonLockout,
+  loadAuthoritativeSchoolState,
+  saveAuthoritativeSchoolState,
 } from '@/lib/server/school-cookie';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+
+const PRIVATE_CACHE_HEADERS = { 'Cache-Control': 'private, no-store, max-age=0' };
 
 export async function POST(request: Request) {
   try {
@@ -33,7 +29,7 @@ export async function POST(request: Request) {
     if (rawLessonId === undefined || answers === undefined) {
       return NextResponse.json(
         { success: false, error: 'BAD_REQUEST', message: 'lessonId and answers payload are required.' },
-        { status: 400 }
+        { status: 400, headers: PRIVATE_CACHE_HEADERS },
       );
     }
 
@@ -43,7 +39,7 @@ export async function POST(request: Request) {
     if (!questions || questions.length === 0) {
       return NextResponse.json(
         { success: false, error: 'NO_QUIZ', message: `Lesson ${cleanNum} does not contain a quiz.` },
-        { status: 400 }
+        { status: 400, headers: PRIVATE_CACHE_HEADERS },
       );
     }
 
@@ -84,11 +80,31 @@ export async function POST(request: Request) {
           error: 'UNAUTHORIZED',
           message: 'Authentication required to submit lesson assessments.',
         },
-        { status: 401 }
+        { status: 401, headers: PRIVATE_CACHE_HEADERS },
       );
     }
 
-    const completedLessons = readSignedCompletedLessons(cookieStore, userKey);
+    const serviceClient = getSupabaseServiceClient();
+    const { state, unavailableInProduction } = await loadAuthoritativeSchoolState({
+      cookieStore,
+      userKey,
+      serviceClient,
+      lessonNum: cleanNum,
+    });
+
+    if (unavailableInProduction) {
+      return NextResponse.json(
+        {
+          success: false,
+          passed: false,
+          error: 'SERVICE_UNAVAILABLE',
+          message: 'Authoritative school progress store is unavailable.',
+        },
+        { status: 503, headers: PRIVATE_CACHE_HEADERS },
+      );
+    }
+
+    const completedLessons = [...state.completedLessons];
 
     const firewall = evaluateLessonAccess({
       lessonNum: cleanNum,
@@ -109,12 +125,14 @@ export async function POST(request: Request) {
           requiredLessonNum: firewall.requiredLessonNum,
           message: firewall.message,
         },
-        { status: 403 }
+        { status: 403, headers: PRIVATE_CACHE_HEADERS },
       );
     }
 
-    // 2. Check existing signed lockout & timeout status
-    const { lockedUntil, timeoutAt } = readSignedLessonLockout(cookieStore, userKey, cleanNum);
+    // 2. Check existing authoritative lockout & timeout status
+    const lessonKey = String(cleanNum);
+    const lockRecord = state.lockouts[lessonKey] || { lockedUntil: null, timeoutAt: null };
+    const { lockedUntil, timeoutAt } = lockRecord;
     const now = Date.now();
 
     // If active 10-minute study lockout is still in effect
@@ -128,26 +146,42 @@ export async function POST(request: Request) {
           remainingSeconds: remainingSec,
           message: `Mandatory study lock active. You must review the lesson material for at least ${Math.ceil(remainingSec / 60)} more minute(s) before submitting.`,
         },
-        { status: 423 }
+        { status: 423, headers: PRIVATE_CACHE_HEADERS },
       );
     }
 
     // If timeout limit has been exceeded
     if (timeoutAt && now >= timeoutAt) {
       const { targetLesson, updatedCompleted } = reverseCompletedLessons(completedLessons, cleanNum);
+      const nextAttempts = { ...state.quizAttempts };
+      const nextLockouts = { ...state.lockouts };
+      delete nextAttempts[lessonKey];
+      delete nextLockouts[lessonKey];
 
-      writeSignedCompletedLessons(cookieStore, userKey, updatedCompleted);
-      cookieStore.delete(`${LOCKOUT_COOKIE_PREFIX}${cleanNum}`);
-      cookieStore.delete(`${ATTEMPTS_COOKIE_PREFIX}${cleanNum}`);
-
-      return NextResponse.json({
-        success: false,
-        passed: false,
-        timedOut: true,
-        targetLesson,
-        completedLessons: updatedCompleted,
-        message: `Timeout exceeded on Lesson ${cleanNum}. Progress has been reversed to Lesson ${targetLesson}.`,
+      await saveAuthoritativeSchoolState({
+        cookieStore,
+        userKey,
+        serviceClient,
+        lessonNum: cleanNum,
+        state: {
+          ...state,
+          completedLessons: updatedCompleted,
+          quizAttempts: nextAttempts,
+          lockouts: nextLockouts,
+        },
       });
+
+      return NextResponse.json(
+        {
+          success: false,
+          passed: false,
+          timedOut: true,
+          targetLesson,
+          completedLessons: updatedCompleted,
+          message: `Timeout exceeded on Lesson ${cleanNum}. Progress has been reversed to Lesson ${targetLesson}.`,
+        },
+        { headers: PRIVATE_CACHE_HEADERS },
+      );
     }
 
     // 3. Authoritative server-side grading
@@ -161,64 +195,113 @@ export async function POST(request: Request) {
       }
     }
 
-    // Read previous signed failure count for this lesson
-    const previousFails = readSignedLessonAttempts(cookieStore, userKey, cleanNum);
+    // Read previous authoritative failure count for this lesson
+    const previousFails = state.quizAttempts[lessonKey] || 0;
 
     if (!allCorrect) {
       const newFails = previousFails + 1;
+      const nextAttempts = { ...state.quizAttempts, [lessonKey]: newFails };
 
       if (newFails === 1) {
-        writeSignedLessonAttempts(cookieStore, userKey, cleanNum, 1);
-
-        return NextResponse.json({
-          success: false,
-          passed: false,
-          fails: 1,
-          retriesRemaining: 1,
-          message: 'Assessment did not meet the 100% threshold. You have 1 retry remaining.',
+        await saveAuthoritativeSchoolState({
+          cookieStore,
+          userKey,
+          serviceClient,
+          lessonNum: cleanNum,
+          state: {
+            ...state,
+            completedLessons,
+            quizAttempts: nextAttempts,
+          },
         });
+
+        return NextResponse.json(
+          {
+            success: false,
+            passed: false,
+            fails: 1,
+            retriesRemaining: 1,
+            message: 'Assessment did not meet the 100% threshold. You have 1 retry remaining.',
+          },
+          { headers: PRIVATE_CACHE_HEADERS },
+        );
       } else {
         // Failed twice: trigger mandatory 10-minute study lock & set timeout window
         const newLockedUntil = now + MANDATORY_STUDY_MS;
         const newTimeoutAt = now + TOTAL_TIMEOUT_MS;
+        const nextLockouts = {
+          ...state.lockouts,
+          [lessonKey]: { lockedUntil: newLockedUntil, timeoutAt: newTimeoutAt },
+        };
 
-        writeSignedLessonAttempts(cookieStore, userKey, cleanNum, newFails);
-        writeSignedLessonLockout(cookieStore, userKey, cleanNum, newLockedUntil, newTimeoutAt);
-
-        return NextResponse.json({
-          success: false,
-          passed: false,
-          fails: newFails,
-          retriesRemaining: 0,
-          locked: true,
-          lockedUntil: newLockedUntil,
-          timeoutAt: newTimeoutAt,
-          remainingSeconds: Math.ceil(MANDATORY_STUDY_MS / 1000),
-          message: 'Failed twice. School protocol requires you to re-read the entire lesson for at least 10 minutes before retrying.',
+        await saveAuthoritativeSchoolState({
+          cookieStore,
+          userKey,
+          serviceClient,
+          lessonNum: cleanNum,
+          state: {
+            ...state,
+            completedLessons,
+            quizAttempts: nextAttempts,
+            lockouts: nextLockouts,
+          },
         });
+
+        return NextResponse.json(
+          {
+            success: false,
+            passed: false,
+            fails: newFails,
+            retriesRemaining: 0,
+            locked: true,
+            lockedUntil: newLockedUntil,
+            timeoutAt: newTimeoutAt,
+            remainingSeconds: Math.ceil(MANDATORY_STUDY_MS / 1000),
+            message: 'Failed twice. School protocol requires you to re-read the entire lesson for at least 10 minutes before retrying.',
+          },
+          { headers: PRIVATE_CACHE_HEADERS },
+        );
       }
     }
 
     // 4. Quiz PASSED
-    cookieStore.delete(`${LOCKOUT_COOKIE_PREFIX}${cleanNum}`);
-    cookieStore.delete(`${ATTEMPTS_COOKIE_PREFIX}${cleanNum}`);
+    const nextAttempts = { ...state.quizAttempts };
+    const nextLockouts = { ...state.lockouts };
+    delete nextAttempts[lessonKey];
+    delete nextLockouts[lessonKey];
 
     if (!completedLessons.includes(cleanNum)) {
       completedLessons.push(cleanNum);
       completedLessons.sort((a, b) => a - b);
     }
 
-    writeSignedCompletedLessons(cookieStore, userKey, completedLessons);
-
-    return NextResponse.json({
-      success: true,
-      passed: true,
-      completedLessons,
-      explanations: questions.map((q) => q.explanation),
-      message: `Lesson ${cleanNum} assessment verified successfully.`,
+    await saveAuthoritativeSchoolState({
+      cookieStore,
+      userKey,
+      serviceClient,
+      lessonNum: cleanNum,
+      state: {
+        ...state,
+        completedLessons,
+        quizAttempts: nextAttempts,
+        lockouts: nextLockouts,
+      },
     });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Internal Server Error';
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+
+    return NextResponse.json(
+      {
+        success: true,
+        passed: true,
+        completedLessons,
+        explanations: questions.map((q) => q.explanation),
+        message: `Lesson ${cleanNum} assessment verified successfully.`,
+      },
+      { headers: PRIVATE_CACHE_HEADERS },
+    );
+  } catch {
+    return NextResponse.json(
+      { success: false, error: 'Unable to process quiz submission' },
+      { status: 500, headers: PRIVATE_CACHE_HEADERS },
+    );
   }
 }

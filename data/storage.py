@@ -13,6 +13,7 @@ import sqlite3
 import threading
 import time
 import uuid
+import weakref
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, Iterator, List, Optional
 from config.settings import settings
@@ -35,18 +36,46 @@ class DatabaseStorage:
         self._custom_db_path = db_path
         self._local = threading.local()
         self.enabled: bool = True
-        
+        self._closed: bool = False
+        self._conn_lock = threading.Lock()
+        self._connections: Dict[sqlite3.Connection, "weakref.ref[threading.Thread]"] = {}
+
         # In-memory queue and background flusher for market state snapshots
         self._market_state_queue: queue.Queue = queue.Queue()
         self._flush_lock = threading.Lock()
         self._flusher_running: bool = False
+        self._stop_event = threading.Event()
         self._flusher_thread: Optional[threading.Thread] = None
         self._flush_interval_sec: float = 30.0
         self._last_flush_ts: float = time.time()
 
+        self._finalizer = weakref.finalize(
+            self,
+            DatabaseStorage._finalize_resources,
+            self._stop_event,
+            self._connections,
+            self._conn_lock,
+        )
+
         os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
         self.init_tables()
         self.start_market_state_flusher()
+
+    @staticmethod
+    def _finalize_resources(
+        stop_event: threading.Event,
+        connections: Dict[sqlite3.Connection, "weakref.ref[threading.Thread]"],
+        conn_lock: threading.Lock,
+    ) -> None:
+        stop_event.set()
+        with conn_lock:
+            conns = list(connections.keys())
+            connections.clear()
+        for conn in conns:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
     @property
     def db_path(self) -> str:
@@ -55,7 +84,7 @@ class DatabaseStorage:
     @db_path.setter
     def db_path(self, val: Optional[str]) -> None:
         if self._custom_db_path != val:
-            self.close_thread_connection()
+            self.close_all_connections()
             self._custom_db_path = val
 
     def _create_connection(self) -> sqlite3.Connection:
@@ -68,6 +97,16 @@ class DatabaseStorage:
             conn.execute("PRAGMA busy_timeout = 5000;")
         except Exception as e:
             logger.debug(f"SQLite PRAGMA setup note: {e}")
+        cur_thread = threading.current_thread()
+        with self._conn_lock:
+            stale = [c for c, t_ref in self._connections.items() if (t_ref() is None or not t_ref().is_alive())]
+            for c in stale:
+                self._connections.pop(c, None)
+                try:
+                    c.close()
+                except Exception:
+                    pass
+            self._connections[conn] = weakref.ref(cur_thread)
         return conn
 
     def get_thread_connection(self) -> sqlite3.Connection:
@@ -79,10 +118,7 @@ class DatabaseStorage:
                 conn.execute("SELECT 1;")
                 return conn
             except Exception:
-                try:
-                    conn.close()
-                except Exception:
-                    pass
+                self.close_thread_connection()
                 conn = None
 
         conn = self._create_connection()
@@ -112,6 +148,8 @@ class DatabaseStorage:
     def close_thread_connection(self) -> None:
         conn = getattr(self._local, "conn", None)
         if conn is not None:
+            with self._conn_lock:
+                self._connections.pop(conn, None)
             try:
                 conn.close()
             except Exception:
@@ -119,33 +157,66 @@ class DatabaseStorage:
             self._local.conn = None
             self._local.conn_path = None
 
+    def close_all_connections(self) -> None:
+        with self._conn_lock:
+            conns = list(self._connections.keys())
+            self._connections.clear()
+        for conn in conns:
+            try:
+                conn.close()
+            except Exception:
+                pass
+        self._local.conn = None
+        self._local.conn_path = None
+
     def start_market_state_flusher(self) -> None:
         with self._flush_lock:
-            if not self._flusher_running:
+            if not self._flusher_running and not self._closed:
                 self._flusher_running = True
+                self._stop_event.clear()
                 self._flusher_thread = threading.Thread(
-                    target=self._flusher_loop,
+                    target=DatabaseStorage._flusher_loop_worker,
+                    args=(weakref.ref(self), self._stop_event, self._flush_interval_sec),
                     name="MarketStateFlusherWorker",
-                    daemon=True
+                    daemon=True,
                 )
                 self._flusher_thread.start()
 
     def stop_market_state_flusher(self, timeout: float = 2.0) -> None:
         self._flusher_running = False
-        if self._flusher_thread and self._flusher_thread.is_alive():
-            self._flusher_thread.join(timeout=timeout)
-            self._flusher_thread = None
-        self.flush_market_states()
+        self._stop_event.set()
+        thread = self._flusher_thread
+        if thread and thread.is_alive() and threading.current_thread() is not thread:
+            thread.join(timeout=timeout)
+        self._flusher_thread = None
+        if not self._market_state_queue.empty():
+            try:
+                self.flush_market_states()
+            except Exception as e:
+                logger.debug(f"Market state final flush note: {e}")
 
-    def _flusher_loop(self) -> None:
-        while self._flusher_running:
-            time.sleep(1.0)
+    @staticmethod
+    def _flusher_loop_worker(
+        storage_ref: "weakref.ref[DatabaseStorage]",
+        stop_event: threading.Event,
+        interval_sec: float,
+    ) -> None:
+        while not stop_event.wait(timeout=1.0):
+            storage = storage_ref()
+            if storage is None or not storage._flusher_running:
+                break
             now = time.time()
-            if (now - self._last_flush_ts) >= self._flush_interval_sec:
+            if (now - storage._last_flush_ts) >= interval_sec:
                 try:
-                    self.flush_market_states()
+                    storage.flush_market_states()
                 except Exception as e:
                     logger.debug(f"Market state periodic flush note: {e}")
+                finally:
+                    storage.close_thread_connection()
+            del storage
+
+    def _flusher_loop(self) -> None:
+        DatabaseStorage._flusher_loop_worker(weakref.ref(self), self._stop_event, self._flush_interval_sec)
 
     def flush_market_states(self) -> int:
         """
@@ -178,8 +249,11 @@ class DatabaseStorage:
         return len(batch)
 
     def close(self) -> None:
+        self._closed = True
         self.stop_market_state_flusher()
-        self.close_thread_connection()
+        self.close_all_connections()
+        if hasattr(self, "_finalizer") and self._finalizer.alive:
+            self._finalizer.detach()
 
     def init_tables(self) -> None:
         setup_conn: Optional[sqlite3.Connection] = None

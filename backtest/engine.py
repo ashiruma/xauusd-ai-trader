@@ -22,6 +22,7 @@ from strategy.trend_pullback import TrendPullbackStrategy
 from strategy.mean_reversion import MeanReversionStrategy
 from strategy.h1_macro_breakout import H1MacroBreakoutStrategy
 from ai.analyst import AIAnalyst
+from ai.provider import DeterministicMockProvider
 from fusion.signal_fusion import SignalFusionEngine
 import legacy_oct19
 from risk.risk_engine import RiskEngine
@@ -59,7 +60,8 @@ class BacktestEngine:
         # Runtime and backtests share the same registered strategy/fusion profile.
         self.strategies, self.fusion_engine = build_profile_components(self.engine_profile)
 
-        self.ai_analyst = AIAnalyst()
+        # Always use deterministic offline AI provider in backtests (never burn live LLM API quota or add non-determinism)
+        self.ai_analyst = AIAnalyst(provider=DeterministicMockProvider(), enable_background_worker=False)
         self.risk_engine = RiskEngine()
         self.risk_engine.initial_equity = initial_balance
         self.risk_engine.peak_equity = initial_balance
@@ -120,7 +122,36 @@ class BacktestEngine:
         next_ticket_seq = 800001
         last_pyramid_time: Optional[datetime] = None
 
+        # Causal completed-day tracker so PDH/PDL match live MT5 without look-ahead
+        cur_d1_day = None
+        d1_open = d1_high = d1_low = d1_close = d1_vol = 0.0
+
         for i, candle in enumerate(historical_candles):
+            c_day = candle.timestamp.date()
+            if cur_d1_day is not None and c_day != cur_d1_day:
+                sim_data_engine.add_candle(
+                    Candle(
+                        symbol="XAUUSD",
+                        timeframe=TimeFrame.D1,
+                        timestamp=datetime(cur_d1_day.year, cur_d1_day.month, cur_d1_day.day, tzinfo=timezone.utc),
+                        open=d1_open,
+                        high=d1_high,
+                        low=d1_low,
+                        close=d1_close,
+                        volume=d1_vol,
+                    )
+                )
+                cur_d1_day = c_day
+                d1_open, d1_high, d1_low, d1_close, d1_vol = candle.open, candle.high, candle.low, candle.close, candle.volume
+            elif cur_d1_day is None:
+                cur_d1_day = c_day
+                d1_open, d1_high, d1_low, d1_close, d1_vol = candle.open, candle.high, candle.low, candle.close, candle.volume
+            else:
+                d1_high = max(d1_high, candle.high)
+                d1_low = min(d1_low, candle.low)
+                d1_close = candle.close
+                d1_vol += candle.volume
+
             # Feed current bar to data engine
             sim_data_engine.add_candle(candle)
             
@@ -134,7 +165,7 @@ class BacktestEngine:
             bar_low = candle.low
             bar_close = candle.close
 
-            # 1. Manage All Active Positions (Check for SL / TP hits and profit-first lock inside current candle)
+            # 1. Manage All Active Positions (Causal bar-close stop ratchets, gap-capped fills, symmetric spread/slippage)
             remaining_positions: List[Dict[str, Any]] = []
             for pos in self.active_positions:
                 closed = False
@@ -142,20 +173,21 @@ class BacktestEngine:
                 exit_reason = ""
 
                 if pos["side"] == OrderSide.BUY:
-                    # Check SL
+                    # BUY exits on bid (= bar OHLC); cap gap-through fills at bar_open and apply stop slippage
                     if bar_low <= pos["stop_loss"]:
-                        exit_price = pos["stop_loss"]
+                        exit_price = round(min(bar_open, pos["stop_loss"]) - slippage_dollars, 2)
                         exit_reason = "BE" if pos["stop_loss"] >= pos["entry_price"] else "SL"
                         closed = True
                     # Check TP
                     elif bar_high >= pos["take_profit"]:
-                        exit_price = pos["take_profit"]
+                        exit_price = round(max(bar_open, pos["take_profit"]) if bar_open >= pos["take_profit"] else pos["take_profit"], 2)
                         exit_reason = "TP"
                         closed = True
                     else:
+                        # Ratchet strictly from bar_close (not intrabar bar_high) to prevent phantom hindsight wick exits
                         enable_pos_lock = getattr(settings.risk, "enable_immediate_positive_lock", True)
                         if enable_pos_lock or settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
-                            profit_pts = (bar_high - pos["entry_price"]) / settings.contract.point_size
+                            profit_pts = (bar_close - pos["entry_price"]) / settings.contract.point_size
                             risk_pts = pos.get("initial_risk_pts", 200.0)
                             be_min_r = float(getattr(settings.risk, "break_even_min_r_multiple", 0.0) or 0.0)
                             tr_min_r = float(getattr(settings.risk, "trailing_min_r_multiple", 0.0) or 0.0)
@@ -166,23 +198,27 @@ class BacktestEngine:
                             if settings.risk.enable_break_even and profit_pts >= eff_be_trig:
                                 pos["stop_loss"] = max(pos["stop_loss"], round(pos["entry_price"] + (settings.risk.break_even_lock_points * settings.contract.point_size), 2))
                             if settings.risk.enable_trailing_stop and profit_pts >= eff_tr_trig:
-                                pos["stop_loss"] = max(pos["stop_loss"], round(bar_high - (settings.risk.trailing_distance_points * settings.contract.point_size), 2))
+                                pos["stop_loss"] = max(pos["stop_loss"], round(bar_close - (settings.risk.trailing_distance_points * settings.contract.point_size), 2))
 
                 elif pos["side"] == OrderSide.SELL:
-                    # Check SL
-                    if bar_high >= pos["stop_loss"]:
-                        exit_price = pos["stop_loss"]
+                    # SELL exits on ask (= bar OHLC + spread); cap gap-through fills at ask_open and apply stop slippage
+                    ask_open = bar_open + spread_dollars
+                    ask_high = bar_high + spread_dollars
+                    ask_low = bar_low + spread_dollars
+                    ask_close = bar_close + spread_dollars
+                    if ask_high >= pos["stop_loss"]:
+                        exit_price = round(max(ask_open, pos["stop_loss"]) + slippage_dollars, 2)
                         exit_reason = "BE" if pos["stop_loss"] <= pos["entry_price"] else "SL"
                         closed = True
                     # Check TP
-                    elif bar_low <= pos["take_profit"]:
-                        exit_price = pos["take_profit"]
+                    elif ask_low <= pos["take_profit"]:
+                        exit_price = round(min(ask_open, pos["take_profit"]) if ask_open <= pos["take_profit"] else pos["take_profit"], 2)
                         exit_reason = "TP"
                         closed = True
                     else:
                         enable_pos_lock = getattr(settings.risk, "enable_immediate_positive_lock", True)
                         if enable_pos_lock or settings.risk.enable_break_even or settings.risk.enable_trailing_stop:
-                            profit_pts = (pos["entry_price"] - bar_low) / settings.contract.point_size
+                            profit_pts = (pos["entry_price"] - ask_close) / settings.contract.point_size
                             risk_pts = pos.get("initial_risk_pts", 200.0)
                             be_min_r = float(getattr(settings.risk, "break_even_min_r_multiple", 0.0) or 0.0)
                             tr_min_r = float(getattr(settings.risk, "trailing_min_r_multiple", 0.0) or 0.0)
@@ -193,7 +229,7 @@ class BacktestEngine:
                             if settings.risk.enable_break_even and profit_pts >= eff_be_trig:
                                 pos["stop_loss"] = min(pos["stop_loss"], round(pos["entry_price"] - (settings.risk.break_even_lock_points * settings.contract.point_size), 2))
                             if settings.risk.enable_trailing_stop and profit_pts >= eff_tr_trig:
-                                pos["stop_loss"] = min(pos["stop_loss"], round(bar_low + (settings.risk.trailing_distance_points * settings.contract.point_size), 2))
+                                pos["stop_loss"] = min(pos["stop_loss"], round(ask_close + (settings.risk.trailing_distance_points * settings.contract.point_size), 2))
 
                 if closed:
                     # Calculate PnL
@@ -275,16 +311,10 @@ class BacktestEngine:
                 point_sz = settings.contract.point_size
                 price_drift = 0.0
                 if self.execution_latency_ms > 0:
-                    if i + 1 < len(historical_candles):
-                        next_bar = historical_candles[i + 1]
-                        gap = abs(next_bar.open - bar_close)
-                        envelope = next_bar.high - next_bar.low
-                        latency_frac = min(1.0, max(0.01, self.execution_latency_ms / 900000.0))
-                        price_drift = round(gap + (envelope * latency_frac * 0.5), 2)
-                    else:
-                        envelope = bar_high - bar_low
-                        latency_frac = min(1.0, max(0.01, self.execution_latency_ms / 900000.0))
-                        price_drift = round(envelope * latency_frac * 0.5, 2)
+                    # Strictly causal latency drift derived from observed current bar range & ATR (never peeks at bar i+1)
+                    envelope = max(bar_high - bar_low, current_atr)
+                    latency_frac = min(1.0, max(0.01, self.execution_latency_ms / 900000.0))
+                    price_drift = round(envelope * latency_frac * 0.5, 2)
 
                 total_drift_points += round(price_drift / point_sz, 1)
 

@@ -8,11 +8,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages = [
     '',
     '/academy',
+    '/diagnostic',
     '/academy/hierarchy',
     '/academy/syllabus',
     '/academy/glossary',
     '/strategies',
     '/technology',
+    '/connect',
     '/terminal',
     '/how-it-works',
     '/about',

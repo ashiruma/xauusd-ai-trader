@@ -27,9 +27,21 @@ export default function AnalyticsTracker() {
     }
 
     try {
+      const utmSource = searchParams?.get('utm_source')?.trim();
+      const utmCampaign = searchParams?.get('utm_campaign')?.trim();
+      const fbclid = searchParams?.get('fbclid')?.trim();
+      const rawReferrer = typeof document !== 'undefined' ? document.referrer : '';
+      const attributedReferrer =
+        rawReferrer ||
+        (utmSource
+          ? `utm://${utmSource}${utmCampaign ? `/${utmCampaign}` : ''}`
+          : fbclid
+            ? 'https://www.facebook.com/'
+            : '');
+
       const payload = {
         path: pathname,
-        referrer: typeof document !== 'undefined' ? document.referrer : '',
+        referrer: attributedReferrer,
         screenWidth: typeof window !== 'undefined' ? window.innerWidth : 1280,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Nairobi',
         language: typeof navigator !== 'undefined' ? navigator.language : 'en-US',

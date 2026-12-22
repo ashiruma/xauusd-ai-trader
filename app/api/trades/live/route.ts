@@ -1,6 +1,14 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { getServerSession } from '@/lib/auth';
+import { canViewMasterBrokerAccount, resolveBrokerTelemetryAccess } from '@/lib/server/tenant-guard';
+import { getConfiguredAdminAccountId } from '@/lib/admin';
+import {
+  BoundedTtlCache,
+  getTradingApiBase,
+  getTradingApiHeaders,
+  sanitizeTradingSettingsCookie,
+  stripRiskPreviewFromSignal,
+} from '@/lib/tradingApi';
 import type { LivePosition, ExecutedTrade } from '@/lib/trade-types';
 
 export const dynamic = 'force-dynamic';
@@ -12,9 +20,20 @@ let snapshotUnsupportedUntil = 0;
 const SIGNALS_CACHE_TTL_MS = 10_000;
 const SIGNALS_CIRCUIT_OPEN_MS = 60_000;
 const LIVE_SNAPSHOT_GRACE_MS = 60_000;
+const MERGED_TRADES_TTL_MS = 300_000;
+const MAX_LIVE_SNAPSHOT_SCOPES = 200;
+const MAX_MERGED_TRADES_ACCOUNTS = 100;
+const MAX_MERGED_TICKETS_PER_ACCOUNT = 1000;
+const PRIVATE_CACHE_HEADERS = { 'Cache-Control': 'private, no-store, max-age=0' };
 
-const lastLiveSnapshotByScope = new Map<string, { ts: number; payload: Record<string, any> }>();
-const mergedTradesByAccount = new Map<string, { ts: number; byTicket: Map<number, ExecutedTrade> }>();
+const lastLiveSnapshotByScope = new BoundedTtlCache<Record<string, any>>(
+  MAX_LIVE_SNAPSHOT_SCOPES,
+  LIVE_SNAPSHOT_GRACE_MS,
+);
+const mergedTradesByAccount = new BoundedTtlCache<Map<number, ExecutedTrade>>(
+  MAX_MERGED_TRADES_ACCOUNTS,
+  MERGED_TRADES_TTL_MS,
+);
 
 async function safeJson<T>(res: Response | null, fallback: T): Promise<T> {
   if (!res || !res.ok) return fallback;
@@ -111,95 +130,47 @@ async function fetchUpstreamTelemetry(apiBase: string, apiHeaders: Record<string
 }
 
 export async function GET(req: Request) {
-  const cookieStore = await cookies();
-  const session = await getServerSession();
-
-  // 1. Check Supabase Auth (single roundtrip for user + profile)
-  let hasSupabaseAuth = false;
-  let supabaseUserId: string | null = null;
-  let isStaffEmail = false;
-  let profileIsAdmin = false;
-  let profileMt5Account: string | null = null;
-  try {
-    const { createClient } = await import('@/lib/supabase/server');
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    if (data?.user) {
-      hasSupabaseAuth = true;
-      supabaseUserId = data.user.id;
-      const { getConfiguredAdminAccountId, hasAdminMasterCookie, isStaffAdmin } = await import('@/lib/admin');
-      isStaffEmail = isStaffAdmin(data.user.email);
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('is_admin, mt5_account_id')
-        .eq('id', data.user.id)
-        .maybeSingle();
-      profileIsAdmin = Boolean(profile?.is_admin);
-      const profId = profile?.mt5_account_id ? profile.mt5_account_id.replace(/^[#]/, '').trim() : null;
-      profileMt5Account = (profId === 'UNLINKED') ? null : profId;
-      void hasAdminMasterCookie;
-      void getConfiguredAdminAccountId;
-    }
-  } catch {
-    // Supabase fallback
-  }
-
-  const { getConfiguredAdminAccountId, hasAdminMasterCookie } = await import('@/lib/admin');
-  const adminToken = cookieStore.get('velarion_admin_token')?.value;
-  const hasAdmin = Boolean(
-    hasAdminMasterCookie(adminToken) ||
-    session?.role === 'admin' ||
-    isStaffEmail ||
-    profileIsAdmin
-  );
-
-  // Server-side session verification: allow admin, Supabase authenticated user, or verified session
-  if (!hasAdmin && !hasSupabaseAuth && (!session || !session.verified)) {
+  const access = await resolveBrokerTelemetryAccess(req);
+  if (!access.authenticated) {
     return NextResponse.json(
       { error: 'Unauthorized. MT5 verified session required.' },
-      { status: 401 }
+      { status: 401, headers: PRIVATE_CACHE_HEADERS },
     );
   }
 
-  const verifiedSessionMt5 = session?.verified
-    ? String(session.mt5Account || session.accountId || '').replace(/^[#]/, '').trim() || null
-    : null;
-  const rawMt5 = profileMt5Account || verifiedSessionMt5 || null;
-  const cleanMt5Candidate = rawMt5 ? rawMt5.replace(/^[#]/, '').trim() : null;
-  const userMt5Account = (cleanMt5Candidate === 'UNLINKED') ? null : cleanMt5Candidate;
+  const cookieStore = await cookies();
+  const hasAdmin = access.isAdmin;
+  const supabaseUserId = access.userId;
+  const userMt5Account = access.memberAccountId;
   const defaultAdminAccount = hasAdmin ? getConfiguredAdminAccountId() : null;
   const userAccountId = userMt5Account || (hasAdmin && defaultAdminAccount ? `${defaultAdminAccount} (ADMIN)` : 'UNLINKED');
-  const settingsCookie = cookieStore.get('velarion_trading_settings')?.value;
-  let userSettings = null;
-  if (settingsCookie) {
-    try {
-      userSettings = JSON.parse(decodeURIComponent(settingsCookie));
-    } catch {
-      userSettings = null;
-    }
-  }
 
-  const { getTradingApiBase, getTradingApiHeaders } = await import('@/lib/tradingApi');
+  const settingsCookie = cookieStore.get('velarion_trading_settings')?.value;
+  const userSettings = sanitizeTradingSettingsCookie(settingsCookie);
+
   const apiBase = getTradingApiBase(req);
 
   if (!apiBase) {
-    return NextResponse.json({
-      connected: false,
-      status: 'DISCONNECTED',
-      broker: 'JustMarkets',
-      openPositions: [],
-      closedTrades: [],
-      activeSignals: [],
-      metrics: null,
-      message: 'Trading gateway unavailable: no active tunnel or gateway URL configured',
-    });
+    return NextResponse.json(
+      {
+        connected: false,
+        status: 'DISCONNECTED',
+        broker: 'JustMarkets MT5',
+        openPositions: [],
+        closedTrades: [],
+        activeSignals: [],
+        metrics: null,
+        message: 'Trading gateway unavailable: no active tunnel or gateway URL configured',
+      },
+      { headers: PRIVATE_CACHE_HEADERS },
+    );
   }
 
   const apiHeaders = getTradingApiHeaders();
   const cleanUserAccount = userMt5Account ? String(userMt5Account).trim() : null;
   const fallbackScopeKey = hasAdmin
     ? 'ADMIN_MASTER'
-    : `MEMBER_${supabaseUserId || verifiedSessionMt5 || 'UNLINKED'}`;
+    : `MEMBER_${supabaseUserId || cleanUserAccount || 'UNLINKED'}`;
 
   try {
     let upstream = await fetchUpstreamTelemetry(apiBase, apiHeaders);
@@ -237,14 +208,13 @@ export async function GET(req: Request) {
     }
 
     const { quoteRes, accRes, statusRes, quoteData, accData, posData, journalData, signalsData, orderflowData, statusData } = upstream;
-    const brokerServer = resolvedAccount?.server || statusData?.account?.server || quoteData?.server || accData?.server || 'JustMarkets-Demo3';
+    const connectedBrokerLogin = resolvedAccount?.login ? String(resolvedAccount.login).trim() : null;
+    const isOwnerViewingMaster = canViewMasterBrokerAccount(access, connectedBrokerLogin);
+    const brokerServer = isOwnerViewingMaster
+      ? (resolvedAccount?.server || statusData?.account?.server || quoteData?.server || accData?.server || 'JustMarkets-Demo3')
+      : 'JustMarkets-MT5';
     const brokerSymbol = quoteData?.symbol || resolvedAccount?.symbol || 'XAUUSD.m';
     const currentSpotPrice = Number(quoteData?.current_price ?? (quoteData?.bid && quoteData?.ask ? (quoteData.bid + quoteData.ask) / 2 : quoteData?.bid ?? 0)) || null;
-    const connectedBrokerLogin = resolvedAccount?.login ? String(resolvedAccount.login).trim() : null;
-    const isMatchingConnectedAccount = Boolean(
-      connectedBrokerLogin && verifiedSessionMt5 && connectedBrokerLogin === verifiedSessionMt5
-    );
-    const isOwnerViewingMaster = Boolean(hasAdmin || isMatchingConnectedAccount);
     const scopeKey = isOwnerViewingMaster ? `MASTER_${connectedBrokerLogin || cleanUserAccount || 'PRIMARY'}` : fallbackScopeKey;
 
     // Connected JustMarkets MT5 session: map real broker positions
@@ -317,21 +287,26 @@ export async function GET(req: Request) {
     if (isOwnerViewingMaster) {
       const acctHistoryKey = connectedBrokerLogin || cleanUserAccount || 'PRIMARY';
       const nowHistMs = Date.now();
-      let mergedEntry = mergedTradesByAccount.get(acctHistoryKey);
-      if (!mergedEntry || nowHistMs - mergedEntry.ts > 300_000) {
-        mergedEntry = { ts: nowHistMs, byTicket: new Map<number, ExecutedTrade>() };
-      }
+      const existingEntry = mergedTradesByAccount.get(acctHistoryKey, nowHistMs);
+      const byTicket = existingEntry ? existingEntry.value : new Map<number, ExecutedTrade>();
       for (const tr of mappedApiTrades) {
         if (tr.ticket > 0) {
-          mergedEntry.byTicket.set(tr.ticket, tr);
+          if (byTicket.has(tr.ticket)) {
+            byTicket.delete(tr.ticket);
+          }
+          byTicket.set(tr.ticket, tr);
+          while (byTicket.size > MAX_MERGED_TICKETS_PER_ACCOUNT) {
+            const oldestTicket = byTicket.keys().next().value;
+            if (oldestTicket === undefined) break;
+            byTicket.delete(oldestTicket);
+          }
         }
       }
       if (mappedApiTrades.length > 0) {
-        mergedEntry.ts = nowHistMs;
-        mergedTradesByAccount.set(acctHistoryKey, mergedEntry);
+        mergedTradesByAccount.set(acctHistoryKey, byTicket, nowHistMs);
       }
-      const mergedList = mergedEntry.byTicket.size > 0
-        ? Array.from(mergedEntry.byTicket.values())
+      const mergedList = byTicket.size > 0
+        ? Array.from(byTicket.values())
         : mappedApiTrades;
       recentTrades = mergedList.sort((a, b) => new Date(b.closeTime).getTime() - new Date(a.closeTime).getTime());
     }
@@ -378,57 +353,66 @@ export async function GET(req: Request) {
       : (cleanUserAccount || 'UNLINKED');
 
     if (!isConnected) {
-      const cachedLive = lastLiveSnapshotByScope.get(scopeKey) || (isOwnerViewingMaster ? lastLiveSnapshotByScope.get(fallbackScopeKey) : undefined);
-      if (cachedLive && Date.now() - cachedLive.ts < LIVE_SNAPSHOT_GRACE_MS) {
-        const staleSec = Math.max(1, Math.round((Date.now() - cachedLive.ts) / 1000));
-        return NextResponse.json({
-          ...cachedLive.payload,
-          connectionQuality: 'BUFFERED',
-          staleAgeSeconds: staleSec,
-          dataFreshness: `Buffered (${staleSec}s ago - smoothing transient VPS link)`,
-        });
+      const nowOfflineMs = Date.now();
+      const cachedLive =
+        lastLiveSnapshotByScope.get(scopeKey, nowOfflineMs) ||
+        (isOwnerViewingMaster ? lastLiveSnapshotByScope.get(fallbackScopeKey, nowOfflineMs) : undefined);
+      if (cachedLive) {
+        const staleSec = Math.max(1, Math.round((nowOfflineMs - cachedLive.ts) / 1000));
+        return NextResponse.json(
+          {
+            ...cachedLive.value,
+            connectionQuality: 'BUFFERED',
+            staleAgeSeconds: staleSec,
+            dataFreshness: `Buffered (${staleSec}s ago - smoothing transient VPS link)`,
+          },
+          { headers: PRIVATE_CACHE_HEADERS },
+        );
       }
 
-      return NextResponse.json({
-        status: 'DISCONNECTED',
-        environment: 'JustMarkets MT5 (Disconnected)',
-        isLiveBrokerConnection: false,
-        broker: brokerCompany,
-        accountNumber: liveAccountNum,
-        server: brokerServer,
-        currentSpotPrice: null,
-        dataFreshness: 'Disconnected (VPS gateway unavailable)',
-        timeZone: 'UTC+3 (Nairobi / EEST)',
-        userSettings,
-        autoTradingEnabled: false,
-        account: {
-          initialDeposit: balance,
-          balance: balance,
-          openPnl: 0,
-          equity: equity,
-          freeMargin,
-          totalProfit: totalClosedProfit,
-          dailyProfit,
-          weeklyProfit,
-          monthlyProfit,
-          dailyTradesCount: dailyTrades.length,
-          weeklyTradesCount: weeklyTrades.length,
-          monthlyTradesCount: monthlyTrades.length,
-          winRate,
-          totalTrades: recentTrades.length,
-          totalPipsBanked,
-          dailyTargetPct: 10.0
+      return NextResponse.json(
+        {
+          status: 'DISCONNECTED',
+          environment: 'JustMarkets MT5 (Disconnected)',
+          isLiveBrokerConnection: false,
+          broker: brokerCompany,
+          accountNumber: liveAccountNum,
+          server: brokerServer,
+          currentSpotPrice: null,
+          dataFreshness: 'Disconnected (VPS gateway unavailable)',
+          timeZone: 'UTC+3 (Nairobi / EEST)',
+          userSettings,
+          autoTradingEnabled: false,
+          account: {
+            initialDeposit: balance,
+            balance: balance,
+            openPnl: 0,
+            equity: equity,
+            freeMargin,
+            totalProfit: totalClosedProfit,
+            dailyProfit,
+            weeklyProfit,
+            monthlyProfit,
+            dailyTradesCount: dailyTrades.length,
+            weeklyTradesCount: weeklyTrades.length,
+            monthlyTradesCount: monthlyTrades.length,
+            winRate,
+            totalTrades: recentTrades.length,
+            totalPipsBanked,
+            dailyTargetPct: 10.0
+          },
+          activePosition: null,
+          positions: [],
+          recentTrades,
+          executionModelConsensus: {
+            smcLiquiditySweep: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+            trendPullback: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+            sessionBreakout: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+            meanReversion: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' }
+          }
         },
-        activePosition: null,
-        positions: [],
-        recentTrades,
-        executionModelConsensus: {
-          smcLiquiditySweep: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
-          trendPullback: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
-          sessionBreakout: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
-          meanReversion: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' }
-        }
-      });
+        { headers: PRIVATE_CACHE_HEADERS },
+      );
     }
 
     const yesterdayClosingBalance = isOwnerViewingMaster
@@ -459,19 +443,33 @@ export async function GET(req: Request) {
       return { signal: 'NEUTRAL', confidence: 0, reason: idleReason };
     };
 
+    const safeFusedSignal = isOwnerViewingMaster ? fusedSig : stripRiskPreviewFromSignal(fusedSig);
+    const safeCandidateSetups = isOwnerViewingMaster
+      ? rawCandidateSetups
+      : rawCandidateSetups.map((item) => stripRiskPreviewFromSignal(item));
+    const safeRecentSignals = Array.isArray(signalsData?.recent_signals)
+      ? (isOwnerViewingMaster
+          ? signalsData.recent_signals
+          : signalsData.recent_signals.map((item: unknown) => stripRiskPreviewFromSignal(item)))
+      : [];
+
     const livePayload = {
       status: 'ONLINE',
       connectionQuality: 'LIVE',
-      environment: `JustMarkets MT5 (${brokerServer})`,
-      isLiveBrokerConnection: true,
+      environment: isOwnerViewingMaster ? `JustMarkets MT5 (${brokerServer})` : 'JustMarkets MT5',
+      isLiveBrokerConnection: isOwnerViewingMaster,
       broker: brokerCompany,
       accountNumber: liveAccountNum,
       server: brokerServer,
       currentSpotPrice,
-      dataFreshness: '0ms (Direct MT5 Bridge)',
+      dataFreshness: isOwnerViewingMaster ? '0ms (Direct MT5 Bridge)' : 'Market Feed Only',
       timeZone: 'UTC+3 (Nairobi / EEST)',
       userSettings,
-      autoTradingEnabled: Boolean(userSettings?.isAutomatedTradingAuthorized && !userSettings?.isEmergencyPaused),
+      autoTradingEnabled: Boolean(
+        isOwnerViewingMaster &&
+        userSettings?.isAutomatedTradingAuthorized &&
+        !userSettings?.isEmergencyPaused
+      ),
       account: {
         initialDeposit: balance,
         balance,
@@ -504,20 +502,22 @@ export async function GET(req: Request) {
         trendDescription: quoteData?.trend_description || 'Range-bound consolidation'
       },
       aiSignals: {
-        fusedSignal: fusedSig,
-        riskPreview: signalsData?.risk_preview || null,
-        candidateSetups: rawCandidateSetups,
-        recentSignals: Array.isArray(signalsData?.recent_signals) ? signalsData.recent_signals : []
+        fusedSignal: safeFusedSignal,
+        riskPreview: isOwnerViewingMaster ? (signalsData?.risk_preview || null) : null,
+        candidateSetups: safeCandidateSetups,
+        recentSignals: safeRecentSignals
       },
-      orderFlow: orderflowData || null,
-      fleetStatus: {
-        tradingMode: statusData?.trading_mode || 'LIVE',
-        emergencyStop: Boolean(statusData?.emergency_stop),
-        algoTradingAllowed: Boolean(statusData?.mt5_algo_trading_allowed ?? true),
-        greenDayLocked: Boolean(statusData?.green_day_locked),
-        greenDayLockReason: statusData?.green_day_lock_reason || null,
-        riskPolicy: statusData?.risk_policy || null
-      },
+      orderFlow: isOwnerViewingMaster ? (orderflowData || null) : null,
+      fleetStatus: isOwnerViewingMaster
+        ? {
+            tradingMode: statusData?.trading_mode || 'LIVE',
+            emergencyStop: Boolean(statusData?.emergency_stop),
+            algoTradingAllowed: Boolean(statusData?.mt5_algo_trading_allowed ?? true),
+            greenDayLocked: Boolean(statusData?.green_day_locked),
+            greenDayLockReason: statusData?.green_day_lock_reason || null,
+            riskPolicy: statusData?.risk_policy || null
+          }
+        : null,
       executionModelConsensus: {
         smcLiquiditySweep: findSetupConsensus(['XAU_LIQUIDITY_SWEEP', 'XAU_ICT_SMC_CONFLUENCE'], 'Awaiting liquidity sweep setup'),
         trendPullback: findSetupConsensus(['XAU_TREND_PULLBACK', 'XAU_TREND_CONTINUATION_V2'], 'Awaiting trend pullback setup'),
@@ -527,62 +527,69 @@ export async function GET(req: Request) {
     };
 
     const nowSnapMs = Date.now();
-    lastLiveSnapshotByScope.set(scopeKey, { ts: nowSnapMs, payload: livePayload });
-    if (isOwnerViewingMaster) {
-      lastLiveSnapshotByScope.set(fallbackScopeKey, { ts: nowSnapMs, payload: livePayload });
+    lastLiveSnapshotByScope.set(scopeKey, livePayload, nowSnapMs);
+    if (isOwnerViewingMaster && hasAdmin) {
+      lastLiveSnapshotByScope.set(fallbackScopeKey, livePayload, nowSnapMs);
     }
 
-    return NextResponse.json(livePayload);
+    return NextResponse.json(livePayload, { headers: PRIVATE_CACHE_HEADERS });
   } catch {
-    const cachedLive = lastLiveSnapshotByScope.get(fallbackScopeKey);
-    if (cachedLive && Date.now() - cachedLive.ts < LIVE_SNAPSHOT_GRACE_MS) {
-      const staleSec = Math.max(1, Math.round((Date.now() - cachedLive.ts) / 1000));
-      return NextResponse.json({
-        ...cachedLive.payload,
-        connectionQuality: 'BUFFERED',
-        staleAgeSeconds: staleSec,
-        dataFreshness: `Buffered (${staleSec}s ago - smoothing transient VPS link)`,
-      });
+    const nowCatchMs = Date.now();
+    const cachedLive = lastLiveSnapshotByScope.get(fallbackScopeKey, nowCatchMs);
+    if (cachedLive) {
+      const staleSec = Math.max(1, Math.round((nowCatchMs - cachedLive.ts) / 1000));
+      return NextResponse.json(
+        {
+          ...cachedLive.value,
+          connectionQuality: 'BUFFERED',
+          staleAgeSeconds: staleSec,
+          dataFreshness: `Buffered (${staleSec}s ago - smoothing transient VPS link)`,
+        },
+        { headers: PRIVATE_CACHE_HEADERS },
+      );
     }
 
-    return NextResponse.json({
-      status: 'DISCONNECTED',
-      environment: 'JustMarkets MT5 (Disconnected)',
-      isLiveBrokerConnection: false,
-      broker: 'JustMarkets MT5',
-      accountNumber: userAccountId,
-      currentSpotPrice: null,
-      dataFreshness: 'Disconnected',
-      timeZone: 'UTC+3 (Nairobi / EEST)',
-      userSettings,
-      autoTradingEnabled: false,
-      account: {
-        initialDeposit: 0,
-        balance: 0,
-        openPnl: 0,
-        equity: 0,
-        freeMargin: null,
-        totalProfit: 0,
-        dailyProfit: 0,
-        weeklyProfit: 0,
-        monthlyProfit: 0,
-        dailyTradesCount: 0,
-        weeklyTradesCount: 0,
-        monthlyTradesCount: 0,
-        winRate: 0,
-        totalTrades: 0,
-        totalPipsBanked: 0,
-        dailyTargetPct: 10.0
+    return NextResponse.json(
+      {
+        status: 'DISCONNECTED',
+        environment: 'JustMarkets MT5 (Disconnected)',
+        isLiveBrokerConnection: false,
+        broker: 'JustMarkets MT5',
+        accountNumber: userAccountId,
+        currentSpotPrice: null,
+        dataFreshness: 'Disconnected',
+        timeZone: 'UTC+3 (Nairobi / EEST)',
+        userSettings,
+        autoTradingEnabled: false,
+        account: {
+          initialDeposit: 0,
+          balance: 0,
+          openPnl: 0,
+          equity: 0,
+          freeMargin: null,
+          totalProfit: 0,
+          dailyProfit: 0,
+          weeklyProfit: 0,
+          monthlyProfit: 0,
+          dailyTradesCount: 0,
+          weeklyTradesCount: 0,
+          monthlyTradesCount: 0,
+          winRate: 0,
+          totalTrades: 0,
+          totalPipsBanked: 0,
+          dailyTargetPct: 10.0
+        },
+        activePosition: null,
+        positions: [],
+        recentTrades: [],
+        executionModelConsensus: {
+          smcLiquiditySweep: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+          trendPullback: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+          sessionBreakout: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
+          meanReversion: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' }
+        }
       },
-      activePosition: null,
-      positions: [],
-      recentTrades: [],
-      executionModelConsensus: {
-        smcLiquiditySweep: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
-        trendPullback: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
-        sessionBreakout: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' },
-        meanReversion: { signal: 'NEUTRAL', confidence: 0, reason: 'Broker gateway offline' }
-      }
-    });
+      { headers: PRIVATE_CACHE_HEADERS },
+    );
   }
 }

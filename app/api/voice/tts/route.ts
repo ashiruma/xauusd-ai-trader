@@ -11,8 +11,17 @@ export const runtime = 'nodejs';
 
 const CACHE_DIR = path.join(process.cwd(), 'temp', 'tts_cache');
 const ALLOWED_VOICES = new Set(['teacher', 'photon', 'mentor', 'ict']);
+const TTS_PROCESS_TIMEOUT_MS = 15_000;
+
+class TtsTimeoutError extends Error {
+  constructor() {
+    super('TTS synthesis timed out');
+    this.name = 'TtsTimeoutError';
+  }
+}
 
 export async function POST(req: NextRequest) {
+  let tempFilePath: string | null = null;
   try {
     if (!(await verifyMemberOrAdminAuth(req))) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
@@ -23,7 +32,7 @@ export async function POST(req: NextRequest) {
     if (!rate.allowed) {
       return NextResponse.json(
         { error: 'Rate limit exceeded' },
-        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds), 'Cache-Control': 'private, no-store' } },
       );
     }
 
@@ -56,7 +65,7 @@ export async function POST(req: NextRequest) {
         headers: {
           'Content-Type': 'audio/mpeg',
           'Content-Length': buffer.length.toString(),
-          'Cache-Control': 'public, max-age=86400, immutable',
+          'Cache-Control': 'private, max-age=3600, no-transform',
         },
       });
     }
@@ -66,7 +75,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Daily TTS synthesis budget reached' }, { status: 429 });
     }
 
-    // Run Python Finance Uncensored Voice Generator
+    tempFilePath = path.join(CACHE_DIR, `${hash}.${crypto.randomUUID()}.tmp.mp3`);
+    const targetTempPath = tempFilePath;
+
+    // Run Python Finance Uncensored Voice Generator with strict timeout
     await new Promise<void>((resolve, reject) => {
       const pyScript = `
 import sys
@@ -75,38 +87,84 @@ text = sys.stdin.read()
 vm = VoiceManager()
 vm.generate(text, sys.argv[1])
 `;
-      const child = spawn('python', ['-c', pyScript, cachedFilePath], {
+      const child = spawn('python', ['-c', pyScript, targetTempPath], {
         cwd: process.cwd(),
       });
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          try {
+            child.kill();
+          } catch {
+            // ignore kill error
+          }
+        }
+        reject(new TtsTimeoutError());
+      }, TTS_PROCESS_TIMEOUT_MS);
 
       child.stdin.write(text);
       child.stdin.end();
 
       let stderr = '';
       child.stderr.on('data', (d) => {
-        stderr += d.toString();
+        if (stderr.length < 512) {
+          stderr += d.toString();
+        }
       });
 
       child.on('close', (code) => {
-        if (code === 0 && fs.existsSync(cachedFilePath)) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (code === 0 && fs.existsSync(targetTempPath) && fs.statSync(targetTempPath).size > 0) {
           resolve();
         } else {
           reject(new Error(`TTS generation exited with code ${code}: ${stderr.slice(0, 200)}`));
         }
       });
 
-      child.on('error', reject);
+      child.on('error', (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      });
     });
+
+    fs.renameSync(targetTempPath, cachedFilePath);
+    tempFilePath = null;
 
     const buffer = fs.readFileSync(cachedFilePath);
     return new Response(buffer, {
       headers: {
         'Content-Type': 'audio/mpeg',
         'Content-Length': buffer.length.toString(),
-        'Cache-Control': 'public, max-age=86400, immutable',
+        'Cache-Control': 'private, max-age=3600, no-transform',
       },
     });
-  } catch {
-    return NextResponse.json({ error: 'TTS synthesis unavailable' }, { status: 500 });
+  } catch (err) {
+    if (err instanceof TtsTimeoutError) {
+      return NextResponse.json(
+        { error: 'TTS synthesis timed out' },
+        { status: 504, headers: { 'Cache-Control': 'private, no-store' } },
+      );
+    }
+    return NextResponse.json(
+      { error: 'TTS synthesis unavailable' },
+      { status: 500, headers: { 'Cache-Control': 'private, no-store' } },
+    );
+  } finally {
+    if (tempFilePath && fs.existsSync(tempFilePath)) {
+      try {
+        fs.unlinkSync(tempFilePath);
+      } catch {
+        // ignore cleanup failure
+      }
+    }
   }
 }

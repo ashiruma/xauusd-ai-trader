@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import zipfile
@@ -115,7 +116,9 @@ def test_apply_update_rejects_zip_slip_and_env_entries(client: TestClient):
     class _FakeResp:
         def __init__(self, payload: bytes):
             self._payload = payload
-            self.headers = {}
+            self.headers = {
+                "X-Velarion-Archive-Sha256": hashlib.sha256(payload).hexdigest()
+            }
 
         def read(self):
             return self._payload

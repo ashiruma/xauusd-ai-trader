@@ -75,20 +75,20 @@ class MarketStructureAnalyzer:
     @staticmethod
     def calculate_asian_session_range(m15_candles: List[Candle], current_time: datetime) -> Tuple[Optional[float], Optional[float]]:
         """
-        Asian session: 00:00 UTC to 08:00 UTC.
+        Asian session: 00:00 UTC to 07:00 UTC (completes cleanly at London Open 07:00 UTC).
         Computes high and low of the most recent Asian session.
         """
         current_date = current_time.date()
         asian_candles = [
             c for c in m15_candles
-            if c.timestamp.date() == current_date and 0 <= c.timestamp.hour < 8
+            if c.timestamp.date() == current_date and 0 <= c.timestamp.hour < 7
         ]
         if not asian_candles:
             # Check previous day's Asian session
             prev_date = current_date - timedelta(days=1)
             asian_candles = [
                 c for c in m15_candles
-                if c.timestamp.date() == prev_date and 0 <= c.timestamp.hour < 8
+                if c.timestamp.date() == prev_date and 0 <= c.timestamp.hour < 7
             ]
         if not asian_candles:
             return None, None

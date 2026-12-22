@@ -16,18 +16,21 @@ import os
 import random
 import re
 import secrets
+import stat
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Dict, Any, Optional, List
+from urllib.parse import urlparse
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Body, WebSocket, WebSocketDisconnect, Request, Depends, Response
+from fastapi import FastAPI, HTTPException, Body, WebSocket, WebSocketDisconnect, Request, Depends, Response, Query
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # The API key gate below reads from os.environ, while Pydantic settings reads
 # .env without populating os.environ. Load the project env file first so both
@@ -255,7 +258,7 @@ async def _vps_remote_heartbeat_loop():
                 "Content-Type": "application/json",
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) VelarionBridge/2.0"
             }
-            internal_key = os.environ.get("VELARION_INTERNAL_API_KEY") or os.environ.get("ADMIN_MASTER_SECRET")
+            internal_key = _configured_internal_key()
             if internal_key:
                 headers["x-velarion-key"] = internal_key.strip()
 
@@ -398,8 +401,25 @@ def _is_sensitive_probe_path(path: str) -> bool:
     return lower.endswith(_BLOCKED_SENSITIVE_EXTS)
 
 
+def _is_production_or_live() -> bool:
+    return (
+        settings.environment.lower() == "production"
+        or os.getenv("ENVIRONMENT", "").lower() == "production"
+        or os.getenv("VELARION_ENV", "").lower() == "production"
+        or os.getenv("NODE_ENV", "").lower() == "production"
+        or os.getenv("VERCEL_ENV", "").lower() == "production"
+        or settings.trading_mode == TradingMode.LIVE
+        or os.getenv("TRADING_MODE", "").upper() == "LIVE"
+    )
+
+
 def _configured_internal_key() -> Optional[str]:
-    return os.getenv("VELARION_INTERNAL_API_KEY") or os.getenv("TRADING_API_KEY") or os.getenv("ADMIN_MASTER_SECRET")
+    key = os.getenv("VELARION_INTERNAL_API_KEY") or os.getenv("TRADING_API_KEY")
+    if key:
+        return key
+    if _is_production_or_live():
+        return None
+    return os.getenv("ADMIN_MASTER_SECRET")
 
 
 def _request_key_is_valid(headers) -> bool:
@@ -431,18 +451,29 @@ async def internal_key_gate(request: Request, call_next):
     return await call_next(request)
 
 
-_cors_origins = [
-    o.strip() for o in os.getenv(
-        "VELARION_CORS_ORIGINS",
-        "https://velarion.co.ke,https://www.velarion.co.ke,http://localhost:3000",
-    ).split(",") if o.strip()
-]
+def _resolve_cors_origins() -> List[str]:
+    explicit = os.getenv("VELARION_CORS_ORIGINS")
+    if explicit is not None and explicit.strip():
+        return [o.strip() for o in explicit.split(",") if o.strip()]
+    if _is_production_or_live():
+        return ["https://velarion.co.ke", "https://www.velarion.co.ke"]
+    return ["https://velarion.co.ke", "https://www.velarion.co.ke", "http://localhost:3000"]
+
+
+_cors_origins = _resolve_cors_origins()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["*"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "X-Velarion-Key",
+        "X-Member-Id",
+        "X-Request-Id",
+        "X-Velarion-Archive-Sha256",
+    ],
 )
 # Enable GZip compression for responses > 500 bytes (reduces wire transfer by ~80%)
 app.add_middleware(GZipMiddleware, minimum_size=500)
@@ -460,8 +491,8 @@ class ProcessTickRequest(BaseModel):
 
 
 class BacktestRequest(BaseModel):
-    days: int = 15
-    base_price: float = 2650.0
+    days: int = Field(default=15, ge=1, le=365)
+    base_price: float = Field(default=2650.0, gt=0, le=100000.0)
 
 
 # ==================== REST Endpoints ====================
@@ -472,8 +503,8 @@ async def get_health_status():
 
 
 @app.get("/api/status")
-def get_system_status():
-    return coordinator.get_system_status()
+def get_system_status(request: Request):
+    return coordinator.get_system_status(include_sensitive=_request_key_is_valid(request.headers))
 
 
 @app.get("/api/market/state")
@@ -719,7 +750,8 @@ def _compute_signal_risk_preview() -> Optional[Dict[str, Any]]:
 
 
 @app.get("/api/signals/latest")
-def get_latest_signals():
+def get_latest_signals(request: Request):
+    is_internal = _request_key_is_valid(request.headers)
     is_bg_live = bool(getattr(coordinator.mt5_adapter, "_background_managed", False))
     now_ts = time.time()
     if is_bg_live and _recent_signals_cache["rows"] and (now_ts - _recent_signals_cache["ts"]) < 5.0:
@@ -731,7 +763,7 @@ def get_latest_signals():
     return {
         "candidate_setups": [s.model_dump() for s in coordinator.latest_candidate_setups],
         "fused_signal": coordinator.latest_fused_signal.model_dump() if coordinator.latest_fused_signal else None,
-        "risk_preview": _compute_signal_risk_preview(),
+        "risk_preview": _compute_signal_risk_preview() if is_internal else None,
         "recent_signals": recent_rows
     }
 
@@ -751,13 +783,17 @@ def reset_orderflow_profile():
 
 
 @app.get("/api/terminal/snapshot", dependencies=[Depends(verify_internal_api_key)])
-def get_terminal_snapshot(request: Request, days: int = 90, limit: int = 500):
+def get_terminal_snapshot(
+    request: Request,
+    days: int = Query(default=90, ge=1, le=365),
+    limit: int = Query(default=500, ge=1, le=2000),
+):
     """Single-roundtrip RAM-cached snapshot for the web terminal to minimize tunnel latency and VPS CPU."""
     quote_payload = get_market_quote(request)
     account_payload = get_account_info()
     positions_payload = get_positions()
     journal_payload = get_trades_history(days=days, limit=limit)
-    signals_payload = get_latest_signals()
+    signals_payload = get_latest_signals(request)
     orderflow_payload = get_orderflow_snapshot()
     emergency_active, emergency_reason = coordinator.risk_engine.is_emergency_stop_active()
     mt5_trade_allowed = coordinator.mt5_adapter.is_trade_allowed() if hasattr(coordinator.mt5_adapter, "is_trade_allowed") else False
@@ -1597,7 +1633,7 @@ async def delete_admin_user(user_id: str):
 
 
 @app.post("/api/admin/users/bulk-kick-inactive")
-async def bulk_kick_inactive_users(days_inactive: int = 14):
+async def bulk_kick_inactive_users(days_inactive: int = Query(default=14, ge=1, le=365)):
     """Bulk kicks all users inactive for more than days_inactive days."""
     res = db.bulk_kick_inactive(days_inactive=days_inactive)
     db.record_system_event(
@@ -2124,12 +2160,15 @@ async def unlock_daily_lock():
     }
 
 
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
 @app.post("/api/admin/apply-update", dependencies=[Depends(verify_internal_api_key)])
 async def apply_vps_update_bundle():
     """
     Downloads latest production update bundle from authenticated platform endpoint,
-    validates SHA-256 and archive member paths against Zip-Slip before extracting,
-    and restarts the Uvicorn engine process safely under supervisor watchdog.
+    validates host allowlist, mandatory SHA-256 checksum, symlinks, and archive member
+    paths against Zip-Slip before extracting, and restarts the Uvicorn engine process.
     """
     import hashlib
     import pathlib
@@ -2137,7 +2176,6 @@ async def apply_vps_update_bundle():
     import zipfile
     import threading
     import time
-    import os
 
     expected_key = _configured_internal_key()
     if not expected_key:
@@ -2145,12 +2183,15 @@ async def apply_vps_update_bundle():
 
     root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     root_resolved = pathlib.Path(root_dir).resolve()
-    update_url = os.getenv("VELARION_UPDATE_URL", "https://www.velarion.co.ke/api/admin/vps-update")
-    if not update_url.startswith("https://"):
-        raise HTTPException(status_code=400, detail="Update URL must use HTTPS")
+    update_url = os.getenv("VELARION_UPDATE_URL", "https://www.velarion.co.ke/api/admin/vps-update").strip()
+    parsed_url = urlparse(update_url)
+    allowed_hosts_raw = os.getenv("VELARION_UPDATE_ALLOWED_HOSTS", "www.velarion.co.ke")
+    allowed_hosts = {h.strip().lower() for h in allowed_hosts_raw.split(",") if h.strip()}
+    hostname = (parsed_url.hostname or "").strip().lower()
+    if parsed_url.scheme.lower() != "https" or not hostname or hostname not in allowed_hosts:
+        raise HTTPException(status_code=400, detail="Update URL must use HTTPS and an allowlisted host")
 
-    dl_path = os.path.join(root_dir, "vps_update_remote.zip")
-
+    dl_path: Optional[str] = None
     try:
         req = urllib.request.Request(
             update_url,
@@ -2161,16 +2202,21 @@ async def apply_vps_update_bundle():
         )
         with urllib.request.urlopen(req, timeout=30) as resp:
             archive_bytes = resp.read()
-            expected_sha = resp.headers.get("X-Velarion-Archive-Sha256")
-            if expected_sha:
-                actual_sha = hashlib.sha256(archive_bytes).hexdigest()
-                if not secrets.compare_digest(actual_sha.lower(), expected_sha.strip().lower()):
-                    raise HTTPException(status_code=400, detail="Update archive integrity checksum mismatch")
-            with open(dl_path, "wb") as f:
-                f.write(archive_bytes)
+            expected_sha = (resp.headers.get("X-Velarion-Archive-Sha256") or "").strip().lower()
+            if not expected_sha or not _SHA256_RE.match(expected_sha):
+                raise HTTPException(status_code=400, detail="Missing or invalid update archive integrity checksum")
+            actual_sha = hashlib.sha256(archive_bytes).hexdigest().lower()
+            if not secrets.compare_digest(actual_sha, expected_sha):
+                raise HTTPException(status_code=400, detail="Update archive integrity checksum mismatch")
+
+        with tempfile.NamedTemporaryFile(dir=root_dir, prefix="vps_update_", suffix=".zip", delete=False) as tmp_f:
+            dl_path = tmp_f.name
+            tmp_f.write(archive_bytes)
 
         with zipfile.ZipFile(dl_path, "r") as z:
             for member in z.infolist():
+                if stat.S_ISLNK(member.external_attr >> 16):
+                    raise HTTPException(status_code=400, detail="Symlink archive entry rejected")
                 member_norm = member.filename.replace("\\", "/")
                 if member_norm.startswith("/") or member_norm.startswith(".env") or "/.env" in member_norm:
                     raise HTTPException(status_code=400, detail="Unsafe archive entry rejected")
@@ -2178,11 +2224,6 @@ async def apply_vps_update_bundle():
                 if not target_path.is_relative_to(root_resolved):
                     raise HTTPException(status_code=400, detail="Zip-Slip path traversal rejected")
             z.extractall(root_resolved)
-
-        try:
-            os.remove(dl_path)
-        except Exception:
-            pass
 
         def _restart_soon():
             time.sleep(1.0)
@@ -2193,12 +2234,13 @@ async def apply_vps_update_bundle():
     except HTTPException:
         raise
     except Exception:
-        try:
-            if os.path.exists(dl_path):
-                os.remove(dl_path)
-        except Exception:
-            pass
         raise HTTPException(status_code=500, detail="Update failed")
+    finally:
+        if dl_path and os.path.exists(dl_path):
+            try:
+                os.remove(dl_path)
+            except Exception:
+                pass
 
 
 
@@ -2238,7 +2280,7 @@ async def close_position_by_ticket(ticket: int):
 
 
 @app.get("/api/candles/history")
-def get_candles_history(timeframe: str = "M15", count: int = 300):
+def get_candles_history(timeframe: str = "M15", count: int = Query(default=300, ge=1, le=2000)):
     from data.models import TimeFrame, Candle
     tf_upper = timeframe.upper()
     tf_map = {
@@ -2367,6 +2409,18 @@ def get_performance():
     return PerformanceEngine.compute_metrics(typed, initial_capital=100000.0)
 
 
+_REPORT_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _csv_safe_cell(value: Any) -> Any:
+    if value is None or (isinstance(value, (int, float)) and not isinstance(value, bool)):
+        return value
+    text = str(value).replace("\r", " ").replace("\n", " ")
+    if text and (text[0] in ("=", "+", "-", "@", "\t", "\r") or text.lstrip().startswith(("=", "+", "-", "@"))):
+        return "'" + text
+    return text
+
+
 @app.get("/api/reports/client-daily")
 def get_client_daily_report(date: Optional[str] = None, format: str = "json"):
     """
@@ -2376,7 +2430,14 @@ def get_client_daily_report(date: Optional[str] = None, format: str = "json"):
     Supports ?format=json and ?format=csv.
     """
     now_utc = datetime.now(timezone.utc)
-    report_date = date.strip() if date else now_utc.strftime("%Y-%m-%d")
+    cleaned_date = date.strip() if date is not None else ""
+    report_date = cleaned_date if cleaned_date else now_utc.strftime("%Y-%m-%d")
+    if not _REPORT_DATE_RE.match(report_date):
+        raise HTTPException(status_code=400, detail="Invalid date format. Expected YYYY-MM-DD.")
+    try:
+        datetime.strptime(report_date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid calendar date. Expected YYYY-MM-DD.")
 
     # 1. Gather account details from MT5 if available or config
     login = int(getattr(settings.mt5, "login", None) or 1200084818)
@@ -2492,23 +2553,23 @@ def get_client_daily_report(date: Optional[str] = None, format: str = "json"):
         writer.writerow(["Date", "Ticket", "Symbol", "Side", "Lots", "EntryPrice", "ExitPrice", "Pips", "PnL_USD", "ExitReason", "Strategy", "Session"])
         for tr in formatted_trades:
             writer.writerow([
-                report_date,
-                tr["ticket"],
-                tr["symbol"],
-                tr["side"],
-                tr["lots"],
-                tr["entry_price"],
-                tr["exit_price"],
-                tr["pips"],
-                tr["pnl_usd"],
-                tr["exit_reason"],
-                tr["strategy_id"],
-                tr["session"],
+                _csv_safe_cell(report_date),
+                _csv_safe_cell(tr["ticket"]),
+                _csv_safe_cell(tr["symbol"]),
+                _csv_safe_cell(tr["side"]),
+                _csv_safe_cell(tr["lots"]),
+                _csv_safe_cell(tr["entry_price"]),
+                _csv_safe_cell(tr["exit_price"]),
+                _csv_safe_cell(tr["pips"]),
+                _csv_safe_cell(tr["pnl_usd"]),
+                _csv_safe_cell(tr["exit_reason"]),
+                _csv_safe_cell(tr["strategy_id"]),
+                _csv_safe_cell(tr["session"]),
             ])
         return Response(
             content=output.getvalue(),
             media_type="text/csv",
-            headers={"Content-Disposition": f"attachment; filename=velarion_daily_report_{report_date}.csv"}
+            headers={"Content-Disposition": f'attachment; filename="velarion_daily_report_{report_date}.csv"'}
         )
 
     return {
@@ -2547,7 +2608,10 @@ def get_watchdog_status():
 
 
 @app.get("/api/trades/history")
-def get_trades_history(days: int = 14, limit: int = 50):
+def get_trades_history(
+    days: int = Query(default=14, ge=1, le=365),
+    limit: int = Query(default=50, ge=1, le=2000),
+):
     """Retrieve verified closed broker trades directly from MT5 if live, or local journal."""
     if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
         deals = coordinator.mt5_adapter.get_closed_deals(days=days)
@@ -2557,7 +2621,10 @@ def get_trades_history(days: int = 14, limit: int = 50):
 
 
 @app.get("/api/journal")
-def get_journal_entries(limit: int = 50, days: int = 14):
+def get_journal_entries(
+    limit: int = Query(default=50, ge=1, le=2000),
+    days: int = Query(default=14, ge=1, le=365),
+):
     if coordinator.mt5_adapter and coordinator.mt5_adapter.is_connected():
         deals = coordinator.mt5_adapter.get_closed_deals(days=days)
         if deals:

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { DEFAULT_PARTNER_CONFIG } from '@/lib/partner';
 import { COURSE_LESSON_COUNT, COURSE_STAGE_COUNT } from '@/lib/courseProgress';
+import { trackMetaEvent } from '@/lib/meta-pixel';
 import styles from './login.module.css';
 
 const useSafeEffect = React.useEffect ?? (() => {});
@@ -174,6 +175,10 @@ export default function Page() {
           setMessage(friendly(error.message));
           return;
         }
+        trackMetaEvent('CompleteRegistration', {
+          content_name: 'Velarion Academy Account',
+          status: data.session ? 'active' : 'pending_confirmation',
+        });
         if (data.session) {
           window.location.assign(safeRedirect);
           return;

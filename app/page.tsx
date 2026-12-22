@@ -19,6 +19,7 @@ import StageAccordion from '@/components/shared/StageAccordion';
 import ModelCard from '@/components/shared/ModelCard';
 import FaqAccordion from '@/components/shared/FaqAccordion';
 import CTABand from '@/components/shared/CTABand';
+import { HomepageConnectionSection } from '@/components/connection/ConnectionHub';
 import styles from './home.module.css';
 
 export const metadata: Metadata = {
@@ -501,6 +502,11 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* =========================================================================
+          06B / MT5 EA Connection, Access Tiers & Free IB Access
+          ========================================================================= */}
+      <HomepageConnectionSection partnerCode={partnerCode} />
 
       {/* =========================================================================
           07 / Integrity & Disclosure: Trust and Transparency

@@ -10,7 +10,7 @@ import queue
 import threading
 import time
 import uuid
-from typing import Dict, Any, Optional, Callable, NamedTuple
+from typing import Dict, Any, List, Optional, Callable, NamedTuple
 from pydantic import ValidationError
 
 from config.settings import settings
@@ -30,6 +30,7 @@ class AnalysisRequest(NamedTuple):
     submitted_at: float
     setup_entry: float
     callback: Optional[Callable[[AISignalDecision, Dict[str, Any]], None]]
+    candidate_setups: Optional[List[CandidateSetup]] = None
 
 SYSTEM_PROMPT = """
 You are the Senior Quantitative Analyst for an institutional XAUUSD (Gold) trading system.
@@ -98,7 +99,8 @@ class AIAnalyst:
         candidate_setup: Optional[CandidateSetup],
         news_status: str = "NORMAL",
         recent_performance_summary: Optional[Dict[str, Any]] = None,
-        callback: Optional[Callable[[AISignalDecision, Dict[str, Any]], None]] = None
+        callback: Optional[Callable[[AISignalDecision, Dict[str, Any]], None]] = None,
+        candidate_setups: Optional[List[CandidateSetup]] = None,
     ) -> str:
         """
         Non-blocking enqueue of candidate setup analysis into background queue.
@@ -117,7 +119,8 @@ class AIAnalyst:
             recent_performance_summary=recent_performance_summary,
             submitted_at=time.time(),
             setup_entry=entry_px,
-            callback=callback
+            callback=callback,
+            candidate_setups=list(candidate_setups) if candidate_setups else None,
         )
         try:
             self._analysis_queue.put_nowait(req)
@@ -148,6 +151,7 @@ class AIAnalyst:
                         "submitted_at": req.submitted_at,
                         "setup_entry": req.setup_entry,
                         "candidate_setup": req.candidate_setup,
+                        "candidate_setups": req.candidate_setups,
                         "market_state": req.market_state
                     }
                     try:

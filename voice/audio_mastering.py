@@ -95,8 +95,18 @@ def master_vocal_track(
         str(temp_target),
     ]
 
-    logger.info(f"🎙️ Mastering vocal track: {in_p.name} -> {out_p.name}")
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    logger.info(f"Mastering vocal track: {in_p.name} -> {out_p.name}")
+    try:
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    except subprocess.TimeoutExpired:
+        logger.warning(f"Vocal mastering timed out after 30s for {in_p.name}; returning unmastered audio.")
+        if temp_target != in_p and temp_target.exists():
+            try:
+                temp_target.unlink()
+            except OSError:
+                pass
+        return str(in_p)
+
     if res.returncode != 0:
         err_msg = res.stderr.decode("utf-8", errors="replace")
         logger.warning(f"Vocal mastering warning/fallback: {err_msg[:200]}")
@@ -105,5 +115,5 @@ def master_vocal_track(
     if temp_target != out_p:
         os.replace(temp_target, out_p)
 
-    logger.info(f"✅ Vocal track mastered to -15 LUFS broadcast standard: {out_p.name}")
+    logger.info(f"Vocal track mastered to -15 LUFS broadcast standard: {out_p.name}")
     return str(out_p)

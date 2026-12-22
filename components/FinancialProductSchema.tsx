@@ -1,6 +1,13 @@
 import React from 'react';
 import { CURRICULUM_TOTAL_LESSONS, DOCUMENTED_MODELS_COUNT } from '@/lib/site-data';
 
+function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+}
+
 export default function FinancialProductSchema() {
   const schema = {
     '@context': 'https://schema.org',
@@ -18,5 +25,5 @@ export default function FinancialProductSchema() {
       'Transparent risk and affiliate relationship disclosures',
     ],
   };
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />;
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }} />;
 }

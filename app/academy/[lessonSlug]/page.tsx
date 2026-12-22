@@ -25,10 +25,10 @@ import { CURRICULUM_TOTAL_LESSONS } from '@/lib/site-data';
 import { RELEASE_POLICY } from '@/lib/release-policy';
 import { createClient } from '@/lib/supabase/server';
 import { AUTH_COOKIE_NAME, verifySession } from '@/lib/auth';
-import { hasAdminMasterCookie } from '@/lib/admin';
+import { getSupabaseServiceClient, hasAdminMasterCookie } from '@/lib/admin';
 import { loadMemberProfile } from '@/lib/server/member-profile';
 import { evaluateLessonAccess } from '@/lib/curriculum-firewall';
-import { readSignedCompletedLessons } from '@/lib/server/school-cookie';
+import { loadAuthoritativeSchoolState } from '@/lib/server/school-cookie';
 import { getPartnerRotationState } from '@/lib/server/partner-store';
 import PageHero from '@/components/shared/PageHero';
 import RiskNoticeStrip from '@/components/shared/RiskNoticeStrip';
@@ -114,8 +114,14 @@ export default async function LessonPage({ params }: LessonPageProps) {
   const effectiveFunded = Boolean(isOwner || isFunded);
   const userKey = supabaseUser?.id || (isOwner ? 'admin' : null);
 
-  // Read verified server-signed completed lessons
-  const initialCompletedLessons = readSignedCompletedLessons(cookieStore, userKey);
+  // Read authoritative completed lessons from academy_progress (or safe admin/dev fallback)
+  const { state: schoolState } = await loadAuthoritativeSchoolState({
+    cookieStore,
+    userKey,
+    serviceClient: getSupabaseServiceClient(),
+    lessonNum: lesson.globalNum,
+  });
+  const initialCompletedLessons = schoolState.completedLessons;
   const partnerState = await getPartnerRotationState();
   const serverFirewall = evaluateLessonAccess({
     lessonNum: lesson.globalNum,
@@ -265,7 +271,12 @@ export default async function LessonPage({ params }: LessonPageProps) {
     <div style={{ backgroundColor: 'var(--rd-bg, #FDFBF6)', color: 'var(--rd-text, #141E19)' }}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(courseJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(courseJsonLd)
+            .replace(/</g, '\\u003c')
+            .replace(/>/g, '\\u003e')
+            .replace(/&/g, '\\u0026'),
+        }}
       />
 
       <PageHero

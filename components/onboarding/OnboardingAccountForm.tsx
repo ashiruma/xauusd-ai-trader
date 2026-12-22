@@ -3,127 +3,212 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useActivePartner } from '@/components/providers/PartnerProvider';
+import {
+  EaLicenseRecord,
+  getEaWebRequestWhitelistOrigin,
+  getLicenseStatusDisplay,
+} from '@/lib/ea-connection';
+import { IbTransferModal } from '@/components/connection/ConnectionModals';
 
 interface OnboardingAccountFormProps {
   initialAccountId?: string | null;
   userEmail?: string | null;
+  partnerCode?: string;
+  partnerLink?: string;
 }
 
 export default function OnboardingAccountForm({
   initialAccountId,
   userEmail,
+  partnerCode,
+  partnerLink,
 }: OnboardingAccountFormProps) {
   const partner = useActivePartner();
+  const activeCode = partner.code || partnerCode || 'tohstb0d83';
+  const activeLink = partner.link || partnerLink || 'https://one.justmarkets.link/a/tohstb0d83';
+  const webRequestOrigin = getEaWebRequestWhitelistOrigin();
+
   const [accountId, setAccountId] = useState(initialAccountId || '');
+  const [email, setEmail] = useState(userEmail || '');
+  const [telegram, setTelegram] = useState('');
   const [server, setServer] = useState('JustMarkets-Demo3');
   const [environment, setEnvironment] = useState<'DEMO' | 'LIVE'>('DEMO');
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(Boolean(initialAccountId));
+  const [license, setLicense] = useState<EaLicenseRecord | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     const clean = accountId.trim().replace(/\D/g, '');
-    if (!clean || clean.length < 5 || clean.length > 12) {
-      setErrorMsg('Please enter a valid 5 to 12 digit JustMarkets MT5 account number.');
+    if (!clean || clean.length < 5 || clean.length > 15) {
+      setErrorMsg('Please enter a valid 5 to 15 digit JustMarkets MT5 account number.');
+      return;
+    }
+
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErrorMsg('Please enter your registered email address.');
       return;
     }
 
     setLoading(true);
     try {
-      const res = await fetch('/api/accounts/link', {
+      const res = await fetch('/api/ea/license', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          accountId: clean,
+          mt5AccountId: clean,
+          email: email.trim(),
+          telegram: telegram.trim() || undefined,
           server,
           environment,
         }),
       });
 
       const data = await res.json();
-      if (res.ok && data.success) {
-        setSuccess(true);
-        // Refresh or route to academy/terminal
-        setTimeout(() => {
-          window.location.assign('/academy');
-        }, 1200);
+      if (res.ok && data.success && data.license) {
+        setLicense(data.license as EaLicenseRecord);
       } else {
-        setErrorMsg(data.error || data.message || 'Failed to link account. Please verify your account ID.');
+        setErrorMsg(data.error || data.message || 'Failed to bind MT5 account. Please verify your account ID.');
       }
     } catch {
-      setErrorMsg('Network error connecting to verification bridge. Please retry.');
+      setErrorMsg('Network error connecting to the Velarion license service. Please retry.');
     } finally {
       setLoading(false);
     }
   };
 
-  if (success) {
+  const handleCopyKey = async () => {
+    if (!license?.licenseKey) return;
+    try {
+      await navigator.clipboard.writeText(license.licenseKey);
+      setCopiedKey(true);
+      setTimeout(() => setCopiedKey(false), 2000);
+    } catch {
+      // Clipboard blocked
+    }
+  };
+
+  if (license) {
+    const statusMeta = getLicenseStatusDisplay(license.status);
     return (
       <div
         style={{
-          background: 'var(--bg-card, #0f172a)',
-          border: '1px solid var(--accent-green, #10b981)',
-          borderRadius: '12px',
-          padding: '24px',
-          marginTop: '20px',
-          textAlign: 'center',
+          background: 'var(--bg-surface-1)',
+          border: '1px solid var(--border-accent)',
+          borderRadius: '10px',
+          padding: '20px',
+          marginTop: '18px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
         }}
       >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              fontSize: '10px',
+              fontWeight: 700,
+              fontFamily: 'var(--font-code, monospace)',
+              color: 'var(--text-gold)',
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+            }}
+          >
+            RUNTIME LICENSE PROVISIONED
+          </span>
+          <span
+            style={{
+              padding: '3px 9px',
+              borderRadius: '999px',
+              fontSize: '10px',
+              fontWeight: 700,
+              fontFamily: 'var(--font-code, monospace)',
+              background:
+                statusMeta.tone === 'active'
+                  ? 'var(--accent-green-subtle)'
+                  : 'var(--accent-gold-subtle)',
+              color: statusMeta.tone === 'active' ? 'var(--accent-green)' : 'var(--text-gold)',
+              border: `1px solid ${
+                statusMeta.tone === 'active' ? 'var(--accent-green-border)' : 'var(--border-accent)'
+              }`,
+            }}
+          >
+            {statusMeta.label}
+          </span>
+        </div>
+
         <div
           style={{
-            display: 'inline-block',
-            padding: '4px 12px',
-            background: 'rgba(212, 175, 55, 0.14)',
-            borderRadius: '4px',
-            fontSize: '11px',
-            fontWeight: 700,
-            color: 'var(--accent-gold, #d4af37)',
-            letterSpacing: '0.8px',
-            textTransform: 'uppercase',
-            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            flexWrap: 'wrap',
+            padding: '10px 14px',
+            borderRadius: '8px',
+            background: 'var(--bg-dark)',
+            color: 'var(--bullion-gold-bright)',
           }}
         >
-          MT5 ACCOUNT SUBMITTED &mdash; PENDING VERIFICATION
+          <code style={{ fontFamily: 'var(--font-code, monospace)', fontSize: '14.5px', fontWeight: 700 }}>
+            {license.licenseKey}
+          </code>
+          <button
+            type="button"
+            onClick={handleCopyKey}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '6px',
+              border: '1px solid rgba(212, 173, 88, 0.45)',
+              background: copiedKey ? 'var(--accent-green)' : 'rgba(212, 173, 88, 0.16)',
+              color: '#FFFFFF',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {copiedKey ? 'Copied' : 'Copy Key'}
+          </button>
         </div>
-        <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#f8fafc', margin: '0 0 8px' }}>
-          JustMarkets MT5 #{accountId} Recorded
-        </h3>
-        <p style={{ fontSize: '13.5px', color: '#94a3b8', margin: '0 0 20px', lineHeight: 1.5 }}>
-          Your MT5 account ID has been submitted for partner attribution review under code <code>{partner.code}</code>. An administrator will verify your broker registration before funded stages unlock.
+
+        <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+          MT5 #{license.boundAccounts[0]} recorded under code <code>{activeCode}</code>. Whitelist{' '}
+          <code>{webRequestOrigin}</code> inside MetaTrader 5 WebRequest settings.
         </p>
 
-        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <Link
-            href="/terminal"
+            href="/connect#downloads"
             style={{
-              padding: '10px 20px',
-              background: 'var(--accent-gold, #d4af37)',
-              color: '#000',
+              padding: '9px 14px',
+              background: 'var(--accent-gold)',
+              color: '#0B1511',
               fontWeight: 700,
-              fontSize: '13px',
+              fontSize: '12.5px',
               borderRadius: '6px',
               textDecoration: 'none',
             }}
           >
-            Launch Trading Floor &rarr;
+            Download MT5 EA (.ex5) &rarr;
           </Link>
           <Link
             href="/academy"
             style={{
-              padding: '10px 20px',
-              background: 'transparent',
-              border: '1px solid var(--border-default, #334155)',
-              color: '#f8fafc',
+              padding: '9px 14px',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-default)',
+              color: 'var(--text-primary)',
               fontWeight: 600,
-              fontSize: '13px',
+              fontSize: '12.5px',
               borderRadius: '6px',
               textDecoration: 'none',
             }}
           >
-            Access Forex Academy &rarr;
+            Open Academy &rarr;
           </Link>
         </div>
       </div>
@@ -131,164 +216,244 @@ export default function OnboardingAccountForm({
   }
 
   return (
-    <div
-      style={{
-        background: 'var(--bg-card, #0f172a)',
-        border: '1px solid var(--border-default, #334155)',
-        borderRadius: '12px',
-        padding: '24px',
-        marginTop: '20px',
-      }}
-    >
-      <div style={{ marginBottom: '16px' }}>
-        <span
-          style={{
-            fontSize: '11px',
-            fontWeight: 700,
-            color: 'var(--accent-gold, #d4af37)',
-            letterSpacing: '0.8px',
-            textTransform: 'uppercase',
-            fontFamily: 'monospace',
-          }}
-        >
-          MANDATORY ONBOARDING STEP
-        </span>
-        <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#f8fafc', margin: '4px 0 6px' }}>
-          Connect Your JustMarkets Account
-        </h3>
-        <p style={{ fontSize: '13.5px', color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
-          Enter your 6-10 digit JustMarkets MT5 account ID to complete attribution verification and unlock live telemetry blotters.
-        </p>
+    <>
+      <div
+        style={{
+          background: 'var(--bg-surface-1)',
+          border: '1px solid var(--border-default)',
+          borderRadius: '10px',
+          padding: '18px',
+          marginTop: '18px',
+        }}
+      >
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              padding: '10px 12px',
+              background: 'var(--accent-red-subtle)',
+              border: '1px solid var(--accent-red-border)',
+              borderRadius: '6px',
+              color: 'var(--accent-red)',
+              fontSize: '12.5px',
+              marginBottom: '12px',
+            }}
+          >
+            {errorMsg}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div>
+            <label
+              htmlFor="onboarding-account-id"
+              style={{
+                display: 'block',
+                fontSize: '11px',
+                fontFamily: 'var(--font-code, monospace)',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.08em',
+                color: 'var(--text-secondary)',
+                marginBottom: '5px',
+              }}
+            >
+              MT5 Account ID *
+            </label>
+            <input
+              id="onboarding-account-id"
+              type="text"
+              inputMode="numeric"
+              required
+              maxLength={15}
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value.replace(/\D/g, ''))}
+              placeholder="12345678"
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                fontSize: '14px',
+                fontFamily: 'var(--font-code, monospace)',
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border-default)',
+                borderRadius: '6px',
+                color: 'var(--text-primary)',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="onboarding-email"
+              style={{
+                display: 'block',
+                fontSize: '11px',
+                fontFamily: 'var(--font-code, monospace)',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.08em',
+                color: 'var(--text-secondary)',
+                marginBottom: '5px',
+              }}
+            >
+              Registered Email *
+            </label>
+            <input
+              id="onboarding-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                fontSize: '13.5px',
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border-default)',
+                borderRadius: '6px',
+                color: 'var(--text-primary)',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div>
+              <label
+                htmlFor="onboarding-server"
+                style={{
+                  display: 'block',
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-code, monospace)',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  color: 'var(--text-secondary)',
+                  marginBottom: '5px',
+                }}
+              >
+                Broker Server
+              </label>
+              <select
+                id="onboarding-server"
+                value={server}
+                onChange={(e) => {
+                  setServer(e.target.value);
+                  setEnvironment(e.target.value.includes('Demo') ? 'DEMO' : 'LIVE');
+                }}
+                style={{
+                  width: '100%',
+                  padding: '9px 10px',
+                  fontSize: '12.5px',
+                  background: 'var(--bg-input)',
+                  border: '1px solid var(--border-default)',
+                  borderRadius: '6px',
+                  color: 'var(--text-primary)',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <option value="JustMarkets-Demo3">JustMarkets-Demo3</option>
+                <option value="JustMarkets-Demo">JustMarkets-Demo</option>
+                <option value="JustMarkets-Live">JustMarkets-Live</option>
+                <option value="JustMarkets-Live2">JustMarkets-Live2</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="onboarding-telegram"
+                style={{
+                  display: 'block',
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-code, monospace)',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  color: 'var(--text-secondary)',
+                  marginBottom: '5px',
+                }}
+              >
+                Telegram (optional)
+              </label>
+              <input
+                id="onboarding-telegram"
+                type="text"
+                value={telegram}
+                onChange={(e) => setTelegram(e.target.value)}
+                placeholder="@username"
+                style={{
+                  width: '100%',
+                  padding: '9px 10px',
+                  fontSize: '12.5px',
+                  background: 'var(--bg-input)',
+                  border: '1px solid var(--border-default)',
+                  borderRadius: '6px',
+                  color: 'var(--text-primary)',
+                  boxSizing: 'border-box',
+                }}
+              />
+            </div>
+          </div>
+
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+            Non-custodial: Never enter a broker master password. Access is verified via runtime WebRequest license keys.
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              padding: '11px 16px',
+              background: 'var(--accent-green)',
+              color: '#FFFFFF',
+              fontWeight: 700,
+              fontSize: '13.5px',
+              borderRadius: '6px',
+              border: 'none',
+              cursor: loading ? 'not-allowed' : 'pointer',
+              opacity: loading ? 0.7 : 1,
+            }}
+          >
+            {loading ? 'Provisioning License...' : 'Verify & Get Runtime License'}
+          </button>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingTop: '2px' }}>
+            <a
+              href={activeLink}
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-gold)', textDecoration: 'underline', textUnderlineOffset: '3px' }}
+            >
+              Register JustMarkets ({activeCode}) &rarr;
+            </a>
+            <button
+              type="button"
+              onClick={() => setTransferModalOpen(true)}
+              style={{
+                border: 'none',
+                background: 'none',
+                padding: 0,
+                fontSize: '12px',
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+                cursor: 'pointer',
+              }}
+            >
+              Already registered? Transfer IB
+            </button>
+          </div>
+        </form>
       </div>
 
-      {errorMsg && (
-        <div
-          style={{
-            padding: '10px 14px',
-            background: 'var(--accent-red-subtle, rgba(239, 68, 68, 0.15))',
-            border: '1px solid var(--accent-red, #ef4444)',
-            borderRadius: '6px',
-            color: 'var(--accent-red, #ef4444)',
-            fontSize: '13px',
-            marginBottom: '16px',
-          }}
-        >
-          {errorMsg}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div>
-          <label
-            htmlFor="onboarding-account-id"
-            style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#cbd5e1', marginBottom: '6px' }}
-          >
-            JustMarkets MT5 Account ID
-          </label>
-          <input
-            id="onboarding-account-id"
-            type="text"
-            required
-            pattern="[0-9]*"
-            value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
-            placeholder="e.g. 12345678"
-            style={{
-              width: '100%',
-              padding: '10px 14px',
-              fontSize: '14px',
-              fontFamily: 'monospace',
-              background: 'var(--bg-surface-2, #1e293b)',
-              border: '1px solid var(--border-default, #334155)',
-              borderRadius: '6px',
-              color: '#f8fafc',
-              boxSizing: 'border-box',
-            }}
-          />
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <div>
-            <label
-              htmlFor="onboarding-server"
-              style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#cbd5e1', marginBottom: '6px' }}
-            >
-              Broker Server
-            </label>
-            <select
-              id="onboarding-server"
-              value={server}
-              onChange={(e) => setServer(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                fontSize: '13px',
-                background: 'var(--bg-surface-2, #1e293b)',
-                border: '1px solid var(--border-default, #334155)',
-                borderRadius: '6px',
-                color: '#f8fafc',
-                boxSizing: 'border-box',
-              }}
-            >
-              <option value="JustMarkets-Demo3">JustMarkets-Demo3 (Default)</option>
-              <option value="JustMarkets-Demo">JustMarkets-Demo</option>
-              <option value="JustMarkets-Live">JustMarkets-Live</option>
-              <option value="JustMarkets-Live2">JustMarkets-Live2</option>
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="onboarding-env"
-              style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#cbd5e1', marginBottom: '6px' }}
-            >
-              Account Environment
-            </label>
-            <select
-              id="onboarding-env"
-              value={environment}
-              onChange={(e) => setEnvironment(e.target.value as 'DEMO' | 'LIVE')}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                fontSize: '13px',
-                background: 'var(--bg-surface-2, #1e293b)',
-                border: '1px solid var(--border-default, #334155)',
-                borderRadius: '6px',
-                color: '#f8fafc',
-                boxSizing: 'border-box',
-              }}
-            >
-              <option value="DEMO">Demo Account</option>
-              <option value="LIVE">Live Capital Account</option>
-            </select>
-          </div>
-        </div>
-
-        <div style={{ fontSize: '12px', color: '#64748b', lineHeight: 1.4 }}>
-          Security notice: Velarion strictly adheres to non-custodial least-privilege principles. We never request or store master trading passwords.
-        </div>
-
-        <button
-          type="submit"
-          disabled={loading}
-          style={{
-            marginTop: '8px',
-            padding: '12px 20px',
-            background: 'var(--accent-gold, #d4af37)',
-            color: '#000',
-            fontWeight: 700,
-            fontSize: '14px',
-            borderRadius: '6px',
-            border: 'none',
-            cursor: loading ? 'not-allowed' : 'pointer',
-            opacity: loading ? 0.7 : 1,
-            transition: 'opacity 0.2s',
-          }}
-        >
-          {loading ? 'Verifying & Provisioning...' : 'Link Account & Complete Onboarding'}
-        </button>
-      </form>
-    </div>
+      <IbTransferModal
+        open={transferModalOpen}
+        onClose={() => setTransferModalOpen(false)}
+        partnerCode={activeCode}
+      />
+    </>
   );
 }

@@ -22,6 +22,7 @@ export default function CookieConsent() {
         level,
         timestamp: new Date().toISOString()
       }));
+      window.dispatchEvent(new CustomEvent('velarion:consent-updated', { detail: { level } }));
     } catch {
       // ignore
     }

@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
+import {
+  buildClientDailyContentDisposition,
+  buildClientDailyUpstreamUrl,
+  getTradingApiBase,
+  getTradingApiHeaders,
+  parseReportDateParam,
+} from '@/lib/tradingApi';
 import { canViewMasterBrokerAccount, resolveBrokerTelemetryAccess } from '@/lib/server/tenant-guard';
 
 export const dynamic = 'force-dynamic';
@@ -42,8 +48,14 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
-  const rawDate = (url.searchParams.get('date') || '').trim();
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+  const parsedDate = parseReportDateParam(url.searchParams.get('date'));
+  if (!parsedDate.valid) {
+    return NextResponse.json(
+      { success: false, error: 'Invalid date format. Expected YYYY-MM-DD.' },
+      { status: 400, headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
+    );
+  }
+  const date = parsedDate.date;
   const rawFormat = (url.searchParams.get('format') || 'json').toLowerCase();
   const format = rawFormat === 'csv' ? 'csv' : 'json';
 
@@ -84,7 +96,7 @@ export async function GET(req: Request) {
       return NextResponse.json(emptyReportJson(date));
     }
 
-    const upstreamUrl = `${apiBase}/api/reports/client-daily?date=${encodeURIComponent(date)}&format=${encodeURIComponent(format)}`;
+    const upstreamUrl = buildClientDailyUpstreamUrl(apiBase, date, format);
     const res = await fetch(upstreamUrl, {
       cache: 'no-store',
       headers,
@@ -96,12 +108,16 @@ export async function GET(req: Request) {
         return new Response(csvData, {
           headers: {
             'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': res.headers.get('Content-Disposition') || 'attachment; filename=velarion_daily_report.csv',
+            'Content-Disposition': buildClientDailyContentDisposition(date),
+            'Cache-Control': 'private, no-store, max-age=0',
+            'X-Content-Type-Options': 'nosniff',
           },
         });
       }
       const data = await res.json();
-      return NextResponse.json(data);
+      return NextResponse.json(data, {
+        headers: { 'Cache-Control': 'private, no-store, max-age=0' },
+      });
     }
   } catch {
     // Upstream fallback

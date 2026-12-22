@@ -114,6 +114,9 @@ export default function Footer() {
                 <Link href="/technology">Trading Technology</Link>
               </li>
               <li>
+                <Link href="/connect">Connect Free &amp; EA Download</Link>
+              </li>
+              <li>
                 <Link href="/terminal">Trading Terminal</Link>
               </li>
               <li>

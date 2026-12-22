@@ -93,7 +93,18 @@ def isolate_persisted_risk_between_tests():
 def isolate_test_database():
     """Ensure database and state file cleanup after test session completes."""
     yield
-    for p in (_test_db_file.name, _test_risk_state_file.name, _test_gov_state_file.name):
+    try:
+        data.storage.db.close()
+    except Exception:
+        pass
+    for p in (
+        _test_db_file.name,
+        f"{_test_db_file.name}-wal",
+        f"{_test_db_file.name}-shm",
+        f"{_test_db_file.name}-journal",
+        _test_risk_state_file.name,
+        _test_gov_state_file.name,
+    ):
         try:
             if os.path.exists(p):
                 os.remove(p)

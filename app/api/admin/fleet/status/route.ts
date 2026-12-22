@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getTradingApiBase, getTradingApiHeaders } from '@/lib/tradingApi';
-import { verifyAdminOrInternalAuth } from '@/lib/admin';
+import { getConfiguredAdminAccountId, getSupabaseServiceClient, verifyAdminOrInternalAuth } from '@/lib/admin';
 import { isMissingColumnError } from '@/lib/server/member-profile';
 
 export const dynamic = 'force-dynamic';
@@ -49,7 +49,7 @@ export async function GET(req: Request) {
 
   // 2. Authoritative database fallback: Query real Supabase profiles
   try {
-    const supabase = await createClient();
+    const supabase = getSupabaseServiceClient() ?? (await createClient());
     const { data: profiles } = await supabase
       .from('profiles')
       .select('id, mt5_account_id, status, created_at')
@@ -81,7 +81,6 @@ export async function GET(req: Request) {
       });
 
     if (accounts.length === 0) {
-      const { getConfiguredAdminAccountId } = await import('@/lib/admin');
       const adminAcc = connectedLogin || getConfiguredAdminAccountId();
       if (adminAcc) {
         accounts.push({
@@ -166,30 +165,39 @@ export async function POST(req: Request) {
     // Engine offline fallback
   }
 
-  // 2. Authoritative Supabase fallback: update or approve user profile
+  // 2. Authoritative Supabase fallback: update or approve user profile via parameterized .eq() filters
   try {
-    const supabase = await createClient();
-    const safeEmail = typeof email === 'string' && /^[^\s,()]+@[^\s,()]+$/.test(email.trim()) ? email.trim() : null;
-    const filterExpr = safeEmail
-      ? `mt5_account_id.eq.${cleanId},email.eq.${safeEmail}`
-      : `mt5_account_id.eq.${cleanId}`;
-    const updateRes = await supabase
-      .from('profiles')
-      .update({
-        mt5_account_id: cleanId,
-        status: 'approved',
-        is_funded: true,
-      })
-      .or(filterExpr);
+    const supabase = getSupabaseServiceClient() ?? (await createClient());
+    const trimmedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const safeEmail =
+      trimmedEmail.length <= 254 && /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(trimmedEmail)
+        ? trimmedEmail
+        : null;
 
-    if (updateRes.error && isMissingColumnError(updateRes.error)) {
-      await supabase
+    const updateByColumn = async (column: 'mt5_account_id' | 'email', value: string) => {
+      const updateRes = await supabase
         .from('profiles')
         .update({
           mt5_account_id: cleanId,
           status: 'approved',
+          is_funded: true,
         })
-        .or(filterExpr);
+        .eq(column, value);
+
+      if (updateRes.error && isMissingColumnError(updateRes.error)) {
+        await supabase
+          .from('profiles')
+          .update({
+            mt5_account_id: cleanId,
+            status: 'approved',
+          })
+          .eq(column, value);
+      }
+    };
+
+    await updateByColumn('mt5_account_id', cleanId);
+    if (safeEmail) {
+      await updateByColumn('email', safeEmail);
     }
   } catch {
     // Supabase fallback

@@ -51,8 +51,8 @@ class LiquiditySweepStrategy(BaseStrategy):
                 dist_from_support = price - support_level
                 if 0.0 <= dist_from_support <= 0.95 * atr:
                     if state.last_candle_open is not None and state.last_candle_low is not None:
-                        # Candle must have dipped into/below support zone
-                        if state.last_candle_low > (support_level + 0.30 * atr):
+                        # Candle must have actually touched or swept at/below the support level
+                        if state.last_candle_low > support_level:
                             continue
                         if price <= (state.last_candle_open - 0.15 * atr):
                             continue
@@ -102,7 +102,8 @@ class LiquiditySweepStrategy(BaseStrategy):
                 dist_from_resistance = resistance_level - price
                 if 0.0 <= dist_from_resistance <= 0.95 * atr:
                     if state.last_candle_open is not None and state.last_candle_high is not None:
-                        if state.last_candle_high < (resistance_level - 0.30 * atr):
+                        # Candle must have actually touched or swept at/above the resistance level
+                        if state.last_candle_high < resistance_level:
                             continue
                         if price >= (state.last_candle_open + 0.15 * atr):
                             continue

@@ -45,17 +45,50 @@ function getBudgetStore(): Map<string, DailyBudgetEntry> {
   return g[BUDGET_STORE_KEY] as Map<string, DailyBudgetEntry>;
 }
 
-export function getClientIp(req: NextRequest | Request): string {
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp.slice(0, 64);
+function normalizeIpCandidate(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const candidate = raw.trim().slice(0, 64);
+  if (!candidate || !/^[0-9a-fA-F.:]+$/.test(candidate)) {
+    return null;
+  }
+  return candidate;
+}
 
-  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
-  if (cfIp) return cfIp.slice(0, 64);
+export function getClientIp(req: NextRequest | Request): string {
+  // On Vercel, x-vercel-forwarded-for is overwritten at the edge and cannot be spoofed by clients.
+  if (process.env.VERCEL === '1') {
+    const vercelForwarded = req.headers.get('x-vercel-forwarded-for');
+    if (vercelForwarded) {
+      const first = normalizeIpCandidate(vercelForwarded.split(',')[0]);
+      if (first) return first;
+    }
+  }
+
+  const realIp = normalizeIpCandidate(req.headers.get('x-real-ip'));
+  if (realIp) return realIp;
+
+  const cfIp = normalizeIpCandidate(req.headers.get('cf-connecting-ip'));
+  if (cfIp) return cfIp;
 
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first.slice(0, 64);
+    const first = normalizeIpCandidate(forwarded.split(',')[0]);
+    if (first) return first;
+  }
+
+  return '127.0.0.1';
+}
+
+export function getTrustedClientIp(req: NextRequest | Request): string {
+  if (process.env.VERCEL === '1') {
+    const vercelForwarded = req.headers.get('x-vercel-forwarded-for');
+    const first = normalizeIpCandidate(vercelForwarded?.split(',')[0]);
+    if (first) return first;
+    return normalizeIpCandidate(req.headers.get('x-real-ip')) || '127.0.0.1';
+  }
+
+  if (process.env.VELARION_TRUST_PROXY_HEADERS === 'true') {
+    return getClientIp(req);
   }
 
   return '127.0.0.1';
@@ -158,6 +191,80 @@ export function consumeDailyBudget(
     remaining: Math.max(0, safeMax - current.count),
     dayKey,
   };
+}
+
+export function isDistributedRateLimitConfigured(): boolean {
+  return Boolean(
+    process.env.UPSTASH_REDIS_REST_URL?.trim() &&
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim(),
+  );
+}
+
+export async function checkRateLimitDistributed(
+  bucketKey: string,
+  limit: number,
+  windowMs: number,
+  nowMs: number = Date.now(),
+): Promise<RateLimitResult> {
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/$/, '');
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+
+  if (!redisUrl || !redisToken) {
+    return checkRateLimit(bucketKey, limit, windowMs, nowMs);
+  }
+
+  const key = `velarion:rl:${bucketKey}`;
+  try {
+    const res = await fetch(`${redisUrl}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${redisToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([
+        ['INCR', key],
+        ['PTTL', key],
+      ]),
+      signal: AbortSignal.timeout(1500),
+    });
+
+    if (!res.ok) {
+      return checkRateLimit(bucketKey, limit, windowMs, nowMs);
+    }
+
+    const data = (await res.json()) as Array<{ result?: unknown }>;
+    const count = Number(data?.[0]?.result ?? 1);
+    let pttl = Number(data?.[1]?.result ?? -1);
+
+    if (pttl <= 0) {
+      await fetch(`${redisUrl}/pexpire/${encodeURIComponent(key)}/${Math.max(1000, Math.floor(windowMs))}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${redisToken}` },
+        signal: AbortSignal.timeout(1500),
+      }).catch(() => null);
+      pttl = windowMs;
+    }
+
+    if (count > limit) {
+      return {
+        allowed: false,
+        remaining: 0,
+        limit,
+        retryAfterSeconds: Math.max(1, Math.ceil(pttl / 1000)),
+        resetAt: nowMs + Math.max(0, pttl),
+      };
+    }
+
+    return {
+      allowed: true,
+      remaining: Math.max(0, limit - count),
+      limit,
+      retryAfterSeconds: Math.max(1, Math.ceil(pttl / 1000)),
+      resetAt: nowMs + Math.max(0, pttl),
+    };
+  } catch {
+    return checkRateLimit(bucketKey, limit, windowMs, nowMs);
+  }
 }
 
 export function __resetSecurityLimitersForTests(): void {

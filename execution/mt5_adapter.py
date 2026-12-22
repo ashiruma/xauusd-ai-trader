@@ -874,13 +874,60 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
             db.record_order(order)
             return order
 
-        def _do_submit_order() -> tuple[Optional[float], Any, int]:
+        def _do_submit_order() -> tuple[Optional[float], Any, int, Optional[str]]:
             order_type = mt5.ORDER_TYPE_BUY if order.side == OrderSide.BUY else mt5.ORDER_TYPE_SELL
             tick_info = mt5.symbol_info_tick(self._symbol)
             if not tick_info:
-                return None, None, 0
+                return None, None, 0, None
 
-            price = tick_info.ask if order.side == OrderSide.BUY else tick_info.bid
+            bid_px = float(getattr(tick_info, "bid", 0.0) or 0.0)
+            ask_px = float(getattr(tick_info, "ask", 0.0) or 0.0)
+            price = ask_px if order.side == OrderSide.BUY else bid_px
+
+            sym_info = mt5.symbol_info(self._symbol) if hasattr(mt5, "symbol_info") else None
+            point = float(getattr(sym_info, "point", 0.0) or settings.contract.point_size or 0.01)
+            raw_digits = getattr(sym_info, "digits", None)
+            digits = int(raw_digits) if isinstance(raw_digits, int) and 0 <= raw_digits <= 8 else 2
+            stops_level_pts = float(getattr(sym_info, "trade_stops_level", 0.0) or 0.0)
+            min_stop_dist = stops_level_pts * point
+
+            sl_px = round(float(order.stop_loss), digits) if order.stop_loss else 0.0
+            tp_px = round(float(order.take_profit), digits) if order.take_profit else 0.0
+
+            # Pre-validate SL/TP against live MT5 closing-side quote & trade_stops_level to prevent retcode 10016
+            if order.side == OrderSide.BUY:
+                ref_px = bid_px if bid_px > 0 else price
+                if sl_px > 0 and (sl_px >= ref_px or (ref_px - sl_px) < (min_stop_dist - 1e-9)):
+                    return (
+                        price,
+                        None,
+                        10016,
+                        f"INVALID_STOPS_PRECHECK: BUY SL {sl_px} violates live bid {ref_px} / stops_level {stops_level_pts:.0f} pts",
+                    )
+                if tp_px > 0 and (tp_px <= ref_px or (tp_px - ref_px) < (min_stop_dist - 1e-9)):
+                    return (
+                        price,
+                        None,
+                        10016,
+                        f"INVALID_STOPS_PRECHECK: BUY TP {tp_px} violates live bid {ref_px} / stops_level {stops_level_pts:.0f} pts",
+                    )
+            else:
+                ref_px = ask_px if ask_px > 0 else price
+                if sl_px > 0 and (sl_px <= ref_px or (sl_px - ref_px) < (min_stop_dist - 1e-9)):
+                    return (
+                        price,
+                        None,
+                        10016,
+                        f"INVALID_STOPS_PRECHECK: SELL SL {sl_px} violates live ask {ref_px} / stops_level {stops_level_pts:.0f} pts",
+                    )
+                if tp_px > 0 and (tp_px >= ref_px or (ref_px - tp_px) < (min_stop_dist - 1e-9)):
+                    return (
+                        price,
+                        None,
+                        10016,
+                        f"INVALID_STOPS_PRECHECK: SELL TP {tp_px} violates live ask {ref_px} / stops_level {stops_level_pts:.0f} pts",
+                    )
+
             trace_comment = f"{order.strategy_id[:10]}|{order.signal_id[:12]}"
 
             request = {
@@ -888,9 +935,9 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
                 "symbol": self._symbol,
                 "volume": float(order.lot_size),
                 "type": order_type,
-                "price": float(price),
-                "sl": float(order.stop_loss),
-                "tp": float(order.take_profit),
+                "price": round(float(price), digits),
+                "sl": sl_px,
+                "tp": tp_px,
                 "deviation": int(settings.risk.max_slippage_points),
                 "magic": int(order.magic_number),
                 "comment": trace_comment,
@@ -900,10 +947,16 @@ class MT5ExecutionAdapter(BaseExecutionAdapter):
 
             result = mt5.order_send(request)
             last_err_code = result.retcode if result else mt5.last_error()[0]
-            return price, result, last_err_code
+            return price, result, last_err_code, None
 
         try:
-            price, result, error_code = run_on_mt5_thread(_do_submit_order, timeout=3.0)
+            price, result, error_code, precheck_error = run_on_mt5_thread(_do_submit_order, timeout=3.0)
+            if precheck_error:
+                order.status = OrderStatus.REJECTED
+                order.error_message = precheck_error
+                logger.warning("MT5 order precheck rejected: %s", precheck_error)
+                db.record_order(order)
+                return order
             if price is None:
                 order.status = OrderStatus.REJECTED
                 order.error_message = f"Could not fetch tick for '{self._symbol}'"
