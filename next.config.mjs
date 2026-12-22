@@ -25,6 +25,9 @@ function buildCsp(isDev) {
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  outputFileTracingIncludes: {
+    '/api/admin/vps-update': ['./deploy/vps_update.zip'],
+  },
   experimental: {
     agentUpgrade: 'security',
   },

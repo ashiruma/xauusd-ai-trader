@@ -39,6 +39,7 @@ lighthouse-*.json
 
 # OS / Editor files
 *.zip
+!deploy/vps_update.zip
 .DS_Store
 Thumbs.db
 # Agents internal
