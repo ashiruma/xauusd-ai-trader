@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import Script from 'next/script';
 import { Space_Grotesk, Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
@@ -109,7 +108,7 @@ export const metadata: Metadata = {
     google: '4fYoXIVKyYj55TSJsy5mvhHqquIE-62DIVr5Jw1xtbQ'
   },
   other: {
-    'google-adsense-account': 'ca-pub-4910005578172716'
+    'google-adsense-account': 'ca-pub-9778085274699715'
   }
 };
 
@@ -148,17 +147,16 @@ export default function RootLayout({
         <link rel="icon" type="image/png" href="/velarion_emblem_dark.png" />
         <link rel="shortcut icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" href="/velarion_emblem_dark.png" />
-        <meta name="google-adsense-account" content="ca-pub-4910005578172716" />
+        <meta name="google-adsense-account" content="ca-pub-9778085274699715" />
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9778085274699715"
+          crossOrigin="anonymous"
+        />
         <FinancialProductSchema />
         <InstitutionalGeoSchema />
       </head>
       <body className="font-sans antialiased" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <Script
-          id="velarion-adsense"
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4910005578172716"
-          strategy="afterInteractive"
-          crossOrigin="anonymous"
-        />
         <PartnerProvider>
           <VoiceReaderProvider>
             <Suspense fallback={null}>
