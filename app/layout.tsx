@@ -108,7 +108,8 @@ export const metadata: Metadata = {
     google: '4fYoXIVKyYj55TSJsy5mvhHqquIE-62DIVr5Jw1xtbQ'
   },
   other: {
-    'google-adsense-account': 'ca-pub-9778085274699715'
+    'google-adsense-account': 'ca-pub-9778085274699715',
+    'facebook-domain-verification': 'e49ren2ehph7i5yyv28xupaxobtved'
   }
 };
 
