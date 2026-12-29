@@ -169,41 +169,125 @@ export function syncMetaPixelConsent(level: 'all' | 'essential'): void {
   }
 }
 
-export function trackMetaPageView(): void {
-  if (!canFirePixel()) return;
+export function generateMetaEventId(prefix = 'vel'): string {
+  const safePrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16) || 'vel';
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${safePrefix}_${crypto.randomUUID().replace(/-/g, '')}`;
+  }
+  return `${safePrefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function mirrorEventToServerCapi(
+  eventName: string,
+  eventId: string,
+  customData?: Record<string, string | number | boolean>,
+): void {
+  if (typeof window === 'undefined') return;
+  if (getStoredCookieConsentLevel() === 'essential') return;
+
+  const stored = getStoredAttribution();
+  const payload = JSON.stringify({
+    eventName,
+    eventId,
+    eventSourceUrl: window.location.href,
+    fbclid: stored?.fbclid,
+    customData,
+  });
+
   try {
-    window.fbq?.('track', 'PageView');
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const blob = new Blob([payload], { type: 'application/json' });
+      if (navigator.sendBeacon('/api/meta/capi', blob)) {
+        return;
+      }
+    }
+    void fetch('/api/meta/capi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+      keepalive: true,
+    }).catch(() => {
+      // Non-fatal analytics transport failure
+    });
   } catch {
     // Non-fatal
   }
+}
+
+export function trackMetaPageView(): string | null {
+  if (typeof window === 'undefined') return null;
+  if (getStoredCookieConsentLevel() === 'essential') return null;
+
+  const eventId = generateMetaEventId('pv');
+  if (canFirePixel()) {
+    try {
+      window.fbq?.('track', 'PageView', {}, { eventID: eventId });
+    } catch {
+      // Non-fatal
+    }
+  }
+  mirrorEventToServerCapi('PageView', eventId);
+  return eventId;
 }
 
 export function trackMetaEvent(
   eventName: MetaStandardEvent,
-  params?: Record<string, string | number | boolean | undefined>
-): void {
-  if (!canFirePixel()) return;
-  try {
-    const cleanParams = attachNonPiiAttribution(params);
-    if (Object.keys(cleanParams).length > 0) {
-      window.fbq?.('track', eventName, cleanParams);
-    } else {
-      window.fbq?.('track', eventName);
+  params?: Record<string, string | number | boolean | undefined>,
+  options?: { eventId?: string; skipServerMirror?: boolean },
+): string | null {
+  if (typeof window === 'undefined') return null;
+  if (getStoredCookieConsentLevel() === 'essential') return null;
+
+  const eventId = options?.eventId || generateMetaEventId(eventName.toLowerCase());
+  const cleanParams = attachNonPiiAttribution(params);
+
+  if (canFirePixel()) {
+    try {
+      if (Object.keys(cleanParams).length > 0) {
+        window.fbq?.('track', eventName, cleanParams, { eventID: eventId });
+      } else {
+        window.fbq?.('track', eventName, {}, { eventID: eventId });
+      }
+    } catch {
+      // Non-fatal
     }
-  } catch {
-    // Non-fatal
   }
+
+  if (!options?.skipServerMirror) {
+    mirrorEventToServerCapi(
+      eventName,
+      eventId,
+      Object.keys(cleanParams).length > 0 ? cleanParams : undefined,
+    );
+  }
+  return eventId;
 }
 
 export function trackMetaCustomEvent(
   eventName: string,
-  params?: Record<string, string | number | boolean | undefined>
-): void {
-  if (!canFirePixel()) return;
-  try {
-    const cleanParams = attachNonPiiAttribution(params);
-    window.fbq?.('trackCustom', eventName, cleanParams);
-  } catch {
-    // Non-fatal
+  params?: Record<string, string | number | boolean | undefined>,
+  options?: { eventId?: string; skipServerMirror?: boolean },
+): string | null {
+  if (typeof window === 'undefined') return null;
+  if (getStoredCookieConsentLevel() === 'essential') return null;
+
+  const eventId = options?.eventId || generateMetaEventId('evt');
+  const cleanParams = attachNonPiiAttribution(params);
+
+  if (canFirePixel()) {
+    try {
+      window.fbq?.('trackCustom', eventName, cleanParams, { eventID: eventId });
+    } catch {
+      // Non-fatal
+    }
   }
+
+  if (!options?.skipServerMirror) {
+    mirrorEventToServerCapi(
+      eventName,
+      eventId,
+      Object.keys(cleanParams).length > 0 ? cleanParams : undefined,
+    );
+  }
+  return eventId;
 }

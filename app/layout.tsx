@@ -120,34 +120,6 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}>
       <head>
-        {/* Primary Meta Tags */}
-        <title>Velarion | Gold (XAU/USD) Forex Trading Academy &amp; Mentorship</title>
-        <meta name="title" content="Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship" />
-        <meta name="description" content="Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship." />
-        <meta name="keywords" content="forex academy, gold trading course, XAUUSD education, institutional price action, forex mentorship, currency trading strategy, trading academy kenya" />
-        <meta name="robots" content="index, follow" />
-        <meta name="google-site-verification" content="4fYoXIVKyYj55TSJsy5mvhHqquIE-62DIVr5Jw1xtbQ" />
-        <link rel="canonical" href="https://velarion.co.ke/" />
-
-        {/* Open Graph / Facebook / WhatsApp */}
-        <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://velarion.co.ke/" />
-        <meta property="og:title" content="Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship" />
-        <meta property="og:description" content="Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship." />
-        <meta property="og:image" content="https://velarion.co.ke/assets/og-cover.jpg" />
-
-        {/* Twitter */}
-        <meta property="twitter:card" content="summary_large_image" />
-        <meta property="twitter:url" content="https://velarion.co.ke/" />
-        <meta property="twitter:title" content="Velarion | Gold (XAU/USD) Forex Trading Academy & Mentorship" />
-        <meta property="twitter:description" content="Master Gold (XAU/USD) and forex trading with Velarion. Structured institutional price action courses, risk management frameworks, and expert trading mentorship." />
-        <meta property="twitter:image" content="https://velarion.co.ke/assets/og-cover.jpg" />
-
-        <link rel="icon" href="/favicon.ico" sizes="any" />
-        <link rel="icon" type="image/png" href="/velarion_emblem_dark.png" />
-        <link rel="shortcut icon" href="/favicon.ico" />
-        <link rel="apple-touch-icon" href="/velarion_emblem_dark.png" />
-        <meta name="google-adsense-account" content="ca-pub-9778085274699715" />
         <script
           async
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9778085274699715"

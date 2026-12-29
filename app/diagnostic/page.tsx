@@ -18,14 +18,14 @@ export const metadata: Metadata = {
       'Test your Spot Gold (XAU/USD) discipline on a live M15 liquidity sweep and 14-point risk firewall simulator. 100% free educational access — no deposit required.',
     url: 'https://www.velarion.co.ke/diagnostic',
     type: 'website',
-    images: [{ url: '/velarion_brand_navy.png', alt: 'Velarion Interactive XAU/USD Diagnostic' }],
+    images: [{ url: '/assets/og-diagnostic.jpg', width: 1200, height: 630, alt: 'Velarion Interactive XAU/USD Diagnostic' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Interactive XAU/USD Risk & Structure Diagnostic | Velarion Academy',
     description:
       'Test your Spot Gold (XAU/USD) discipline and unlock your exact stage inside Velarion\'s 48-lesson curriculum.',
-    images: ['/velarion_brand_navy.png'],
+    images: ['/assets/og-diagnostic.jpg'],
   },
 };
 

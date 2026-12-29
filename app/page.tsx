@@ -42,14 +42,14 @@ export const metadata: Metadata = {
       'Master Spot Gold (XAU/USD) with 48 structured lessons uniting Smart Money Concepts with Order Flow (Heatmap, Volume Profile, Delta, Footprint) and Net Gamma Exposure (GEX).',
     url: 'https://www.velarion.co.ke/',
     type: 'website',
-    images: [{ url: '/velarion_brand_navy.png', alt: 'Velarion Academy Gold & Order Flow Education' }],
+    images: [{ url: '/assets/og-cover.jpg', width: 1200, height: 630, alt: 'Velarion Academy Gold & Order Flow Education' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Velarion Academy | Institutional Gold (XAU/USD) & Order Flow Academy',
     description:
       'Master Spot Gold (XAU/USD) with 48 structured lessons uniting Smart Money Concepts with Order Flow (Heatmap, Volume Profile, Delta, Footprint) and Net Gamma Exposure (GEX).',
-    images: ['/velarion_brand_navy.png'],
+    images: ['/assets/og-cover.jpg'],
   },
 };
 

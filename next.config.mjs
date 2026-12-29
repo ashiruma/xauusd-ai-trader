@@ -6,11 +6,11 @@ function buildCsp(isDev) {
     "form-action 'self'",
     "frame-ancestors 'none'",
     "object-src 'none'",
-    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://s3.tradingview.com https://*.tradingview.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://www.googletagmanager.com`,
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://connect.facebook.net https://s3.tradingview.com https://*.tradingview.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://www.googletagmanager.com`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https://www.facebook.com https://*.tradingview.com https://*.supabase.co https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://www.googletagmanager.com https://www.velarion.co.ke https://velarion.co.ke",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.tradingview.com https://api.velarion.co.ke https://generativelanguage.googleapis.com",
+    "connect-src 'self' https://www.facebook.com https://*.supabase.co wss://*.supabase.co https://*.tradingview.com https://api.velarion.co.ke https://generativelanguage.googleapis.com",
     "frame-src 'self' https://*.tradingview.com https://*.tradingview-widget.com https://googleads.g.doubleclick.net https://*.googlesyndication.com",
     "media-src 'self' blob: data:",
   ];

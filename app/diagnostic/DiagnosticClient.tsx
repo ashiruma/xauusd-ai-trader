@@ -6,10 +6,16 @@ import { useSearchParams } from 'next/navigation';
 import { CURRICULUM_STAGES, CURRICULUM_TOTAL_LESSONS } from '@/lib/site-data';
 import {
   buildAttributionQueryString,
+  generateMetaEventId,
   getStoredAttribution,
   trackMetaCustomEvent,
   trackMetaEvent,
 } from '@/lib/meta-pixel';
+import {
+  buildDiagnosticShareUrl,
+  buildFacebookGroupChallengePost,
+  buildFacebookSharerUrl,
+} from '@/lib/diagnostic-share';
 import styles from './diagnostic.module.css';
 
 type StructureChoice = 'A' | 'B' | 'C' | null;
@@ -54,6 +60,67 @@ function LayersIcon() {
   );
 }
 
+function DownloadIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </svg>
+  );
+}
+
+function ShareIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="18" cy="5" r="3" />
+      <circle cx="6" cy="12" r="3" />
+      <circle cx="18" cy="19" r="3" />
+      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+    </svg>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+  );
+}
+
 export default function DiagnosticClient() {
   const searchParams = useSearchParams();
 
@@ -75,6 +142,7 @@ export default function DiagnosticClient() {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   const utmSuffix = useMemo(() => {
     return buildAttributionQueryString(searchParams);
@@ -162,12 +230,16 @@ export default function DiagnosticClient() {
     setSubmitting(true);
     try {
       const storedAttr = getStoredAttribution();
+      const leadEventId = generateMetaEventId('lead');
       const res = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email.trim(),
           consent,
+          eventId: leadEventId,
+          eventSourceUrl: typeof window !== 'undefined' ? window.location.href : undefined,
+          fbclid: searchParams?.get('fbclid') || storedAttr?.fbclid,
           utm_source: searchParams?.get('utm_source') || storedAttr?.utm_source || 'facebook',
           utm_campaign:
             searchParams?.get('utm_campaign') || storedAttr?.utm_campaign || 'velarion_xauusd_diagnostic',
@@ -178,11 +250,15 @@ export default function DiagnosticClient() {
       if (!res.ok) {
         setSubmitError(data.error || 'Could not save your request. Please try again.');
       } else {
-        trackMetaEvent('Lead', {
-          content_name: 'XAUUSD Diagnostic Study Plan',
-          content_category: recommendation.stage.stageCode,
-          discipline_score: totalScore,
-        });
+        trackMetaEvent(
+          'Lead',
+          {
+            content_name: 'XAUUSD Diagnostic Study Plan',
+            content_category: recommendation.stage.stageCode,
+            discipline_score: totalScore,
+          },
+          { eventId: leadEventId, skipServerMirror: true },
+        );
         setSubmitMessage(
           `Confirmed. Your ${recommendation.stage.stageLabel} checklist and Quantitative Daily Briefing are active.`
         );
@@ -192,6 +268,185 @@ export default function DiagnosticClient() {
       setSubmitError('Network error while saving your request. You can still enter the Academy free below.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function handleDownloadScorecard() {
+    if (typeof document === 'undefined') return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 630;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Forest Emerald gradient background matching docs/BRANDING.md
+    const grad = ctx.createLinearGradient(0, 0, 0, 630);
+    grad.addColorStop(0, '#062F25');
+    grad.addColorStop(1, '#0B1511');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1200, 630);
+
+    // Subtle architectural grid
+    ctx.strokeStyle = 'rgba(212, 173, 88, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < 1200; x += 60) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 630);
+      ctx.stroke();
+    }
+    for (let y = 0; y < 630; y += 60) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(1200, y);
+      ctx.stroke();
+    }
+
+    // Outer border & top vermilion rule
+    ctx.strokeStyle = 'rgba(212, 173, 88, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 24, 1152, 582);
+    ctx.fillStyle = '#FF543E';
+    ctx.fillRect(24, 24, 240, 5);
+
+    // Header
+    ctx.fillStyle = '#D4AD58';
+    ctx.font = '700 18px monospace';
+    ctx.fillText('VELARION ACADEMY  |  XAU/USD DIAGNOSTIC SCORECARD', 64, 88);
+
+    ctx.fillStyle = '#FF543E';
+    ctx.font = '700 16px monospace';
+    ctx.fillText(recommendation.badge, 64, 148);
+
+    ctx.fillStyle = '#FFFDF7';
+    ctx.font = '700 46px sans-serif';
+    ctx.fillText(`${recommendation.stage.stageLabel}: ${recommendation.stage.title}`, 64, 206);
+
+    // Score callout box on top-right
+    ctx.fillStyle = 'rgba(16, 29, 23, 0.95)';
+    ctx.fillRect(910, 68, 226, 134);
+    ctx.strokeStyle = '#D4AD58';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(910, 68, 226, 134);
+
+    ctx.fillStyle = totalScore >= 75 ? '#00A879' : '#D4AD58';
+    ctx.font = '700 54px monospace';
+    ctx.fillText(`${totalScore}/100`, 932, 142);
+    ctx.fillStyle = '#B6C2BC';
+    ctx.font = '700 14px monospace';
+    ctx.fillText('DISCIPLINE INDEX', 944, 178);
+
+    // 3 Telemetry Tiles
+    const tiles = [
+      {
+        label: 'M15 LIQUIDITY READ',
+        val: choice === 'B' ? 'CONFIRMED SWEEP' : 'RETAIL TRAP CAUGHT',
+        accent: choice === 'B' ? '#00A879' : '#FF543E',
+      },
+      {
+        label: '14-POINT RISK FIREWALL',
+        val: `${passedGateCount} / 4 GATES PASSED`,
+        accent: firewallApproved ? '#00A879' : '#D4AD58',
+      },
+      {
+        label: 'SIMULATED GOLD SIZING',
+        val: `${effectiveLots.toFixed(2)} LOTS  |  ${rrRatio}:1 R:R`,
+        accent: '#D4AD58',
+      },
+    ];
+    tiles.forEach((tile, idx) => {
+      const tx = 64 + idx * 364;
+      const ty = 264;
+      ctx.fillStyle = '#101D17';
+      ctx.fillRect(tx, ty, 344, 152);
+      ctx.strokeStyle = 'rgba(212, 173, 88, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(tx, ty, 344, 152);
+      ctx.fillStyle = tile.accent;
+      ctx.fillRect(tx, ty, 344, 4);
+
+      ctx.fillStyle = '#B6C2BC';
+      ctx.font = '700 14px monospace';
+      ctx.fillText(tile.label, tx + 22, ty + 46);
+      ctx.fillStyle = '#FFFDF7';
+      ctx.font = '700 22px monospace';
+      ctx.fillText(tile.val, tx + 22, ty + 102);
+    });
+
+    // Footer CTA
+    ctx.fillStyle = '#FF543E';
+    ctx.fillRect(64, 474, 412, 58);
+    ctx.fillStyle = '#FFFDF7';
+    ctx.font = '700 18px monospace';
+    ctx.fillText('TEST YOUR SCORE: velarion.co.ke/diagnostic', 84, 510);
+
+    ctx.fillStyle = '#D4AD58';
+    ctx.font = '700 16px monospace';
+    ctx.fillText('48 FREE INSTITUTIONAL LESSONS  |  ZERO DEPOSIT REQUIRED', 506, 502);
+    ctx.fillStyle = '#8FA39A';
+    ctx.font = '400 14px sans-serif';
+    ctx.fillText('Educational assessment only. Leveraged Spot Gold trading carries risk of loss.', 506, 528);
+
+    const link = document.createElement('a');
+    link.download = `velarion-xauusd-scorecard-${totalScore}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+
+    trackMetaCustomEvent('DiagnosticScorecardDownloaded', {
+      discipline_score: totalScore,
+      matched_stage: recommendation.stage.stageCode,
+    });
+    setShareFeedback('Scorecard PNG downloaded. Upload it directly to Facebook Groups, Feed, or Stories.');
+  }
+
+  function handleShareOnFacebook() {
+    const shareUrl = buildDiagnosticShareUrl('organic_share', totalScore);
+    const fbUrl = buildFacebookSharerUrl(shareUrl);
+    trackMetaCustomEvent('DiagnosticScorecardShared', {
+      channel: 'facebook_sharer',
+      discipline_score: totalScore,
+      matched_stage: recommendation.stage.stageCode,
+    });
+    window.open(fbUrl, '_blank', 'noopener,noreferrer,width=640,height=540');
+    setShareFeedback('Opened Facebook share dialog with your diagnostic link.');
+  }
+
+  async function handleCopyGroupPost() {
+    const postText = buildFacebookGroupChallengePost({
+      totalScore,
+      structurePassed: choice === 'B',
+      passedGateCount,
+      stageLabel: recommendation.stage.stageLabel,
+      stageTitle: recommendation.stage.title,
+      effectiveLots,
+      rrRatio,
+      badge: recommendation.badge,
+    });
+    try {
+      await navigator.clipboard.writeText(postText);
+      trackMetaCustomEvent('DiagnosticScorecardShared', {
+        channel: 'facebook_group_copy',
+        discipline_score: totalScore,
+        matched_stage: recommendation.stage.stageCode,
+      });
+      setShareFeedback('Facebook Group challenge post copied. Paste it into any Gold or Forex discussion group.');
+    } catch {
+      setShareFeedback('Could not access clipboard automatically. Download the PNG scorecard or use Share on Facebook.');
+    }
+  }
+
+  async function handleCopyShareLink() {
+    const shareUrl = buildDiagnosticShareUrl('direct_copy', totalScore);
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      trackMetaCustomEvent('DiagnosticScorecardShared', {
+        channel: 'direct_link_copy',
+        discipline_score: totalScore,
+        matched_stage: recommendation.stage.stageCode,
+      });
+      setShareFeedback('Direct diagnostic link copied to clipboard.');
+    } catch {
+      setShareFeedback(`Share URL: ${shareUrl}`);
     }
   }
 
@@ -711,6 +966,61 @@ export default function DiagnosticClient() {
                       <span>{recommendation.secondaryLabel}</span>
                     </Link>
                   </div>
+                </div>
+
+                {/* Viral Shareable XAU/USD Scorecard Card */}
+                <div className={styles.shareCard}>
+                  <div className={styles.shareCardHeader}>
+                    <div>
+                      <div className={styles.shareEyebrow}>COMMUNITY BENCHMARK &middot; FACEBOOK &amp; GROUPS</div>
+                      <h3 className={styles.shareTitle}>Share Your XAU/USD Discipline Scorecard</h3>
+                      <p className={styles.shareSub}>
+                        Export your institutional 1200x630 scorecard image or copy a discussion-ready benchmark post to challenge fellow Gold traders on Facebook.
+                      </p>
+                    </div>
+                    <div className={styles.shareMiniBadge}>
+                      <span className={styles.shareMiniScore}>{totalScore}/100</span>
+                      <span className={styles.shareMiniMeta}>
+                        {passedGateCount}/4 GATES &middot; {recommendation.stage.stageLabel}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.shareButtonRow}>
+                    <button
+                      type="button"
+                      onClick={handleDownloadScorecard}
+                      className={styles.shareBtnPrimary}
+                    >
+                      <DownloadIcon />
+                      <span>Download Scorecard PNG</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleShareOnFacebook}
+                      className={styles.shareBtnSecondary}
+                    >
+                      <ShareIcon />
+                      <span>Share on Facebook</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyGroupPost}
+                      className={styles.shareBtnSecondary}
+                    >
+                      <CopyIcon />
+                      <span>Copy Group Challenge Post</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      className={styles.shareBtnGhost}
+                    >
+                      <span>Copy Direct Link</span>
+                    </button>
+                  </div>
+
+                  {shareFeedback && <div className={styles.shareFeedback}>{shareFeedback}</div>}
                 </div>
 
                 {/* Optional Frictionless Lead Capture wired to /api/newsletter */}
